@@ -252,7 +252,7 @@ public:
     bool isManualTucked() const { return m_manualTucked; }
     bool isFullscreenTucked() const { return m_fullscreenTucked; }
     void tuckToEdgeCapsule(bool manual = true, bool animate = true);
-    void triggerImeFlash(const QString &label, int durationMs = 1600);
+    void triggerImeFlash(const QString &label, int durationMs = 1500);
     QString activeImeFlashLabel() const;
     const QList<qreal> &attentionAnglesRad() const { return m_attentionAnglesRad; }
     void refreshAttentionBearings();

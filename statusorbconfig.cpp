@@ -87,7 +87,7 @@ CenterMode centerModeFromId(const QString &id, CenterMode fallback)
 QString centerModeLabel(CenterMode mode)
 {
     switch (mode) {
-    case CenterMode::Clock24H:      return QStringLiteral("双行 24H 时钟（切输入法闪显）");
+    case CenterMode::Clock24H:      return QStringLiteral("双行 24H 时钟（按键闪显输入法）");
     case CenterMode::Clock24HNoIme: return QStringLiteral("双行 24H 纯时钟");
     case CenterMode::ClockSingle:   return QStringLiteral("单行时钟 + 日期");
     case CenterMode::ImeAlways:     return QStringLiteral("常驻输入法徽标（双 / EN）");

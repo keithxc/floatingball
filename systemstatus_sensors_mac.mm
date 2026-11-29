@@ -1,13 +1,16 @@
 #include "systemstatus.h"
 
+#include <QGuiApplication>
 #include <QMetaObject>
 #include <QPointer>
 #include <QVector>
 
+#import <AppKit/AppKit.h>
 #import <Carbon/Carbon.h>
 #import <CoreAudio/CoreAudio.h>
 #import <CoreMediaIO/CMIOHardware.h>
 #import <Foundation/Foundation.h>
+#import <QuartzCore/QuartzCore.h>
 #import <objc/message.h>
 
 #include <atomic>
@@ -68,8 +71,23 @@ struct LiveSensorsPack {
     QPointer<SystemStatusMonitor> monitor;
     QString lastImeLabel;
     void *notifToken = nullptr;
+    id keyGlobalMonitor = nil;
+    id keyLocalMonitor = nil;
+    CFTimeInterval lastKeyNotifyTime = 0.0;
     std::atomic<bool> alive{true};
 };
+
+void dispatchKeyActivity(LiveSensorsPack *pack)
+{
+    if (!pack || !pack->alive.load() || !pack->monitor) return;
+    const CFTimeInterval now = CACurrentMediaTime();
+    if (now - pack->lastKeyNotifyTime < 0.03) return;
+    pack->lastKeyNotifyTime = now;
+    QPointer<SystemStatusMonitor> mon = pack->monitor;
+    QMetaObject::invokeMethod(mon, [mon]() {
+        if (mon) mon->notifyKeyboardActivity();
+    }, Qt::QueuedConnection);
+}
 
 void onInputSourceChanged(CFNotificationCenterRef, void *observer, CFNotificationName,
                           const void *, CFDictionaryRef)
@@ -206,6 +224,19 @@ void *startLiveWatchers(SystemStatusMonitor *monitor)
         nullptr,
         CFNotificationSuspensionBehaviorDeliverImmediately);
     pack->notifToken = startNotificationWatchers(monitor);
+
+    if (QGuiApplication::platformName() == QStringLiteral("cocoa")) {
+        @autoreleasepool {
+            const NSEventMask keyMask = NSEventMaskKeyDown | NSEventMaskFlagsChanged;
+            pack->keyGlobalMonitor = [NSEvent addGlobalMonitorForEventsMatchingMask:keyMask handler:^(NSEvent *) {
+                dispatchKeyActivity(pack);
+            }];
+            pack->keyLocalMonitor = [NSEvent addLocalMonitorForEventsMatchingMask:keyMask handler:^NSEvent *(NSEvent *ev) {
+                dispatchKeyActivity(pack);
+                return ev;
+            }];
+        }
+    }
     return pack;
 }
 
@@ -214,6 +245,16 @@ void stopLiveWatchers(void *raw)
     if (!raw) return;
     auto *pack = static_cast<LiveSensorsPack *>(raw);
     pack->alive.store(false);
+    @autoreleasepool {
+        if (pack->keyGlobalMonitor) {
+            [NSEvent removeMonitor:pack->keyGlobalMonitor];
+            pack->keyGlobalMonitor = nil;
+        }
+        if (pack->keyLocalMonitor) {
+            [NSEvent removeMonitor:pack->keyLocalMonitor];
+            pack->keyLocalMonitor = nil;
+        }
+    }
     CFNotificationCenterRemoveObserver(
         CFNotificationCenterGetDistributedCenter(),
         pack,

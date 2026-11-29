@@ -3,6 +3,7 @@
 #include "systemtelemetry.h"
 
 #include <QDateTime>
+#include <QHash>
 #include <QIcon>
 #include <QList>
 #include <QObject>
@@ -13,6 +14,7 @@
 #include <memory>
 
 class QProcess;
+class QSocketNotifier;
 class QTimer;
 class QWidget;
 
@@ -211,6 +213,8 @@ public:
     void updateBrightness(int percent, bool available = true);
     void setSnapshotForTest(const SystemStatusSnapshot &snapshot);
     void setTrayItemsForTest(const QList<TrayItemInfo> &items);
+    void notifyKeyboardActivity();
+    static bool isKeyboardKeyCode(quint16 code);
 #ifdef Q_OS_MACOS
     void handleMacInputSourceChanged(const QString &label, const QString &description);
 #endif
@@ -245,12 +249,20 @@ private:
     void processDbusNotifyBlock(const QString &block);
 
 #ifdef Q_OS_LINUX
+    struct LinuxKbdDevice {
+        int fd = -1;
+        QSocketNotifier *notifier = nullptr;
+    };
     void initLinuxDBus();
     void refreshLinuxMic();
     void refreshLinuxDnd();
     void refreshLinuxBluetooth();
     void startNotificationMonitor();
     void stopNotificationMonitor();
+    void startLinuxKeyboardMonitor();
+    void stopLinuxKeyboardMonitor();
+    void scanLinuxKeyboardDevices();
+    void closeLinuxKeyboardDevice(const QString &path);
 #endif
 
     bool m_enabled = false;
@@ -264,7 +276,14 @@ private:
     QTimer *m_pollTimer = nullptr;
     QTimer *m_telemetryTimer = nullptr;
     QTimer *m_imeFastTimer = nullptr;
+    QTimer *m_imeKeySyncTimer = nullptr;
     QProcess *m_notifMonitor = nullptr;
+#ifdef Q_OS_LINUX
+    QHash<QString, LinuxKbdDevice> m_kbdDevices;
+    int m_kbdInotifyFd = -1;
+    QSocketNotifier *m_kbdInotifyNotifier = nullptr;
+    QTimer *m_kbdRescanTimer = nullptr;
+#endif
     std::unique_ptr<SystemTelemetry::Sampler> m_telemetrySampler;
     int m_brightnessMax = 100;
 #ifdef Q_OS_MACOS

@@ -3241,14 +3241,18 @@ void FloatingBall::triggerImeFlash(const QString &label, int durationMs)
         clean = m_statusMonitor->snapshot().inputLabel;
     }
     if (clean.isEmpty()) return;
+    const int holdMs = qMax(300, durationMs);
+    const bool alreadyShowing = (m_imeFlashTimer && m_imeFlashTimer->isActive() && m_imeFlashLabel == clean);
     m_imeFlashLabel = clean;
-    if (m_imeFlashTimer) m_imeFlashTimer->start(qMax(300, durationMs));
-    update();
+    if (m_imeFlashTimer) m_imeFlashTimer->start(holdMs);
+    if (!alreadyShowing) update();
     if (isPrimaryBall()) {
         for (FloatingBall *rep : replicaBalls()) {
+            const bool repShowing =
+                (rep->m_imeFlashTimer && rep->m_imeFlashTimer->isActive() && rep->m_imeFlashLabel == clean);
             rep->m_imeFlashLabel = clean;
-            if (rep->m_imeFlashTimer) rep->m_imeFlashTimer->start(qMax(300, durationMs));
-            rep->update();
+            if (rep->m_imeFlashTimer) rep->m_imeFlashTimer->start(holdMs);
+            if (!repShowing) rep->update();
         }
     }
 }

@@ -719,14 +719,33 @@ int main(int argc, char **argv)
         app.processEvents();
 
         const QImage clockBallImg = ball.grab().toImage();
-        ball.triggerImeFlash(QStringLiteral("双"), 400);
+        check(SystemStatusMonitor::isKeyboardKeyCode(29) &&   // KEY_LEFTCTRL
+                  SystemStatusMonitor::isKeyboardKeyCode(97) && // KEY_RIGHTCTRL
+                  SystemStatusMonitor::isKeyboardKeyCode(42) && // KEY_LEFTSHIFT
+                  SystemStatusMonitor::isKeyboardKeyCode(30) && // KEY_A
+                  SystemStatusMonitor::isKeyboardKeyCode(57) && // KEY_SPACE
+                  !SystemStatusMonitor::isKeyboardKeyCode(0) &&
+                  !SystemStatusMonitor::isKeyboardKeyCode(0x110) && // BTN_LEFT
+                  !SystemStatusMonitor::isKeyboardKeyCode(0x14a),   // BTN_TOUCH
+              "keyboard key filter accepts Ctrl/Shift/letters/Space and ignores mouse/touch buttons");
+
+        ball.statusMonitor()->notifyKeyboardActivity();
         app.processEvents();
         const QImage imeFlashImg = ball.grab().toImage();
         check(ball.activeImeFlashLabel() == QStringLiteral("双") && imeFlashImg != clockBallImg,
-              "keyboard/IME switch transiently flashes input method emblem over the 2-line 24H clock");
-        waitMs(450);
+              "any keyboard activity (including modifiers like Ctrl) immediately flashes current IME emblem over 24H clock");
+        waitMs(900);
+        check(ball.activeImeFlashLabel() == QStringLiteral("双"),
+              "IME emblem stays visible during the 1.5s inactivity window");
+        // Another keypress resets the 1.5s inactivity countdown
+        ball.statusMonitor()->notifyKeyboardActivity();
+        app.processEvents();
+        waitMs(900);
+        check(ball.activeImeFlashLabel() == QStringLiteral("双"),
+              "subsequent keypress extends the 1.5s IME flash window cleanly");
+        waitMs(700);
         check(ball.activeImeFlashLabel().isEmpty(),
-              "transient IME flash automatically reverts back to 2-line 24H clock");
+              "transient IME flash automatically reverts back to 2-line 24H clock after 1.5s without input");
 
         const QImage orbNoNotif = ball.grab().toImage();
         snap.unreadNotifications = 2;
