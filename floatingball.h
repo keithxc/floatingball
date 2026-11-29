@@ -332,6 +332,7 @@ private:
     void snapToEdge(bool animate = true);
     void watchScreen(QScreen *screen);
     void scheduleScreenAdaptation();
+    void scheduleOutputRecovery(int delayMs = 80, bool scheduleSettle = true);
     void adaptToScreen();
     void recoverVisibleAfterOutputChange();
     void fitToScreen(const QRect &bounds, const QSize &screenSize = QSize());
@@ -375,6 +376,8 @@ private:
     QTimer *m_audioPollTimer = nullptr;
     QTimer *m_clockTimer = nullptr;
     QTimer *m_imeFlashTimer = nullptr;
+    QTimer *m_outputRecoveryTimer = nullptr;
+    QTimer *m_outputSettleTimer = nullptr;
     QVariantAnimation *m_dwellAnimation = nullptr;
     QVariantAnimation *m_orbitAnimation = nullptr;
     QVariantAnimation *m_opacityAnimation = nullptr;
@@ -419,6 +422,7 @@ private:
     bool m_screenAdaptationPending = false;
     bool m_adaptingScreen = false;
     bool m_waylandSurfaceClosed = false;
+    bool m_hasBeenShown = false;
     QString m_imeFlashLabel;
     QList<qreal> m_attentionAnglesRad;
 
@@ -426,7 +430,8 @@ private:
     QPointer<QScreen> m_assignedScreen;
     QPointer<QScreen> m_currentScreen;
     QPointer<FloatingBall> m_primaryPeer;
-    QHash<QString, QPointer<FloatingBall>> m_screenReplicas;
+    QHash<QScreen *, QPointer<FloatingBall>> m_screenReplicas;
+    QList<QPointer<QScreen>> m_watchedScreens;
     QRect m_screenBounds;
     void *m_outsideClickMonitor = nullptr;
     QElapsedTimer m_fanOpenedTimer;

@@ -2631,8 +2631,12 @@ FloatingBall::FloatingBall(QWidget *parent,
     connect(m_fanOverlay, &RadialFanOverlay::dismissedByUser, this, [this] { closeFan(false); });
 
     if (m_primaryPeer) {
+        m_preferredDiameter = m_primaryPeer->m_preferredDiameter;
+        m_dockSide = m_primaryPeer->m_dockSide;
+        m_verticalFraction = m_primaryPeer->m_verticalFraction;
         syncSharedPreferencesFrom(m_primaryPeer);
         loadScreenPlacement();
+        m_ballOpacity = m_idleOpacity;
     } else {
         loadPreferences();
         loadScreenPlacement();
@@ -2648,19 +2652,32 @@ FloatingBall::FloatingBall(QWidget *parent,
 
     m_currentScreen = m_assignedScreen ? m_assignedScreen.data() : screen();
     if (isPrimaryBall()) {
+        m_outputRecoveryTimer = new QTimer(this);
+        m_outputRecoveryTimer->setSingleShot(true);
+        connect(m_outputRecoveryTimer, &QTimer::timeout, this, &FloatingBall::recoverVisibleAfterOutputChange);
+
+        m_outputSettleTimer = new QTimer(this);
+        m_outputSettleTimer->setSingleShot(true);
+        connect(m_outputSettleTimer, &QTimer::timeout, this, &FloatingBall::recoverVisibleAfterOutputChange);
+
         for (QScreen *display : QGuiApplication::screens()) watchScreen(display);
         connect(qApp, &QGuiApplication::screenAdded, this, [this](QScreen *display) {
-            if (FloatingWindow::isValidScreen(display)) watchScreen(display);
-            QTimer::singleShot(80, this, [this] { recoverVisibleAfterOutputChange(); });
+            if (display) watchScreen(display);
+            scheduleOutputRecovery(80, true);
         });
         connect(qApp, &QGuiApplication::screenRemoved, this, [this](QScreen *removed) {
             if (m_assignedScreen == removed) {
                 m_assignedScreen = nullptr;
+                setProperty("floatingballAssignedScreen", QVariant());
             }
-            QTimer::singleShot(100, this, [this] { recoverVisibleAfterOutputChange(); });
+            if (QPointer<FloatingBall> rep = m_screenReplicas.take(removed)) {
+                delete rep.data();
+            }
+            m_watchedScreens.removeAll(QPointer<QScreen>(removed));
+            scheduleOutputRecovery(100, true);
         });
         connect(qApp, &QGuiApplication::primaryScreenChanged, this, [this](QScreen *) {
-            QTimer::singleShot(80, this, [this] { recoverVisibleAfterOutputChange(); });
+            scheduleOutputRecovery(80, true);
         });
 
         adaptToScreen();
@@ -2677,6 +2694,10 @@ FloatingBall::FloatingBall(QWidget *parent,
     } else {
         if (m_assignedScreen) watchScreen(m_assignedScreen);
         if (SystemStatusMonitor *mon = statusMonitor()) {
+            if (m_statusOrbMode) {
+                const QString tipStr = StatusOrbRenderer::buildTooltip(mon->snapshot(), m_orbFaceConfig);
+                if (!tipStr.isEmpty()) setToolTip(tipStr);
+            }
             connect(mon, &SystemStatusMonitor::statusChanged, this, [this](const SystemStatusSnapshot &) {
                 refreshAttentionBearings();
                 update();
@@ -2710,6 +2731,8 @@ FloatingBall::FloatingBall(QWidget *parent,
 
 FloatingBall::~FloatingBall()
 {
+    if (m_outputRecoveryTimer) m_outputRecoveryTimer->stop();
+    if (m_outputSettleTimer) m_outputSettleTimer->stop();
     if (isPrimaryBall()) {
         const auto replicas = m_screenReplicas.values();
         m_screenReplicas.clear();
@@ -2977,6 +3000,7 @@ void FloatingBall::syncScreenReplicas()
     const QList<QScreen *> allScreens = QGuiApplication::screens();
     QList<QScreen *> screens;
     for (QScreen *s : allScreens) {
+        if (s) watchScreen(s);
         if (FloatingWindow::isValidScreen(s)) screens.append(s);
     }
     if (screens.isEmpty()) return;
@@ -2987,36 +3011,46 @@ void FloatingBall::syncScreenReplicas()
             setProperty("floatingballAssignedScreen", QVariant::fromValue(m_assignedScreen.data()));
     }
 
-    QSet<QString> keepKeys;
+    const bool shouldShowReplicas = (isVisible() || m_hasBeenShown) && !m_userHiddenAll;
+    QSet<QScreen *> keepScreens;
     if (m_multiScreenEnabled && screens.size() > 1) {
         for (QScreen *scr : screens) {
             if (!scr || scr == m_assignedScreen) continue;
-            const QString key = screenStorageKey(scr);
-            keepKeys.insert(key);
-            QPointer<FloatingBall> existing = m_screenReplicas.value(key);
+            keepScreens.insert(scr);
+            QPointer<FloatingBall> existing = m_screenReplicas.value(scr);
             if (!existing) {
                 auto *replica = new FloatingBall(nullptr, scr, this);
-                m_screenReplicas.insert(key, replica);
-                if (!m_userHiddenAll && !replica->m_hiddenOnThisScreen && isVisible()) {
+                m_screenReplicas.insert(scr, replica);
+                if (shouldShowReplicas && !replica->m_hiddenOnThisScreen) {
+                    if (replica->windowHandle()) replica->windowHandle()->setScreen(scr);
                     replica->show();
+                    replica->raise();
+                    replica->adaptToScreen();
+                    replica->refreshBallOpacity();
                 }
             } else {
                 existing->syncSharedPreferencesFrom(this);
+                existing->watchScreen(scr);
                 if (existing->m_assignedScreen != scr) {
                     existing->m_assignedScreen = scr;
                     existing->setProperty("floatingballAssignedScreen", QVariant::fromValue(scr));
+                    existing->loadScreenPlacement();
                     existing->adaptToScreen();
                 }
-                if (!m_userHiddenAll && !existing->m_hiddenOnThisScreen && isVisible() && !existing->isVisible()) {
+                if (shouldShowReplicas && !existing->m_hiddenOnThisScreen && !existing->isVisible()) {
+                    if (existing->windowHandle()) existing->windowHandle()->setScreen(scr);
                     existing->show();
+                    existing->raise();
+                    existing->adaptToScreen();
+                    existing->refreshBallOpacity();
                 }
             }
         }
     }
 
-    const QStringList keys = m_screenReplicas.keys();
-    for (const QString &key : keys) {
-        if (!keepKeys.contains(key)) {
+    const QList<QScreen *> keys = m_screenReplicas.keys();
+    for (QScreen *key : keys) {
+        if (!keepScreens.contains(key)) {
             QPointer<FloatingBall> rep = m_screenReplicas.take(key);
             if (rep) delete rep.data();
         }
@@ -3071,11 +3105,16 @@ void FloatingBall::restoreAllScreenBalls()
         return;
     }
     m_userHiddenAll = false;
+    if (!m_multiScreenEnabled && QGuiApplication::screens().size() > 1) {
+        m_multiScreenEnabled = true;
+        savePreferences();
+    }
     setHiddenOnThisScreen(false);
     syncScreenReplicas();
     for (auto it = m_screenReplicas.begin(); it != m_screenReplicas.end(); ++it) {
         if (it.value()) it.value()->setHiddenOnThisScreen(false);
     }
+    broadcastSharedPreferences();
 }
 
 bool FloatingBall::setOrbitActions(const QStringList &actions)
@@ -4483,9 +4522,34 @@ void FloatingBall::wheelEvent(QWheelEvent *event)
 
 void FloatingBall::watchScreen(QScreen *display)
 {
-    connect(display, &QScreen::geometryChanged, this, [this] { scheduleScreenAdaptation(); });
-    connect(display, &QScreen::availableGeometryChanged, this, [this] { scheduleScreenAdaptation(); });
-    connect(display, &QScreen::logicalDotsPerInchChanged, this, [this] { scheduleScreenAdaptation(); });
+    if (!display) return;
+    m_watchedScreens.removeIf([](const QPointer<QScreen> &p) { return p.isNull(); });
+    for (const QPointer<QScreen> &existing : m_watchedScreens) {
+        if (existing == display) return;
+    }
+    m_watchedScreens.append(display);
+
+    auto onScreenGeometryChanged = [this, scrPtr = QPointer<QScreen>(display)] {
+        if (isPrimaryBall()) {
+            if (scrPtr && FloatingWindow::isValidScreen(scrPtr) &&
+                m_multiScreenEnabled && scrPtr != m_assignedScreen &&
+                !m_screenReplicas.contains(scrPtr.data())) {
+                scheduleOutputRecovery(40, true);
+            }
+            if (!m_assignedScreen || scrPtr == m_assignedScreen) {
+                scheduleScreenAdaptation();
+            }
+        } else {
+            scheduleScreenAdaptation();
+        }
+    };
+    connect(display, &QScreen::geometryChanged, this, onScreenGeometryChanged);
+    connect(display, &QScreen::availableGeometryChanged, this, onScreenGeometryChanged);
+    connect(display, &QScreen::logicalDotsPerInchChanged, this, [this, scrPtr = QPointer<QScreen>(display)] {
+        if (!isPrimaryBall() || !m_assignedScreen || scrPtr == m_assignedScreen) {
+            scheduleScreenAdaptation();
+        }
+    });
 }
 
 void FloatingBall::scheduleScreenAdaptation()
@@ -4496,6 +4560,20 @@ void FloatingBall::scheduleScreenAdaptation()
         m_screenAdaptationPending = false;
         adaptToScreen();
     });
+}
+
+void FloatingBall::scheduleOutputRecovery(int delayMs, bool scheduleSettle)
+{
+    if (!isPrimaryBall()) return;
+    if (m_outputRecoveryTimer) {
+        const int clamped = qMax(0, delayMs);
+        if (!m_outputRecoveryTimer->isActive() || m_outputRecoveryTimer->remainingTime() > clamped) {
+            m_outputRecoveryTimer->start(clamped);
+        }
+    }
+    if (scheduleSettle && m_outputSettleTimer) {
+        m_outputSettleTimer->start(420);
+    }
 }
 
 void FloatingBall::adaptToScreen()
@@ -4524,12 +4602,16 @@ void FloatingBall::recoverVisibleAfterOutputChange()
     if (!isPrimaryBall()) return;
     QList<QScreen *> screens;
     for (QScreen *s : QGuiApplication::screens()) {
+        if (s) watchScreen(s);
         if (FloatingWindow::isValidScreen(s)) screens.append(s);
     }
     if (screens.isEmpty()) {
         // All outputs momentarily vanished (DPMS sleep / lid-close -> Wayland placeholder screen).
         // Mark surface closed so we recreate cleanly when a real output returns.
         m_waylandSurfaceClosed = true;
+        for (FloatingBall *rep : replicaBalls()) {
+            if (rep) rep->m_waylandSurfaceClosed = true;
+        }
         return;
     }
 
@@ -4548,14 +4630,16 @@ void FloatingBall::recoverVisibleAfterOutputChange()
 
     adaptToScreen();
 
-    if (!m_userHiddenAll && !m_hiddenOnThisScreen && m_assignedScreen) {
-        const bool isWayland = QGuiApplication::platformName().startsWith(QStringLiteral("wayland"));
+    const bool isWayland = QGuiApplication::platformName().startsWith(QStringLiteral("wayland"));
+    const bool shouldShow = isVisible() || m_hasBeenShown;
+    if (shouldShow && !m_userHiddenAll && !m_hiddenOnThisScreen && m_assignedScreen) {
         const bool needsRemap = !isVisible() || assignedMissing || m_waylandSurfaceClosed ||
             (isWayland && windowHandle() && windowHandle()->screen() != m_assignedScreen);
         if (needsRemap) {
             m_waylandSurfaceClosed = false;
             closeFan(true);
             if (isVisible()) hide();
+            setProperty("floatingballAssignedScreen", QVariant::fromValue(m_assignedScreen.data()));
             if (windowHandle()) windowHandle()->setScreen(m_assignedScreen);
             show();
             raise();
@@ -4567,13 +4651,15 @@ void FloatingBall::recoverVisibleAfterOutputChange()
     syncScreenReplicas();
     for (FloatingBall *rep : replicaBalls()) {
         if (!rep) continue;
-        if (!m_userHiddenAll && !rep->m_hiddenOnThisScreen && rep->m_assignedScreen &&
+        if (shouldShow && !m_userHiddenAll && !rep->m_hiddenOnThisScreen && rep->m_assignedScreen &&
             screens.contains(rep->m_assignedScreen)) {
-            const bool isWayland = QGuiApplication::platformName().startsWith(QStringLiteral("wayland"));
-            if (!rep->isVisible() ||
-                (isWayland && rep->windowHandle() && rep->windowHandle()->screen() != rep->m_assignedScreen)) {
+            const bool repNeedsRemap = !rep->isVisible() || rep->m_waylandSurfaceClosed ||
+                (isWayland && rep->windowHandle() && rep->windowHandle()->screen() != rep->m_assignedScreen);
+            if (repNeedsRemap) {
+                rep->m_waylandSurfaceClosed = false;
                 rep->closeFan(true);
                 if (rep->isVisible()) rep->hide();
+                rep->setProperty("floatingballAssignedScreen", QVariant::fromValue(rep->m_assignedScreen.data()));
                 if (rep->windowHandle()) rep->windowHandle()->setScreen(rep->m_assignedScreen);
                 rep->show();
                 rep->raise();
@@ -4843,6 +4929,7 @@ void FloatingBall::moveEvent(QMoveEvent *event)
 void FloatingBall::showEvent(QShowEvent *event)
 {
     QWidget::showEvent(event);
+    m_hasBeenShown = true;
     if (isPrimaryBall() && m_multiScreenEnabled && !m_userHiddenAll) {
         syncScreenReplicas();
         for (FloatingBall *rep : replicaBalls()) {
@@ -4864,10 +4951,7 @@ void FloatingBall::closeEvent(QCloseEvent *event)
     event->ignore();
     m_waylandSurfaceClosed = true;
     FloatingBall *primary = m_primaryPeer ? m_primaryPeer.data() : this;
-    QPointer<FloatingBall> pPtr(primary);
-    QTimer::singleShot(140, primary, [pPtr] {
-        if (pPtr) pPtr->recoverVisibleAfterOutputChange();
-    });
+    if (primary) primary->scheduleOutputRecovery(140, true);
 }
 
 // ============================================================================
@@ -5128,8 +5212,12 @@ void FloatingBall::showContextMenu(const QPoint &globalPos)
     }
     menu.addSeparator();
     if (QGuiApplication::screens().size() > 1) {
-        menu.addAction(tr("在此屏幕隐藏悬浮球"), this, [this] { setHiddenOnThisScreen(true); });
-        menu.addAction(tr("恢复全部屏幕悬浮球"), this, &FloatingBall::restoreAllScreenBalls);
+        if (m_multiScreenEnabled) {
+            menu.addAction(tr("在此屏幕隐藏悬浮球"), this, [this] { setHiddenOnThisScreen(true); });
+            menu.addAction(tr("恢复全部屏幕悬浮球"), this, &FloatingBall::restoreAllScreenBalls);
+        } else {
+            menu.addAction(tr("在全部屏幕显示悬浮球"), this, &FloatingBall::restoreAllScreenBalls);
+        }
     }
     menu.addAction(tr("悬浮球设置…"), this, &FloatingBall::showSettings);
     menu.addSeparator();

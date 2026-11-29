@@ -295,6 +295,7 @@ void QuickDeck::reveal(const QPoint &anchor, bool toggle)
     if (!screen) screen = QGuiApplication::primaryScreen();
     QPoint target = anchor + QPoint(24, -height() / 2);
     if (screen) {
+        setProperty("floatingballAssignedScreen", QVariant::fromValue(screen));
         const QRect bounds = screen->availableGeometry();
         if (anchor.x() > bounds.center().x())
             target.setX(anchor.x() - width() - 24);

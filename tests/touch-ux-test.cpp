@@ -6,6 +6,7 @@
 
 #include <QApplication>
 #include <QClipboard>
+#include <QCloseEvent>
 #include <QDir>
 #include <QElapsedTimer>
 #include <QEnterEvent>
@@ -787,6 +788,17 @@ int main(int argc, char **argv)
         app.processEvents();
         replica.closeOtherFans(&replica);
         check(!ball.isOrbitVisible(), "opening a screen orb fan exclusively closes other screens' open fans");
+
+        // Simulated Wayland output close (QCloseEvent) on replica is ignored (never kills orb)
+        QCloseEvent closeEv;
+        app.sendEvent(&replica, &closeEv);
+        check(!closeEv.isAccepted() && replica.isVisible(),
+              "Wayland output closeEvent on replica is ignored and triggers recovery without quitting");
+
+        // Restoring all screen balls brings primary back visibly
+        ball.restoreAllScreenBalls();
+        app.processEvents();
+        check(ball.isVisible(), "restoreAllScreenBalls keeps primary orb visible");
     }
 
     // ------------------------------------------------------------------------

@@ -102,10 +102,17 @@ protected:
         }
         if (event->type() == QEvent::Close) {
             surfaceClosed = true;
+        } else if (event->type() == QEvent::Hide) {
+            // Hiding destroys the native zwlr_layer_surface_v1; the next show() will
+            // map cleanly on the current screen without a redundant second remap.
+            surfaceClosed = false;
         }
         if (event->type() == QEvent::Move || event->type() == QEvent::Resize)
             sync(false);
         else if (event->type() == QEvent::Show)
+            sync(true);
+        else if (event->type() == QEvent::DynamicPropertyChange &&
+                 static_cast<QDynamicPropertyChangeEvent *>(event)->propertyName() == "floatingballAssignedScreen")
             sync(true);
         return false;
     }
