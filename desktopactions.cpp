@@ -57,6 +57,7 @@ public:
         setAttribute(Qt::WA_ShowWithoutActivating);
         setAttribute(Qt::WA_TransparentForMouseEvents);
         setAttribute(Qt::WA_MacAlwaysShowToolWindow);
+        setFixedSize(180, 36);
 
         m_anim = new QVariantAnimation(this);
         connect(m_anim, &QVariantAnimation::valueChanged, this, [this](const QVariant &v) {
@@ -73,7 +74,6 @@ public:
             m_visibleWanted = false;
             animateTo(0.0, 180);
         });
-        FloatingWindow::prepare(this, false);
     }
 
     void present(const QString &text, const QPoint &anchor)
@@ -87,18 +87,32 @@ public:
 
         const int w = qBound(140, fontMetrics().horizontalAdvance(m_text) + 38, 520);
         const int h = qMax(36, fontMetrics().height() + 18);
-        resize(w, h);
+        setFixedSize(w, h);
 
         QScreen *screen = anchor.isNull() ? nullptr : QGuiApplication::screenAt(anchor);
-        if (!screen) screen = QGuiApplication::primaryScreen();
-        if (screen) {
+        if (!FloatingWindow::isValidScreen(screen)) screen = QGuiApplication::primaryScreen();
+        if (!FloatingWindow::isValidScreen(screen)) {
+            for (QScreen *cand : QGuiApplication::screens()) {
+                if (FloatingWindow::isValidScreen(cand)) { screen = cand; break; }
+            }
+        }
+        if (FloatingWindow::isValidScreen(screen)) {
             const QRect bounds = screen->availableGeometry();
             m_targetPos = QPoint(bounds.center().x() - w / 2, bounds.top() + 18);
-        }
-        m_visibleWanted = true;
-        if (!isVisible()) {
+            if (!isVisible()) {
+                m_progress = 0.0;
+                move(m_targetPos + QPoint(0, -8));
+            } else {
+                move(m_targetPos);
+            }
+            setProperty("floatingballAssignedScreen", QVariant::fromValue(screen));
+        } else if (!isVisible()) {
             m_progress = 0.0;
             move(m_targetPos + QPoint(0, -8));
+        }
+        FloatingWindow::prepare(this, false);
+        m_visibleWanted = true;
+        if (!isVisible()) {
             show();
         }
         raise();

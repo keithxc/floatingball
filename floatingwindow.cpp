@@ -56,6 +56,7 @@ protected:
 #ifdef FLOATINGBALL_LAYER_SHELL
 #include <LayerShellQt/Window>
 #include <QEvent>
+#include <QPlatformSurfaceEvent>
 #include <QPointer>
 #include <QScreen>
 #include <QScopedValueRollback>
@@ -81,11 +82,30 @@ public:
                            : LayerShellQt::Window::KeyboardInteractivityNone);
         surface->setActivateOnShow(activateOnShow);
         widget->installEventFilter(this);
-        sync();
+        if (QWindow *win = widget->windowHandle()) {
+            // Installed after LayerShellQt::Window::get so our filter runs first (LIFO)
+            // on QWindow::Show / SurfaceCreated, syncing the widget's final size, margins,
+            // and screen BEFORE QPlatformWindow::setVisible creates zwlr_layer_surface_v1.
+            win->installEventFilter(this);
+        }
+        sync(false, false);
     }
 protected:
-    bool eventFilter(QObject *, QEvent *event) override
+    bool eventFilter(QObject *watched, QEvent *event) override
     {
+        if (watched && watched == widget->windowHandle()) {
+            if (event->type() == QEvent::Show) {
+                sync(true, false);
+            } else if (event->type() == QEvent::PlatformSurface) {
+                if (static_cast<QPlatformSurfaceEvent *>(event)->surfaceEventType() ==
+                    QPlatformSurfaceEvent::SurfaceCreated) {
+                    sync(true, false);
+                }
+            } else if (event->type() == QEvent::Move || event->type() == QEvent::Resize) {
+                sync(false, widget->isVisible());
+            }
+            return false;
+        }
         const bool isBall = (QByteArray(widget->metaObject()->className()) == "FloatingBall");
         if (!isBall && event->type() == QEvent::WindowBlocked) {
             surface->setLayer(LayerShellQt::Window::LayerBottom);
@@ -117,7 +137,7 @@ protected:
         return false;
     }
 private:
-    void sync(bool force = false)
+    void sync(bool force = false, bool allowRemap = true)
     {
         if (syncing) return;
         QScopedValueRollback<bool> guard(syncing, true);
@@ -152,9 +172,11 @@ private:
         surface->setScreen(screen);
         if (widget->windowHandle()->screen() != screen)
             widget->windowHandle()->setScreen(screen);
+        if (!widget->isVisible() && widget->windowHandle()->size() != currentSize)
+            widget->windowHandle()->resize(currentSize);
         surface->setDesiredSize(currentSize);
         surface->setMargins(QMargins(offset.x(), offset.y(), 0, 0));
-        if (outputChanged && widget->isVisible() && !remapping) {
+        if (allowRemap && outputChanged && widget->isVisible() && !remapping) {
             // zwlr_layer_surface_v1 binds wl_output immutably at map time and dies permanently
             // on output removal (clamshell lid-close); hide+show recreates a live layer surface!
             surfaceClosed = false;
@@ -205,10 +227,10 @@ public:
         setAttribute(Qt::WA_TranslucentBackground);
         setAttribute(Qt::WA_ShowWithoutActivating);
         setAttribute(Qt::WA_TransparentForMouseEvents);
+        setFixedSize(120, 32);
         m_hideTimer = new QTimer(this);
         m_hideTimer->setSingleShot(true);
         connect(m_hideTimer, &QTimer::timeout, this, &QWidget::hide);
-        FloatingWindow::prepare(this, false);
     }
 
     void showText(const QString &text, const QPoint &globalPos, const QWidget *anchorWidget)
@@ -228,7 +250,7 @@ public:
         const QRect textRect = fm.boundingRect(QRect(0, 0, maxW - 24, 240), Qt::TextWordWrap, m_text);
         const int w = qBound(72, textRect.width() + 26, maxW);
         const int h = qMax(30, textRect.height() + 14);
-        resize(w, h);
+        setFixedSize(w, h);
 
         QScreen *scr = QGuiApplication::screenAt(globalPos);
         if (!FloatingWindow::isValidScreen(scr) && anchorWidget)
@@ -239,8 +261,6 @@ public:
             }
         }
         if (!FloatingWindow::isValidScreen(scr)) return;
-        setProperty("floatingballAssignedScreen", QVariant::fromValue(scr));
-
         const QRect b = scr->availableGeometry();
         int x = globalPos.x() - w / 2;
         int y = globalPos.y() - h - 18;
@@ -248,6 +268,8 @@ public:
         x = qBound(b.left() + 8, x, qMax(b.left() + 8, b.right() - w - 8));
         y = qBound(b.top() + 8, y, qMax(b.top() + 8, b.bottom() - h - 8));
         move(x, y);
+        setProperty("floatingballAssignedScreen", QVariant::fromValue(scr));
+        FloatingWindow::prepare(this, false);
         if (!isVisible()) show();
         update();
         m_hideTimer->start(5200);
