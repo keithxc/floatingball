@@ -11,10 +11,14 @@
 #include <QFileSystemWatcher>
 #include <QGuiApplication>
 #include <QHash>
+#include <QImage>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QLocale>
+#include <QMap>
+#include <QPair>
+#include <QPixmap>
 #include <QPointer>
 #include <QProcess>
 #include <QRegularExpression>
@@ -24,12 +28,18 @@
 #include <QTextStream>
 #include <QTimer>
 #include <algorithm>
+#include <cstdint>
+#include <cstdlib>
+#include <cstring>
 
 #ifdef Q_OS_LINUX
 #include <QDBusConnection>
 #include <QDBusMessage>
 #include <QDBusPendingCall>
 #include <QDBusPendingCallWatcher>
+#ifdef FLOATINGBALL_XCB
+#include <xcb/xcb.h>
+#endif
 #endif
 
 #ifdef Q_OS_MACOS
@@ -61,6 +71,44 @@ QString normalizeTarget(const QString &target)
     while (clean.size() > 1 && clean.endsWith(QLatin1Char('/')))
         clean.chop(1);
     return clean;
+}
+
+QIcon decodeNetWmIconData(const uint32_t *data, size_t count)
+{
+    if (!data || count < 3) return {};
+    QMap<QPair<int, int>, QImage> bySize;
+    size_t idx = 0;
+    while (idx + 2 <= count) {
+        const uint32_t w = data[idx];
+        const uint32_t h = data[idx + 1];
+        idx += 2;
+        if (w == 0 || h == 0 || w > 1024 || h > 1024) break;
+        const size_t pixels = static_cast<size_t>(w) * static_cast<size_t>(h);
+        if (pixels > count - idx) break;
+
+        QImage img(static_cast<int>(w), static_cast<int>(h), QImage::Format_ARGB32);
+        bool hasVisiblePixel = false;
+        for (uint32_t y = 0; y < h; ++y) {
+            auto *dst = reinterpret_cast<QRgb *>(img.scanLine(static_cast<int>(y)));
+            const uint32_t *src = data + idx + static_cast<size_t>(y) * static_cast<size_t>(w);
+            for (uint32_t x = 0; x < w; ++x) {
+                const uint32_t px = src[x];
+                if ((px >> 24) != 0) hasVisiblePixel = true;
+                dst[x] = static_cast<QRgb>(px);
+            }
+        }
+        idx += pixels;
+        if (hasVisiblePixel) {
+            bySize.insert(qMakePair(static_cast<int>(w), static_cast<int>(h)), img);
+        }
+    }
+    if (bySize.isEmpty()) return {};
+    QIcon icon;
+    for (auto it = bySize.constBegin(); it != bySize.constEnd(); ++it) {
+        const QPixmap pm = QPixmap::fromImage(it.value());
+        if (!pm.isNull()) icon.addPixmap(pm);
+    }
+    return icon;
 }
 
 #ifndef Q_OS_MACOS
@@ -224,20 +272,24 @@ bool parseDesktopFile(const QString &path, DesktopFileInfo *out, bool *explicitl
     return true;
 }
 
-QIcon resolveLinuxIcon(const QString &iconName)
+QIcon resolveLinuxIconOrNull(const QString &iconName)
 {
     ensureLinuxIconThemeConfigured();
     QHash<QString, QIcon> &iconCache = linuxIconCache();
-    if (!iconName.isEmpty()) {
-        const auto it = iconCache.constFind(iconName);
+    const QString trimmed = iconName.trimmed();
+    if (trimmed.isEmpty()) return {};
+
+    const auto tryName = [&](const QString &candidate) -> QIcon {
+        if (candidate.isEmpty()) return {};
+        const auto it = iconCache.constFind(candidate);
         if (it != iconCache.constEnd()) return it.value();
 
-        if (QFileInfo::exists(iconName)) {
-            QIcon ico(iconName);
-            if (!ico.isNull()) { iconCache.insert(iconName, ico); return ico; }
+        if (QFileInfo::exists(candidate)) {
+            QIcon ico(candidate);
+            if (!ico.isNull()) { iconCache.insert(candidate, ico); return ico; }
         }
-        QIcon themed = QIcon::fromTheme(iconName);
-        if (!themed.isNull()) { iconCache.insert(iconName, themed); return themed; }
+        QIcon themed = QIcon::fromTheme(candidate);
+        if (!themed.isNull()) { iconCache.insert(candidate, themed); return themed; }
 
         // Direct fallback scan across NixOS / Flatpak / Breeze / hicolor icon directories
         const QString user = qEnvironmentVariable("USER");
@@ -258,9 +310,12 @@ QIcon resolveLinuxIcon(const QString &iconName)
             QStringLiteral("/hicolor/512x512/apps"),
             QStringLiteral("/hicolor/256x256/apps"),
             QStringLiteral("/hicolor/128x128/apps"),
+            QStringLiteral("/hicolor/96x96/apps"),
+            QStringLiteral("/hicolor/72x72/apps"),
             QStringLiteral("/hicolor/64x64/apps"),
             QStringLiteral("/hicolor/48x48/apps"),
             QStringLiteral("/hicolor/32x32/apps"),
+            QStringLiteral("/hicolor/16x16/apps"),
             QStringLiteral("/breeze-dark/apps/64"),
             QStringLiteral("/breeze-dark/apps/48"),
             QStringLiteral("/breeze-dark/apps/32"),
@@ -280,15 +335,34 @@ QIcon resolveLinuxIcon(const QString &iconName)
             if (!QDir(root).exists()) continue;
             for (const QString &sub : subpaths) {
                 for (const QString &ext : exts) {
-                    const QString cand = root + sub + QLatin1Char('/') + iconName + ext;
+                    const QString cand = root + sub + QLatin1Char('/') + candidate + ext;
                     if (QFileInfo::exists(cand)) {
                         QIcon ico(cand);
-                        if (!ico.isNull()) { iconCache.insert(iconName, ico); return ico; }
+                        if (!ico.isNull()) { iconCache.insert(candidate, ico); return ico; }
                     }
                 }
             }
         }
+        return {};
+    };
+
+    QIcon found = tryName(trimmed);
+    if (!found.isNull()) return found;
+    const QString lower = trimmed.toLower();
+    if (lower != trimmed) {
+        found = tryName(lower);
+        if (!found.isNull()) {
+            iconCache.insert(trimmed, found);
+            return found;
+        }
     }
+    return {};
+}
+
+QIcon resolveLinuxIcon(const QString &iconName)
+{
+    QIcon found = resolveLinuxIconOrNull(iconName);
+    if (!found.isNull()) return found;
     return FloatingIcons::make(FloatingIcons::Orb, QColor("#dce8f8"), 32);
 }
 
@@ -423,8 +497,11 @@ const QList<DesktopFileInfo> &cachedLinuxDesktopCatalog(bool forceCheck = false)
     return linuxDesktopCatalogState().catalog;
 }
 
-const DesktopFileInfo *matchDesktopFile(const QString &desktopFileName, const QString &resourceClass)
+const DesktopFileInfo *matchDesktopFile(const QString &desktopFileName,
+                                        const QString &resourceClass,
+                                        bool *exactMatchOut = nullptr)
 {
+    if (exactMatchOut) *exactMatchOut = false;
     const auto &all = cachedLinuxDesktopCatalog();
     auto rawLower = [](const QString &s) { return s.trimmed().toLower(); };
     auto stripDesktop = [](QString s) {
@@ -432,21 +509,26 @@ const DesktopFileInfo *matchDesktopFile(const QString &desktopFileName, const QS
         if (s.endsWith(QLatin1String(".desktop")) && s.size() > 8) s.chop(8);
         return s;
     };
+    const QString dfOrig = desktopFileName.trimmed();
     const QString dfRaw = rawLower(desktopFileName);
     const QString df = stripDesktop(desktopFileName);
     const QString cls = stripDesktop(resourceClass);
 
     for (const DesktopFileInfo &info : all) {
         if ((!dfRaw.isEmpty() && info.id.compare(dfRaw, Qt::CaseInsensitive) == 0) ||
-            (!df.isEmpty() && info.id.compare(df, Qt::CaseInsensitive) == 0))
+            (!df.isEmpty() && info.id.compare(df, Qt::CaseInsensitive) == 0)) {
+            if (exactMatchOut) *exactMatchOut = true;
             return &info;
+        }
     }
     for (const DesktopFileInfo &info : all) {
         if (!cls.isEmpty() &&
             (info.id.compare(cls, Qt::CaseInsensitive) == 0 ||
              info.wmClass.compare(cls, Qt::CaseInsensitive) == 0 ||
-             info.id.endsWith(QLatin1Char('.') + cls, Qt::CaseInsensitive)))
+             info.id.endsWith(QLatin1Char('.') + cls, Qt::CaseInsensitive))) {
+            if (exactMatchOut) *exactMatchOut = true;
             return &info;
+        }
     }
     if (!cls.isEmpty()) {
         for (const DesktopFileInfo &info : all) {
@@ -457,7 +539,65 @@ const DesktopFileInfo *matchDesktopFile(const QString &desktopFileName, const QS
                 return &info;
         }
     }
-    return nullptr;
+
+    // Pass 4 (fallback): helper binaries & multi-word WM_CLASS values
+    // (e.g. desktopFile="VirtualBoxVM" / resourceClass="VirtualBox Machine" -> "virtualbox.desktop").
+    QString clsFirstToken;
+    if (cls.contains(QLatin1Char(' '))) {
+        const QString tok = cls.section(QLatin1Char(' '), 0, 0).trimmed();
+        if (tok.size() >= 4) clsFirstToken = tok;
+    }
+    QString dfStripped = df;
+    static const QStringList helperSuffixes{
+        QStringLiteral("-wrapped"), QStringLiteral("-bin"),
+        QStringLiteral("-gui"), QStringLiteral("_gui"),
+        QStringLiteral("vm")
+    };
+    for (const QString &suf : helperSuffixes) {
+        if (dfStripped.endsWith(suf) && dfStripped.size() - suf.size() >= 4) {
+            dfStripped.chop(suf.size());
+            break;
+        }
+    }
+
+    auto matchesToken = [&](const QString &cand) -> bool {
+        if (cand.size() < 4) return false;
+        if (!clsFirstToken.isEmpty() && cand == clsFirstToken) return true;
+        if (!dfStripped.isEmpty() && dfStripped != df && cand == dfStripped) return true;
+        if (!df.isEmpty() && df.startsWith(cand)) {
+            if (df.size() == cand.size()) return true;
+            const QChar nextLower = df.at(cand.size());
+            const bool sepBoundary = (nextLower == QLatin1Char('-') || nextLower == QLatin1Char('_') ||
+                                      nextLower == QLatin1Char('.') || nextLower == QLatin1Char(' '));
+            const bool camelBoundary = (cand.size() < dfOrig.size() && dfOrig.at(cand.size()).isUpper());
+            if (sepBoundary || camelBoundary || cand.size() >= 6) return true;
+        }
+        return false;
+    };
+
+    const DesktopFileInfo *best = nullptr;
+    int bestScore = 0;
+    for (const DesktopFileInfo &info : all) {
+        const QString idLower = info.id.toLower();
+        const QString idTail = idLower.contains(QLatin1Char('.'))
+                                   ? idLower.section(QLatin1Char('.'), -1)
+                                   : idLower;
+        QString execFirst = info.execCmd.trimmed().section(QLatin1Char(' '), 0, 0);
+        execFirst.remove(QLatin1Char('"')).remove(QLatin1Char('\''));
+        const QString execBase = QFileInfo(execFirst).fileName().toLower();
+
+        int score = 0;
+        if (matchesToken(idTail)) {
+            score = idTail.size() * 2 + 1;
+        } else if (matchesToken(execBase)) {
+            score = execBase.size() * 2;
+        }
+        if (score > bestScore) {
+            bestScore = score;
+            best = &info;
+        }
+    }
+    return best;
 }
 
 QStringList defaultLinuxPinnedDesktops()
@@ -541,6 +681,214 @@ void runOneShotKWinScript(const QString &pluginName, const QString &jsBody)
         });
     });
 }
+
+#ifdef FLOATINGBALL_XCB
+class X11WindowIconSession {
+public:
+    X11WindowIconSession() = default;
+    ~X11WindowIconSession()
+    {
+        if (m_conn) xcb_disconnect(m_conn);
+    }
+    X11WindowIconSession(const X11WindowIconSession &) = delete;
+    X11WindowIconSession &operator=(const X11WindowIconSession &) = delete;
+
+    QIcon lookupIcon(quint32 pid,
+                     const QString &desktopFile,
+                     const QString &resClass,
+                     const QString &caption)
+    {
+        ensureLoaded();
+        if (!m_conn || m_windows.isEmpty() || m_atomNetWmIcon == XCB_ATOM_NONE) return {};
+
+        xcb_window_t bestWin = XCB_WINDOW_NONE;
+        int bestScore = 0;
+        for (const WindowMeta &w : m_windows) {
+            const bool pidHit = (pid > 0 && w.pid == pid);
+            const bool classHit = (!resClass.isEmpty() &&
+                                   (w.wmClass.compare(resClass, Qt::CaseInsensitive) == 0 ||
+                                    w.wmInstance.compare(resClass, Qt::CaseInsensitive) == 0));
+            const bool gtkHit = (!desktopFile.isEmpty() && !w.gtkAppId.isEmpty() &&
+                                 w.gtkAppId.compare(desktopFile, Qt::CaseInsensitive) == 0);
+            const bool titleExact = (!caption.isEmpty() && !w.title.isEmpty() && w.title == caption);
+            const bool titlePartial = (!titleExact && !caption.isEmpty() && !w.title.isEmpty() &&
+                                       (caption.contains(w.title, Qt::CaseInsensitive) ||
+                                        w.title.contains(caption, Qt::CaseInsensitive)));
+            if (!pidHit && !(classHit && (titleExact || titlePartial)) && !(gtkHit && titleExact)) {
+                continue;
+            }
+            const int score = (pidHit ? 100 : 0) +
+                              (titleExact ? 50 : (titlePartial ? 20 : 0)) +
+                              (classHit ? 30 : 0) +
+                              (gtkHit ? 25 : 0);
+            if (score > bestScore) {
+                bestScore = score;
+                bestWin = w.xid;
+            }
+        }
+        if (bestWin == XCB_WINDOW_NONE) return {};
+
+        const xcb_get_property_cookie_t cookie = xcb_get_property(
+            m_conn, 0, bestWin, m_atomNetWmIcon, XCB_ATOM_CARDINAL, 0, 524288);
+        xcb_get_property_reply_t *reply = xcb_get_property_reply(m_conn, cookie, nullptr);
+        if (!reply) return {};
+
+        QIcon icon;
+        if (reply->type == XCB_ATOM_CARDINAL && reply->format == 32) {
+            const auto *data = static_cast<const uint32_t *>(xcb_get_property_value(reply));
+            const size_t count = static_cast<size_t>(xcb_get_property_value_length(reply)) / sizeof(uint32_t);
+            icon = decodeNetWmIconData(data, count);
+        }
+        std::free(reply);
+        return icon;
+    }
+
+private:
+    struct WindowMeta {
+        xcb_window_t xid = XCB_WINDOW_NONE;
+        quint32 pid = 0;
+        QString wmInstance;
+        QString wmClass;
+        QString gtkAppId;
+        QString title;
+    };
+
+    void ensureLoaded()
+    {
+        if (m_loaded) return;
+        m_loaded = true;
+
+        if (qEnvironmentVariableIsEmpty("DISPLAY") ||
+            QGuiApplication::platformName() == QLatin1String("offscreen")) {
+            return;
+        }
+        m_conn = xcb_connect(nullptr, nullptr);
+        if (!m_conn || xcb_connection_has_error(m_conn)) {
+            if (m_conn) {
+                xcb_disconnect(m_conn);
+                m_conn = nullptr;
+            }
+            return;
+        }
+
+        const xcb_setup_t *setup = xcb_get_setup(m_conn);
+        if (!setup) return;
+        const xcb_screen_iterator_t it = xcb_setup_roots_iterator(setup);
+        if (!it.data) return;
+        const xcb_window_t root = it.data->root;
+
+        auto reqAtom = [this](const char *name) {
+            return xcb_intern_atom(m_conn, 0, static_cast<uint16_t>(std::strlen(name)), name);
+        };
+        const xcb_intern_atom_cookie_t cClientList = reqAtom("_NET_CLIENT_LIST");
+        const xcb_intern_atom_cookie_t cPid = reqAtom("_NET_WM_PID");
+        const xcb_intern_atom_cookie_t cNetWmName = reqAtom("_NET_WM_NAME");
+        const xcb_intern_atom_cookie_t cGtkAppId = reqAtom("_GTK_APPLICATION_ID");
+        const xcb_intern_atom_cookie_t cNetWmIcon = reqAtom("_NET_WM_ICON");
+
+        auto takeAtom = [this](xcb_intern_atom_cookie_t cookie) -> xcb_atom_t {
+            xcb_intern_atom_reply_t *r = xcb_intern_atom_reply(m_conn, cookie, nullptr);
+            if (!r) return XCB_ATOM_NONE;
+            const xcb_atom_t atom = r->atom;
+            std::free(r);
+            return atom;
+        };
+        const xcb_atom_t atomClientList = takeAtom(cClientList);
+        const xcb_atom_t atomPid = takeAtom(cPid);
+        const xcb_atom_t atomNetWmName = takeAtom(cNetWmName);
+        const xcb_atom_t atomGtkAppId = takeAtom(cGtkAppId);
+        m_atomNetWmIcon = takeAtom(cNetWmIcon);
+        if (atomClientList == XCB_ATOM_NONE || m_atomNetWmIcon == XCB_ATOM_NONE) return;
+
+        const xcb_get_property_cookie_t listCookie = xcb_get_property(
+            m_conn, 0, root, atomClientList, XCB_ATOM_WINDOW, 0, 512);
+        xcb_get_property_reply_t *listReply = xcb_get_property_reply(m_conn, listCookie, nullptr);
+        if (!listReply) return;
+
+        QList<xcb_window_t> xids;
+        if (listReply->type == XCB_ATOM_WINDOW && listReply->format == 32) {
+            const auto *wins = static_cast<const xcb_window_t *>(xcb_get_property_value(listReply));
+            const int count = qMin(512, static_cast<int>(xcb_get_property_value_length(listReply) / sizeof(xcb_window_t)));
+            xids.reserve(count);
+            for (int i = 0; i < count; ++i) xids.append(wins[i]);
+        }
+        std::free(listReply);
+        if (xids.isEmpty()) return;
+
+        struct PendingCookies {
+            xcb_window_t xid = XCB_WINDOW_NONE;
+            xcb_get_property_cookie_t pid{};
+            xcb_get_property_cookie_t wmClass{};
+            xcb_get_property_cookie_t netName{};
+            xcb_get_property_cookie_t wmName{};
+            xcb_get_property_cookie_t gtkAppId{};
+        };
+        QList<PendingCookies> pending;
+        pending.reserve(xids.size());
+        for (xcb_window_t xid : xids) {
+            PendingCookies pc;
+            pc.xid = xid;
+            if (atomPid != XCB_ATOM_NONE)
+                pc.pid = xcb_get_property(m_conn, 0, xid, atomPid, XCB_ATOM_CARDINAL, 0, 1);
+            pc.wmClass = xcb_get_property(m_conn, 0, xid, XCB_ATOM_WM_CLASS, XCB_ATOM_STRING, 0, 256);
+            if (atomNetWmName != XCB_ATOM_NONE)
+                pc.netName = xcb_get_property(m_conn, 0, xid, atomNetWmName, XCB_GET_PROPERTY_TYPE_ANY, 0, 512);
+            pc.wmName = xcb_get_property(m_conn, 0, xid, XCB_ATOM_WM_NAME, XCB_GET_PROPERTY_TYPE_ANY, 0, 512);
+            if (atomGtkAppId != XCB_ATOM_NONE)
+                pc.gtkAppId = xcb_get_property(m_conn, 0, xid, atomGtkAppId, XCB_GET_PROPERTY_TYPE_ANY, 0, 256);
+            pending.append(pc);
+        }
+
+        auto takeUtf8 = [this](xcb_get_property_cookie_t cookie) -> QString {
+            xcb_get_property_reply_t *r = xcb_get_property_reply(m_conn, cookie, nullptr);
+            if (!r) return {};
+            QString out;
+            const int len = xcb_get_property_value_length(r);
+            if (len > 0) {
+                out = QString::fromUtf8(static_cast<const char *>(xcb_get_property_value(r)), len);
+                const int nul = out.indexOf(QLatin1Char('\0'));
+                if (nul >= 0) out.truncate(nul);
+            }
+            std::free(r);
+            return out.trimmed();
+        };
+
+        m_windows.reserve(pending.size());
+        for (const PendingCookies &pc : pending) {
+            WindowMeta meta;
+            meta.xid = pc.xid;
+            if (atomPid != XCB_ATOM_NONE) {
+                if (xcb_get_property_reply_t *r = xcb_get_property_reply(m_conn, pc.pid, nullptr)) {
+                    if (r->format == 32 && xcb_get_property_value_length(r) >= static_cast<int>(sizeof(uint32_t))) {
+                        meta.pid = *static_cast<const uint32_t *>(xcb_get_property_value(r));
+                    }
+                    std::free(r);
+                }
+            }
+            if (xcb_get_property_reply_t *r = xcb_get_property_reply(m_conn, pc.wmClass, nullptr)) {
+                const int len = xcb_get_property_value_length(r);
+                if (len > 0) {
+                    const QByteArray raw(static_cast<const char *>(xcb_get_property_value(r)), len);
+                    const QList<QByteArray> parts = raw.split('\0');
+                    if (!parts.isEmpty()) meta.wmInstance = QString::fromUtf8(parts.at(0)).trimmed();
+                    if (parts.size() >= 2) meta.wmClass = QString::fromUtf8(parts.at(1)).trimmed();
+                }
+                std::free(r);
+            }
+            if (atomNetWmName != XCB_ATOM_NONE) meta.title = takeUtf8(pc.netName);
+            const QString fallbackName = takeUtf8(pc.wmName);
+            if (meta.title.isEmpty()) meta.title = fallbackName;
+            if (atomGtkAppId != XCB_ATOM_NONE) meta.gtkAppId = takeUtf8(pc.gtkAppId);
+            m_windows.append(meta);
+        }
+    }
+
+    xcb_connection_t *m_conn = nullptr;
+    xcb_atom_t m_atomNetWmIcon = XCB_ATOM_NONE;
+    QList<WindowMeta> m_windows;
+    bool m_loaded = false;
+};
+#endif // FLOATINGBALL_XCB
 #endif // Q_OS_LINUX
 #endif // !Q_OS_MACOS
 
@@ -650,6 +998,167 @@ AppDockModel::~AppDockModel()
 }
 
 #ifdef Q_OS_LINUX
+void AppDockModel::processKWinWindowPayload(const QString &json)
+{
+    const QJsonDocument doc = QJsonDocument::fromJson(json.toUtf8());
+    QJsonArray arr;
+    bool activeFs = false;
+    if (doc.isObject()) {
+        const QJsonObject root = doc.object();
+        arr = root.value(QStringLiteral("windows")).toArray();
+        activeFs = root.value(QStringLiteral("activeFullscreen")).toBool();
+    } else if (doc.isArray()) {
+        arr = doc.array();
+    } else {
+        return;
+    }
+
+    if (m_activeFullscreen != activeFs) {
+        m_activeFullscreen = activeFs;
+        emit activeFullscreenChanged(activeFs);
+    }
+
+    QSet<QString> pinnedSet;
+    for (const QString &t : m_pinnedTargets) pinnedSet.insert(normalizeTarget(t));
+
+#ifdef FLOATINGBALL_XCB
+    X11WindowIconSession x11Session;
+#endif
+    auto fetchCachedX11Icon = [&](const QString &winId,
+                                  quint32 pid,
+                                  int iconRev,
+                                  const QString &desktopFile,
+                                  const QString &resClass,
+                                  const QString &caption) -> QIcon {
+        auto it = m_x11WindowIconCache.find(winId);
+        const bool cacheValid = (it != m_x11WindowIconCache.end() && it->attempted &&
+                                 it->iconRev == iconRev &&
+                                 (!it->icon.isNull() || it->caption == caption));
+        if (cacheValid) return it->icon;
+
+        QIcon icon;
+        if (m_testX11IconProvider) {
+            icon = m_testX11IconProvider(pid, desktopFile, resClass, caption);
+        }
+#ifdef FLOATINGBALL_XCB
+        else {
+            icon = x11Session.lookupIcon(pid, desktopFile, resClass, caption);
+        }
+#endif
+        CachedX11WindowIcon rec;
+        rec.iconRev = iconRev;
+        rec.caption = caption;
+        rec.icon = icon;
+        rec.attempted = true;
+        m_x11WindowIconCache.insert(winId, rec);
+        return icon;
+    };
+
+    QList<DockAppEntry> live;
+    QHash<QString, QString> iconSources;
+    QSet<QString> seenWinIds;
+    QString activatedKey;
+    QString activatedName;
+    QString activatedDesktop;
+    for (const QJsonValue &val : arr) {
+        const QJsonObject obj = val.toObject();
+        const QString winId = obj.value(QStringLiteral("id")).toString();
+        const QString desktopFile = obj.value(QStringLiteral("desktopFile")).toString();
+        const QString resClass = obj.value(QStringLiteral("resourceClass")).toString();
+        const QString caption = obj.value(QStringLiteral("caption")).toString();
+        const quint32 pid = static_cast<quint32>(qMax(0.0, obj.value(QStringLiteral("pid")).toDouble()));
+        const int iconRev = obj.value(QStringLiteral("iconRev")).toInt(0);
+        const bool active = obj.value(QStringLiteral("active")).toBool();
+        const bool minimized = obj.value(QStringLiteral("minimized")).toBool();
+        const bool kwinAttention = obj.value(QStringLiteral("demandsAttention")).toBool();
+        if (winId.isEmpty()) continue;
+        seenWinIds.insert(winId);
+
+        bool exactDesktopMatch = false;
+        const DesktopFileInfo *matched = matchDesktopFile(desktopFile, resClass, &exactDesktopMatch);
+        DockAppEntry entry;
+        entry.windowId = winId;
+        entry.caption = caption;
+        entry.running = true;
+        entry.active = active;
+        entry.minimized = minimized;
+
+        QIcon resolvedIcon;
+        QString iconSource;
+        if (matched) {
+            entry.id = matched->id;
+            entry.appKey = matched->id.toLower();
+            entry.name = matched->name;
+            entry.launchTarget = matched->desktopPath;
+            entry.pinned = pinnedSet.contains(normalizeTarget(matched->desktopPath));
+            if (exactDesktopMatch) {
+                resolvedIcon = resolveLinuxIconOrNull(matched->iconName);
+                if (!resolvedIcon.isNull()) {
+                    iconSource = QStringLiteral("desktop");
+                } else {
+                    resolvedIcon = fetchCachedX11Icon(winId, pid, iconRev, desktopFile, resClass, caption);
+                    if (!resolvedIcon.isNull()) iconSource = QStringLiteral("x11");
+                }
+            } else {
+                // Non-exact/helper desktop match (e.g. VirtualBoxVM / VirtualBox Machine):
+                // prefer live X11 _NET_WM_ICON (e.g. per-VM Windows/Linux OS icon) before
+                // falling back to the parent app's .desktop icon.
+                resolvedIcon = fetchCachedX11Icon(winId, pid, iconRev, desktopFile, resClass, caption);
+                if (!resolvedIcon.isNull()) {
+                    iconSource = QStringLiteral("x11");
+                } else {
+                    resolvedIcon = resolveLinuxIconOrNull(matched->iconName);
+                    if (!resolvedIcon.isNull()) iconSource = QStringLiteral("desktop-fallback");
+                }
+            }
+        } else {
+            entry.id = !desktopFile.isEmpty() ? desktopFile : resClass;
+            entry.appKey = (!resClass.isEmpty() ? resClass : entry.id).toLower();
+            entry.name = !caption.isEmpty() ? caption : (!resClass.isEmpty() ? resClass : QStringLiteral("窗口"));
+            if (entry.name.size() > 26) entry.name = entry.name.left(25) + QStringLiteral("…");
+            entry.launchTarget = desktopFile;
+            resolvedIcon = fetchCachedX11Icon(winId, pid, iconRev, desktopFile, resClass, caption);
+            if (!resolvedIcon.isNull()) {
+                iconSource = QStringLiteral("x11");
+            } else {
+                if (!desktopFile.isEmpty()) resolvedIcon = resolveLinuxIconOrNull(desktopFile);
+                if (resolvedIcon.isNull() && !resClass.isEmpty())
+                    resolvedIcon = resolveLinuxIconOrNull(resClass.toLower());
+                if (!resolvedIcon.isNull()) iconSource = QStringLiteral("theme");
+            }
+        }
+        if (resolvedIcon.isNull()) {
+            resolvedIcon = FloatingIcons::make(FloatingIcons::Orb, QColor("#dce8f8"), 32);
+            iconSource = QStringLiteral("fallback");
+        }
+        entry.icon = resolvedIcon;
+        iconSources.insert(winId, iconSource);
+
+        if (active && !entry.appKey.isEmpty()) {
+            m_notifiedAppKeys.remove(entry.appKey);
+            activatedKey = entry.appKey;
+            activatedName = entry.name;
+            activatedDesktop = desktopFile.isEmpty() ? entry.id : desktopFile;
+        }
+        entry.demandsAttention = kwinAttention ||
+            (!active && !entry.appKey.isEmpty() && m_notifiedAppKeys.contains(entry.appKey));
+        // Keep stable creation order so window angles on the radial fan never jump on focus switches!
+        live.append(entry);
+    }
+
+    for (auto it = m_x11WindowIconCache.begin(); it != m_x11WindowIconCache.end(); ) {
+        if (!seenWinIds.contains(it.key())) it = m_x11WindowIconCache.erase(it);
+        else ++it;
+    }
+
+    m_linuxRunningApps = live;
+    m_linuxWindowIconSources = iconSources;
+    if (!activatedKey.isEmpty() || !activatedName.isEmpty()) {
+        emit windowActivated(activatedKey, activatedName, activatedDesktop);
+    }
+    emit appsChanged();
+}
+
 void AppDockModel::initKWinBridge()
 {
     if (m_kwinAdaptor) return;
@@ -659,89 +1168,16 @@ void AppDockModel::initKWinBridge()
     QPointer<AppDockModel> self(this);
     m_kwinAdaptor = new KWinBridgeReceiver([self](const QString &json) {
         if (!self) return;
-        const QJsonDocument doc = QJsonDocument::fromJson(json.toUtf8());
-        QJsonArray arr;
-        bool activeFs = false;
-        if (doc.isObject()) {
-            const QJsonObject root = doc.object();
-            arr = root.value(QStringLiteral("windows")).toArray();
-            activeFs = root.value(QStringLiteral("activeFullscreen")).toBool();
-        } else if (doc.isArray()) {
-            arr = doc.array();
-        } else {
-            return;
-        }
-
-        if (self->m_activeFullscreen != activeFs) {
-            self->m_activeFullscreen = activeFs;
-            emit self->activeFullscreenChanged(activeFs);
-        }
-
-        QSet<QString> pinnedSet;
-        for (const QString &t : self->m_pinnedTargets) pinnedSet.insert(normalizeTarget(t));
-
-        QList<DockAppEntry> live;
-        QString activatedKey;
-        QString activatedName;
-        QString activatedDesktop;
-        for (const QJsonValue &val : arr) {
-            const QJsonObject obj = val.toObject();
-            const QString winId = obj.value(QStringLiteral("id")).toString();
-            const QString desktopFile = obj.value(QStringLiteral("desktopFile")).toString();
-            const QString resClass = obj.value(QStringLiteral("resourceClass")).toString();
-            const QString caption = obj.value(QStringLiteral("caption")).toString();
-            const bool active = obj.value(QStringLiteral("active")).toBool();
-            const bool minimized = obj.value(QStringLiteral("minimized")).toBool();
-            const bool kwinAttention = obj.value(QStringLiteral("demandsAttention")).toBool();
-            if (winId.isEmpty()) continue;
-
-            const DesktopFileInfo *matched = matchDesktopFile(desktopFile, resClass);
-            DockAppEntry entry;
-            entry.windowId = winId;
-            entry.caption = caption;
-            entry.running = true;
-            entry.active = active;
-            entry.minimized = minimized;
-            if (matched) {
-                entry.id = matched->id;
-                entry.appKey = matched->id.toLower();
-                entry.name = matched->name;
-                entry.launchTarget = matched->desktopPath;
-                entry.icon = resolveLinuxIcon(matched->iconName);
-                entry.pinned = pinnedSet.contains(normalizeTarget(matched->desktopPath));
-            } else {
-                entry.id = !desktopFile.isEmpty() ? desktopFile : resClass;
-                entry.appKey = (!resClass.isEmpty() ? resClass : entry.id).toLower();
-                entry.name = !caption.isEmpty() ? caption : (!resClass.isEmpty() ? resClass : QStringLiteral("窗口"));
-                if (entry.name.size() > 26) entry.name = entry.name.left(25) + QStringLiteral("…");
-                entry.launchTarget = desktopFile;
-                entry.icon = resolveLinuxIcon(!desktopFile.isEmpty() ? desktopFile : resClass.toLower());
-            }
-            if (active && !entry.appKey.isEmpty()) {
-                self->m_notifiedAppKeys.remove(entry.appKey);
-                activatedKey = entry.appKey;
-                activatedName = entry.name;
-                activatedDesktop = desktopFile.isEmpty() ? entry.id : desktopFile;
-            }
-            entry.demandsAttention = kwinAttention ||
-                (!active && !entry.appKey.isEmpty() && self->m_notifiedAppKeys.contains(entry.appKey));
-            // Keep stable creation order so window angles on the radial fan never jump on focus switches!
-            live.append(entry);
-        }
-
-        self->m_linuxRunningApps = live;
-        if (!activatedKey.isEmpty() || !activatedName.isEmpty()) {
-            emit self->windowActivated(activatedKey, activatedName, activatedDesktop);
-        }
-        emit self->appsChanged();
+        self->processKWinWindowPayload(json);
     }, [self]() -> QString {
         if (!self) return {};
         QStringList lines;
         for (const DockAppEntry &e : self->m_linuxRunningApps) {
-            lines.append(QStringLiteral("%1 | caption=%2 | id=%3 | active=%4 | attn=%5")
+            lines.append(QStringLiteral("%1 | caption=%2 | id=%3 | active=%4 | attn=%5 | icon=%6")
                              .arg(e.name, e.caption, e.id,
                                   e.active ? QStringLiteral("1") : QStringLiteral("0"),
-                                  e.demandsAttention ? QStringLiteral("1") : QStringLiteral("0")));
+                                  e.demandsAttention ? QStringLiteral("1") : QStringLiteral("0"),
+                                  self->m_linuxWindowIconSources.value(e.windowId, QStringLiteral("unknown"))));
         }
         return QStringLiteral("count=%1 fullscreen=%2\n%3")
             .arg(self->m_linuxRunningApps.size())
@@ -765,6 +1201,12 @@ function fbHookWindow(w) {
     if (w.minimizedChanged) w.minimizedChanged.connect(fbPublishWindows);
     if (w.demandsAttentionChanged) w.demandsAttentionChanged.connect(fbPublishWindows);
     if (w.fullScreenChanged) w.fullScreenChanged.connect(fbPublishWindows);
+    if (w.iconChanged) {
+        w.iconChanged.connect(function() {
+            w.__fbIconRev = (w.__fbIconRev || 0) + 1;
+            fbPublishWindows();
+        });
+    }
 }
 function fbPublishWindows() {
     var out = [];
@@ -779,6 +1221,8 @@ function fbPublishWindows() {
         if (cls.toLowerCase().indexOf("floatingball") !== -1) continue;
         out.push({
             id: String(w.internalId),
+            pid: Number(w.pid || 0),
+            iconRev: Number(w.__fbIconRev || 0),
             desktopFile: String(w.desktopFileName || ""),
             resourceClass: cls,
             caption: String(w.caption || ""),
@@ -1111,6 +1555,33 @@ void AppDockModel::clearDesktopSearchDirsForTest()
     linuxDesktopCatalogState().fingerprint.clear();
 #endif
 }
+
+QIcon AppDockModel::decodeNetWmIcon(const QList<quint32> &cardinals)
+{
+    if (cardinals.isEmpty()) return {};
+    return decodeNetWmIconData(reinterpret_cast<const uint32_t *>(cardinals.constData()),
+                               static_cast<size_t>(cardinals.size()));
+}
+
+#ifdef Q_OS_LINUX
+void AppDockModel::applyKWinWindowPayloadForTest(const QString &json)
+{
+    m_hasTestWindows = false;
+    processKWinWindowPayload(json);
+}
+
+void AppDockModel::setX11WindowIconProviderForTest(X11WindowIconProvider provider)
+{
+    m_testX11IconProvider = std::move(provider);
+    m_x11WindowIconCache.clear();
+}
+
+void AppDockModel::clearX11WindowIconProviderForTest()
+{
+    m_testX11IconProvider = nullptr;
+    m_x11WindowIconCache.clear();
+}
+#endif
 
 bool AppDockModel::refreshInstalledCatalog(bool force)
 {

@@ -1305,6 +1305,179 @@ int main(int argc, char **argv)
         for (int i = 0; i < 20 && !QFileInfo::exists(marker); ++i) waitMs(25);
         check(QFileInfo::exists(marker), "fallback detached launch executed target command");
     }
+
+    // ------------------------------------------------------------------------
+    // 13. X11 _NET_WM_ICON decoding + VirtualBoxVM helper desktop/icon resolution
+    // ------------------------------------------------------------------------
+    {
+        // 13a. EWMH _NET_WM_ICON multi-size ARGB32 decoder
+        QList<quint32> cardinals;
+        // 4x4 red icon
+        cardinals << 4u << 4u;
+        for (int i = 0; i < 16; ++i) cardinals << 0xFFE63946u;
+        // 16x16 Windows-blue icon
+        cardinals << 16u << 16u;
+        for (int i = 0; i < 256; ++i) cardinals << 0xFF0078D7u;
+        // Trailing truncated entry (must be ignored safely without losing valid sizes)
+        cardinals << 64u << 64u << 0xFFFFFFFFu;
+
+        const QIcon decoded = AppDockModel::decodeNetWmIcon(cardinals);
+        check(!decoded.isNull(), "decodeNetWmIcon decodes valid multi-size EWMH ARGB32 icon payloads");
+        const QImage decodedImg = decoded.pixmap(16, 16).toImage().convertToFormat(QImage::Format_ARGB32);
+        check(decodedImg.width() == 16 && decodedImg.height() == 16 &&
+                  decodedImg.pixelColor(8, 8) == QColor(0x00, 0x78, 0xD7, 0xFF),
+              "decodeNetWmIcon preserves exact ARGB32 pixel colors and ignores trailing truncated frames");
+
+        const QList<quint32> transparentOnly{2u, 2u, 0x00112233u, 0x00112233u, 0x00112233u, 0x00112233u};
+        check(AppDockModel::decodeNetWmIcon(transparentOnly).isNull(),
+              "decodeNetWmIcon rejects fully transparent frames");
+        const QList<quint32> malformed{0u, 16u, 0xFFFFFFFFu};
+        check(AppDockModel::decodeNetWmIcon(malformed).isNull(),
+              "decodeNetWmIcon rejects zero-dimension icon headers");
+
+        // 13b. VirtualBox Manager vs VirtualBoxVM (Windows VM) icon + desktop resolution
+        const QString vboxDeskDir = temp.path() + QStringLiteral("/vbox-desktops");
+        QDir().mkpath(vboxDeskDir);
+
+        // Distinct green icon for virtualbox.desktop, orange icon for note.desktop
+        const QString vboxPng = vboxDeskDir + QStringLiteral("/virtualbox-test.png");
+        QImage vboxImg(32, 32, QImage::Format_ARGB32);
+        vboxImg.fill(QColor(0x22, 0x99, 0x54, 0xFF));
+        check(vboxImg.save(vboxPng), "saved synthetic VirtualBox desktop icon fixture");
+
+        const QString notePng = vboxDeskDir + QStringLiteral("/note-test.png");
+        QImage noteImg(32, 32, QImage::Format_ARGB32);
+        noteImg.fill(QColor(0xE6, 0x7E, 0x22, 0xFF));
+        check(noteImg.save(notePng), "saved synthetic Note desktop icon fixture");
+
+        auto writeTextFile = [](const QString &path, const QString &text) {
+            QFile f(path);
+            if (!f.open(QIODevice::WriteOnly | QIODevice::Truncate | QIODevice::Text)) return false;
+            f.write(text.toUtf8());
+            return true;
+        };
+        check(writeTextFile(vboxDeskDir + QStringLiteral("/virtualbox.desktop"),
+                            QStringLiteral("[Desktop Entry]\n"
+                                           "Type=Application\n"
+                                           "Name=Oracle VirtualBox\n"
+                                           "Exec=VirtualBox %U\n"
+                                           "Icon=%1\n"
+                                           "StartupWMClass=VirtualBox Manager\n").arg(vboxPng)),
+              "wrote virtualbox.desktop test fixture");
+        check(writeTextFile(vboxDeskDir + QStringLiteral("/note.desktop"),
+                            QStringLiteral("[Desktop Entry]\n"
+                                           "Type=Application\n"
+                                           "Name=Note\n"
+                                           "Exec=note\n"
+                                           "Icon=%1\n").arg(notePng)),
+              "wrote note.desktop test fixture");
+
+        ball.dockModel()->setDesktopSearchDirsForTest({vboxDeskDir});
+
+        const QString payload = QStringLiteral(R"JSON({
+            "activeFullscreen": false,
+            "windows": [
+                {
+                    "id": "{mgr-1}",
+                    "pid": 1631786,
+                    "iconRev": 0,
+                    "desktopFile": "VirtualBox",
+                    "resourceClass": "VirtualBox Manager",
+                    "caption": "Oracle VirtualBox Manager",
+                    "active": false,
+                    "minimized": false,
+                    "demandsAttention": false
+                },
+                {
+                    "id": "{vm-1}",
+                    "pid": 1631884,
+                    "iconRev": 0,
+                    "desktopFile": "VirtualBoxVM",
+                    "resourceClass": "VirtualBox Machine",
+                    "caption": "win10_tiny [Running] - Oracle VirtualBox",
+                    "active": true,
+                    "minimized": false,
+                    "demandsAttention": false
+                },
+                {
+                    "id": "{notepad-1}",
+                    "pid": 4242,
+                    "iconRev": 0,
+                    "desktopFile": "notepad",
+                    "resourceClass": "notepad",
+                    "caption": "Scratchpad",
+                    "active": false,
+                    "minimized": false,
+                    "demandsAttention": false
+                }
+            ]
+        })JSON");
+
+        int x11Calls = 0;
+        bool calledForManager = false;
+        ball.dockModel()->setX11WindowIconProviderForTest(
+            [&](quint32 pid, const QString &df, const QString &cls, const QString &) -> QIcon {
+                ++x11Calls;
+                if (pid == 1631786 || cls == QLatin1String("VirtualBox Manager")) {
+                    calledForManager = true;
+                }
+                if (pid == 1631884 && df == QLatin1String("VirtualBoxVM") &&
+                    cls == QLatin1String("VirtualBox Machine")) {
+                    return decoded; // Windows-blue _NET_WM_ICON
+                }
+                return {};
+            });
+
+        ball.dockModel()->applyKWinWindowPayloadForTest(payload);
+        auto findByWinId = [&](const QString &winId) -> DockAppEntry {
+            for (const DockAppEntry &e : ball.dockModel()->openWindows()) {
+                if (e.windowId == winId) return e;
+            }
+            return {};
+        };
+
+        const DockAppEntry mgr = findByWinId(QStringLiteral("{mgr-1}"));
+        const DockAppEntry vm = findByWinId(QStringLiteral("{vm-1}"));
+        const DockAppEntry notepad = findByWinId(QStringLiteral("{notepad-1}"));
+
+        const QColor mgrCenter = mgr.icon.pixmap(32, 32).toImage().convertToFormat(QImage::Format_ARGB32).pixelColor(16, 16);
+        const QColor vmCenter = vm.icon.pixmap(16, 16).toImage().convertToFormat(QImage::Format_ARGB32).pixelColor(8, 8);
+        check(!calledForManager && mgr.id == QLatin1String("virtualbox") &&
+                  mgrCenter == QColor(0x22, 0x99, 0x54, 0xFF),
+              "exact .desktop match (VirtualBox Manager) uses crisp .desktop icon without querying X11");
+        check(vm.id == QLatin1String("virtualbox") && vm.appKey == QLatin1String("virtualbox") &&
+                  vmCenter == QColor(0x00, 0x78, 0xD7, 0xFF),
+              "VirtualBoxVM Windows VM receives its live X11 _NET_WM_ICON while clustering with VirtualBox");
+        check(notepad.id == QLatin1String("notepad") && notepad.name == QLatin1String("Scratchpad"),
+              "unrelated desktopFile 'notepad' does not false-match short 'note.desktop'");
+
+        const int callsAfterFirst = x11Calls;
+        ball.dockModel()->applyKWinWindowPayloadForTest(payload);
+        check(x11Calls == callsAfterFirst,
+              "cached X11 window icons avoid redundant X11 round-trips on focus switches");
+
+        // Bumping iconRev invalidates cache and refreshes X11 icon
+        QString payloadRev1 = payload;
+        payloadRev1.replace(QStringLiteral("\"pid\": 1631884,\n                    \"iconRev\": 0"),
+                            QStringLiteral("\"pid\": 1631884,\n                    \"iconRev\": 1"));
+        ball.dockModel()->applyKWinWindowPayloadForTest(payloadRev1);
+        check(x11Calls == callsAfterFirst + 1,
+              "KWin iconChanged revision bump invalidates X11 icon cache and refreshes window icon");
+
+        // Without X11 icon available (e.g. pure Wayland), VirtualBoxVM falls back to virtualbox.desktop icon
+        ball.dockModel()->setX11WindowIconProviderForTest(
+            [](quint32, const QString &, const QString &, const QString &) -> QIcon { return {}; });
+        ball.dockModel()->applyKWinWindowPayloadForTest(payload);
+        const DockAppEntry vmFallback = findByWinId(QStringLiteral("{vm-1}"));
+        const QColor vmFallbackCenter = vmFallback.icon.pixmap(32, 32).toImage().convertToFormat(QImage::Format_ARGB32).pixelColor(16, 16);
+        check(vmFallback.id == QLatin1String("virtualbox") &&
+                  vmFallbackCenter == QColor(0x22, 0x99, 0x54, 0xFF),
+              "VirtualBoxVM falls back cleanly to virtualbox.desktop icon when X11 _NET_WM_ICON is unavailable");
+
+        ball.dockModel()->clearX11WindowIconProviderForTest();
+        ball.dockModel()->clearDesktopSearchDirsForTest();
+        ball.dockModel()->setOpenWindowsForTest({});
+    }
 #endif
 
     // Restore original clipboard

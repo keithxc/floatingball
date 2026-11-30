@@ -1,12 +1,14 @@
 #pragma once
 
 #include "desktopactions.h"
+#include <QHash>
 #include <QIcon>
 #include <QList>
 #include <QObject>
 #include <QSet>
 #include <QString>
 #include <QStringList>
+#include <functional>
 
 class QFileSystemWatcher;
 class QTimer;
@@ -65,6 +67,16 @@ public:
     void setActiveFullscreenForTest(bool fullscreen);
     void setDesktopSearchDirsForTest(const QStringList &dirs);
     void clearDesktopSearchDirsForTest();
+    static QIcon decodeNetWmIcon(const QList<quint32> &cardinals);
+#ifdef Q_OS_LINUX
+    using X11WindowIconProvider = std::function<QIcon(quint32 pid,
+                                                      const QString &desktopFile,
+                                                      const QString &resourceClass,
+                                                      const QString &caption)>;
+    void applyKWinWindowPayloadForTest(const QString &json);
+    void setX11WindowIconProviderForTest(X11WindowIconProvider provider);
+    void clearX11WindowIconProviderForTest();
+#endif
 
 #ifdef Q_OS_MACOS
     void applyMacWindowSnapshot(const QList<DockAppEntry> &windows, bool activeFullscreen);
@@ -102,11 +114,21 @@ private:
     QList<DockAppEntry> m_macRunningWindows;
     bool m_macWindowCacheReady = false;
 #elif defined(Q_OS_LINUX)
+    struct CachedX11WindowIcon {
+        int iconRev = -1;
+        QString caption;
+        QIcon icon;
+        bool attempted = false;
+    };
     void initKWinBridge();
     void teardownKWinBridge();
+    void processKWinWindowPayload(const QString &json);
     void initDesktopWatcher();
     void syncDesktopWatcherPaths();
     QList<DockAppEntry> m_linuxRunningApps;
+    QHash<QString, QString> m_linuxWindowIconSources;
+    QHash<QString, CachedX11WindowIcon> m_x11WindowIconCache;
+    X11WindowIconProvider m_testX11IconProvider;
     QObject *m_kwinAdaptor = nullptr;
     QString m_kwinBridgeScriptPath;
     QFileSystemWatcher *m_desktopWatcher = nullptr;

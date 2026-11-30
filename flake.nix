@@ -27,6 +27,7 @@
             ] ++ pkgs.lib.optionals isLinux [
               pkgs.qt6.qtwayland
               pkgs.kdePackages.layer-shell-qt
+              pkgs.libxcb
             ];
             cmakeFlags = [ "-DFLOATINGBALL_BUILD_TESTS=ON" ]
               ++ pkgs.lib.optionals pkgs.stdenv.hostPlatform.isDarwin [ "-DFLOATINGBALL_NATIVE_APP_ICON=OFF" ];
