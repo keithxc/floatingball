@@ -1,0 +1,804 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="color-scheme" content="light dark" />
+  <script>try{var t=localStorage.getItem("floatingball_theme");if(t==="light"||t==="dark")document.querySelector('meta[name="color-scheme"]').content=t;}catch(e){}</script>
+  <title>FloatingBall — Touch-First Floating Orb &amp; Zero-Status-Bar Desktop Hub</title>
+  <meta name="description" content="Built to bring desktop touchscreens to life — and ended up replacing the status bar so 100% of your screen belongs to your apps. Native C++20 / Qt 6 for macOS 26/27 Liquid Glass and Linux KDE Plasma Wayland." />
+  <meta property="og:title" content="FloatingBall — Built for Touchscreens. Replaced the Status Bar." />
+  <meta property="og:description" content="Single-stroke radial app fan for 20+ open windows, 2026 Liquid Glass Control Center, Orb Face Studio, 7-column App Launcher, Touch Clipboard &amp; Quick Deck for macOS and Linux Wayland." />
+  <meta property="og:image" content="https://keithxc.github.io/floatingball/assets/hero-pk4-zero-bar-fan.png" />
+  <meta property="og:type" content="website" />
+  <link rel="icon" type="image/svg+xml" href="assets/floatingball.svg" />
+  <link rel="preload" as="image" href="assets/hero-pk4-zero-bar-fan.webp" fetchpriority="high" type="image/webp" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <header class="nav" id="topBar">
+    <div class="wrap nav-inner">
+      <a class="brand" href="#top">
+        <img src="assets/floatingball.svg" width="28" height="28" alt="" />
+        <span>FloatingBall</span>
+      </a>
+
+      <nav class="nav-links" aria-label="Primary">
+        <a href="#story" data-i18n="nav.story">Origin Story</a>
+        <a href="#surfaces" data-i18n="nav.surfaces">Live Demos</a>
+        <a href="#fork-ai" data-i18n="nav.forkAi">Fork for AI</a>
+        <a href="#architecture" data-i18n="nav.arch">Architecture</a>
+        <a href="#install" data-i18n="nav.install">Install</a>
+      </nav>
+
+      <div class="nav-actions">
+        <button type="button" id="themeToggle" class="icon-btn theme-toggle" title="Toggle color theme">
+          <span class="theme-opt-light">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41m11.32-11.32 1.41-1.41"/>
+            </svg>
+            <span class="sr-only">Switch to light theme</span>
+          </span>
+          <span class="theme-opt-dark">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>
+            </svg>
+            <span class="sr-only">Switch to dark theme</span>
+          </span>
+        </button>
+
+        <select id="langPicker" class="lang-select" aria-label="Language">
+          <option value="en">English</option>
+          <option value="zh-CN">简体中文</option>
+        </select>
+
+        <a class="nav-cta" href="#install" data-i18n="nav.get">Get Started</a>
+
+        <button type="button" id="menuToggle" class="icon-btn menu-toggle" aria-label="Menu" data-i18n-aria="nav.menu" aria-expanded="false" aria-controls="navDrawer">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="4" y1="7" x2="20" y2="7"/>
+            <line x1="4" y1="12" x2="20" y2="12"/>
+            <line x1="4" y1="17" x2="20" y2="17"/>
+          </svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main id="top">
+    <!-- ==================== HERO ==================== -->
+    <section class="hero">
+      <div class="wrap">
+        <div class="hero-badge">
+          <span class="hero-badge-dot" aria-hidden="true"></span>
+          <span data-i18n="hero.badge">Native C++20 &amp; Qt 6 · macOS 26/27 Liquid Glass · Linux KDE Wayland · GPL-3.0</span>
+        </div>
+
+        <h1 data-i18n="hero.title">Built for Touchscreens.<br />Ended Up Replacing the Status Bar.</h1>
+
+        <p class="lead" data-i18n="hero.lead">
+          Started to put desktop touchscreens to real use, ended up replacing the status bar so 100% of the screen belongs to your apps — and open-sourced as a battle-tested native starter kit meant to be forked and fed to your AI coding agent to build your own personal floating ball.
+        </p>
+
+        <div class="cta-row">
+          <a class="btn primary" href="#surfaces">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polygon points="6 3 20 12 6 21 6 3"/>
+            </svg>
+            <span data-i18n="hero.ctaDemos">Watch Live Demos</span>
+          </a>
+          <a class="btn" href="#fork-ai" data-i18n="hero.ctaFork">Fork &amp; Feed to AI Agent</a>
+          <a class="btn" href="https://github.com/keithxc/floatingball" data-i18n="hero.ctaGithub">GitHub</a>
+        </div>
+
+        <div class="platform-pills" aria-label="Supported platforms">
+          <span data-i18n="plat.mac">macOS 26/27+ (Liquid Glass)</span>
+          <span class="sep" aria-hidden="true">·</span>
+          <span data-i18n="plat.linux">Linux KDE Plasma Wayland (LayerShell)</span>
+          <span class="sep" aria-hidden="true">·</span>
+          <span data-i18n="plat.win">Windows Touch Parity (Phase 2)</span>
+        </div>
+
+        <!-- Hero Interactive Stage -->
+        <div class="hero-stage-shell">
+          <div class="hero-switcher" role="group" aria-label="Hero preview mode" data-i18n-aria="hero.switchLabel">
+            <button type="button" class="hero-mode-btn is-active" data-hero-src="assets/hero-pk4-zero-bar-fan.webp" data-hero-w="1600" data-hero-h="1000" data-hero-alt="Linux KDE Plasma Wayland running 100% edge-to-edge Kate editor with zero status bar and FloatingBall blooming 18 open apps in two concentric rings" data-hero-caption-key="hero.capPk4Fan" data-i18n="hero.modePk4Fan">Linux · 0px Status Bar + Radial Fan</button>
+            <button type="button" class="hero-mode-btn" data-hero-src="assets/hero-pk4-zero-bar-capsule.webp" data-hero-w="1600" data-hero-h="1000" data-hero-alt="Linux KDE Plasma Wayland fullscreen app canvas with FloatingBall auto-tucked into an ultra-slim vertical edge capsule" data-hero-caption-key="hero.capPk4Cap" data-i18n="hero.modePk4Cap">Linux · Fullscreen Edge Capsule</button>
+            <button type="button" class="hero-mode-btn" data-hero-src="assets/hero-mm4-desktop-fan.webp" data-hero-w="1600" data-hero-h="998" data-hero-alt="macOS 26/27 Liquid Glass desktop with FloatingBall expanding 22 open apps in three deterministic A-to-Z concentric rings with glowing hover preview caption" data-hero-caption-key="hero.capMm4Fan" data-i18n="hero.modeMm4Fan">macOS · Liquid Glass + 22 Apps Fan</button>
+          </div>
+
+          <div class="hero-stage">
+            <button type="button" id="heroLightboxBtn" class="media-trigger" data-caption="KDE Plasma Wayland (pk4): 0px top bar, 0px taskbar — 100% edge-to-edge app canvas with 18+ live apps blooming directly from FloatingBall">
+              <picture id="heroPicture">
+                <source id="heroSourceWebp" srcset="assets/hero-pk4-zero-bar-fan.webp" type="image/webp" />
+                <img id="heroImg"
+                     src="assets/hero-pk4-zero-bar-fan.png"
+                     alt="Linux KDE Plasma Wayland running 100% edge-to-edge Kate editor with zero status bar and FloatingBall blooming 18 open apps in two concentric rings"
+                     width="1600" height="1000"
+                     fetchpriority="high" />
+              </picture>
+              <span class="zoom-hint" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/><line x1="11" y1="8" x2="11" y2="14"/><line x1="8" y1="11" x2="14" y2="11"/></svg>
+                <span data-i18n="media.zoom">Inspect Full Screen</span>
+              </span>
+            </button>
+          </div>
+          <p id="heroCaptionLine" class="hero-stage-caption" data-i18n="hero.capPk4Fan">
+            KDE Plasma Wayland (pk4): 0px top bar, 0px taskbar — 100% edge-to-edge app canvas with 18+ live apps blooming directly from FloatingBall.
+          </p>
+        </div>
+
+        <div class="metrics-strip">
+          <div class="metric-card">
+            <div class="metric-val cyan">0 px</div>
+            <div class="metric-label" data-i18n="m1.label">Status Bar Overhead</div>
+            <div class="metric-sub" data-i18n="m1.sub">Hand 100% of your display back to apps</div>
+          </div>
+          <div class="metric-card">
+            <div class="metric-val emerald">1 Stroke</div>
+            <div class="metric-label" data-i18n="m2.label">Press · Slide · Release</div>
+            <div class="metric-sub" data-i18n="m2.sub">MIUI Quick Ball ergonomics · zero focus steal</div>
+          </div>
+          <div class="metric-card">
+            <div class="metric-val amber">100+</div>
+            <div class="metric-label" data-i18n="m3.label">Open Windows Mapped</div>
+            <div class="metric-sub" data-i18n="m3.sub">Concentric rings · deterministic A→Z / Pinyin</div>
+          </div>
+          <div class="metric-card">
+            <div class="metric-val rose">0 Icons</div>
+            <div class="metric-label" data-i18n="m4.label">Dock &amp; Tray Footprint</div>
+            <div class="metric-sub" data-i18n="m4.sub">LSUIElement &amp; LayerOverlay · single-instance IPC</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== ORIGIN STORY: TOUCHSCREEN -> ZERO STATUS BAR ==================== -->
+    <section id="story" class="band band-deferred">
+      <div class="wrap">
+        <div class="section-head reveal">
+          <span class="kicker" data-i18n="story.kicker">The Origin Story</span>
+          <h2 data-i18n="story.title">Born to Wake Up the Touchscreen. Evolved to Retire the Status Bar.</h2>
+          <p data-i18n="story.lead">Desktop OS bars steal permanent pixels at the top and bottom of every screen while staying awkward to tap by thumb. FloatingBall packs the entire system chrome into a single floating instrument that disappears when you don't need it.</p>
+        </div>
+
+        <div class="story-grid story-grid-4 reveal">
+          <article class="story-card">
+            <span class="story-step">01</span>
+            <h3 data-i18n="s1.title">Put the Touchscreen to Real Work</h3>
+            <p data-i18n="s1.desc">Whether lounging with a Linux 2-in-1 touchscreen or tapping a touch display on macOS, tiny traffic-light buttons, distant top menus, and narrow taskbar icons break flow. Docking a thumb-ready radial orb on your screen bezel makes switching apps, pasting, scrolling, and capturing effortless.</p>
+          </article>
+          <article class="story-card">
+            <span class="story-step">02</span>
+            <h3 data-i18n="s2.title">A Complete Status Bar Inside 60px</h3>
+            <p data-i18n="s2.desc">The dual-line 24H clock flashes your active IME (<code>双</code> / <code>EN</code>) while concentric micro-gauges show live Battery + Brightness on laptops, or Mach / <code>/proc</code> Memory + CPU + Disk on desktops — plus Wi-Fi signal dots, mic/camera privacy lights, and directional unread-message radar dots.</p>
+          </article>
+          <article class="story-card">
+            <span class="story-step">03</span>
+            <h3 data-i18n="s3.title">100% Full-Bleed Canvas for Apps</h3>
+            <p data-i18n="s3.desc">Once every window, tray icon, quick toggle, and notification lives one tap away on the orb, you can hide the OS panel and Dock completely. Enter fullscreen video, code, or games and the orb automatically tucks into an ultra-slim <strong>Vertical Edge Capsule</strong> — or push it into the bezel manually anytime.</p>
+          </article>
+          <article class="story-card story-card-accent">
+            <span class="story-step emerald">04</span>
+            <h3 data-i18n="s4.title">Fork &amp; Feed to Your AI Agent</h3>
+            <p data-i18n="s4.desc">Everyone's desktop habits are deeply personal — one author's proxy toggles, shortcuts, and ring layout can't fit everyone. FloatingBall solves the gnarly native OS plumbing and headless tests so you can fork the repo, hand it to your AI coding agent, and reshape it into <em>your</em> ideal orb in minutes.</p>
+          </article>
+        </div>
+
+        <!-- Live Regional Looping Demos: Edge Capsule Morph on Both Hosts -->
+        <div class="capsule-showcase reveal">
+          <div class="capsule-copy">
+            <span class="tag emerald" data-i18n="cap.tag">Live Capture · Round Orb ↔ Vertical Edge Capsule</span>
+            <h3 data-i18n="cap.title">Push Into the Bezel. Vanish Into a Whisper-Thin Capsule.</h3>
+            <p data-i18n="cap.desc">Auto-morphs on KWin and macOS <code>AXFullScreen</code> windows, or whenever you nudge the orb outward against the screen edge. Still shows time, battery/telemetry bar, and radar dots — tap or pull inward to bloom back instantly.</p>
+          </div>
+          <div class="capsule-loops">
+            <figure class="media-card">
+              <div class="video-frame">
+                <video class="demo-video" autoplay loop muted playsinline loading="lazy" preload="metadata"
+                       width="320" height="350"
+                       poster="assets/loop-pk4-edge-capsule-poster.webp"
+                       aria-label="Linux KDE Wayland FloatingBall morphing between circular battery/brightness status orb and vertical edge capsule">
+                  <source src="assets/loop-pk4-edge-capsule.webm" type="video/webm" />
+                  <source src="assets/loop-pk4-edge-capsule.mp4" type="video/mp4" />
+                </video>
+                <button type="button" class="video-ctrl" data-video-toggle aria-label="Pause demo video">Pause</button>
+              </div>
+              <figcaption data-i18n="cap.pk4">Linux KDE Wayland (pk4) · Battery + Radar Capsule</figcaption>
+            </figure>
+
+            <figure class="media-card">
+              <div class="video-frame">
+                <video class="demo-video" autoplay loop muted playsinline loading="lazy" preload="metadata"
+                       width="260" height="280"
+                       poster="assets/loop-mm4-edge-capsule-poster.webp"
+                       aria-label="macOS 26/27 Liquid Glass FloatingBall morphing between circular desktop telemetry orb and vertical edge capsule">
+                  <source src="assets/loop-mm4-edge-capsule.webm" type="video/webm" />
+                  <source src="assets/loop-mm4-edge-capsule.mp4" type="video/mp4" />
+                </video>
+                <button type="button" class="video-ctrl" data-video-toggle aria-label="Pause demo video">Pause</button>
+              </div>
+              <figcaption data-i18n="cap.mm4">macOS Liquid Glass (mm4) · Desktop Telemetry Capsule</figcaption>
+            </figure>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== INTERACTIVE LIVE DEMOS (5 TABS) ==================== -->
+    <section id="surfaces" class="band band-deferred">
+      <div class="wrap">
+        <div class="section-head reveal">
+          <span class="kicker" data-i18n="surf.kicker">Real Screen Recordings · macOS (mm4) &amp; Linux Wayland (pk4)</span>
+          <h2 data-i18n="surf.title">Five Native Surfaces. Zero Focus Steal.</h2>
+          <p data-i18n="surf.lead">Every demo below is a direct 60fps capture from our real NixOS KDE Plasma Wayland touchscreen laptop (<code>pk4</code>) and Apple M4 macOS 26/27 Liquid Glass desktop (<code>mm4</code>) with 18–22+ live apps running.</p>
+        </div>
+
+        <div class="tabs-shell" data-tabs="surfaces">
+          <div class="tablist-wrap">
+            <div class="tablist" role="tablist" focusgroup="tablist nomemory" aria-label="FloatingBall interactive surfaces">
+              <button type="button" role="tab" id="tab-fan" data-panel="panel-fan" aria-selected="true" focusgroupstart data-i18n="tab.fan">Multi-Window Radial Fan</button>
+              <button type="button" role="tab" id="tab-cc" data-panel="panel-cc" aria-selected="false" tabindex="-1" data-i18n="tab.cc">Liquid Glass Control Center</button>
+              <button type="button" role="tab" id="tab-studio" data-panel="panel-studio" aria-selected="false" tabindex="-1" data-i18n="tab.studio">Orb Face Studio</button>
+              <button type="button" role="tab" id="tab-launcher" data-panel="panel-launcher" aria-selected="false" tabindex="-1" data-i18n="tab.launcher">7-Column App Launcher</button>
+              <button type="button" role="tab" id="tab-rescue" data-panel="panel-rescue" aria-selected="false" tabindex="-1" data-i18n="tab.rescue">Clipboard &amp; Quick Deck</button>
+            </div>
+          </div>
+
+          <div class="tabpanels">
+            <!-- Panel 1: Multi-Window Radial Fan & Sub-Rings -->
+            <div role="tabpanel" id="panel-fan" aria-labelledby="tab-fan" tabindex="0">
+              <div class="panel-inner">
+                <div class="feature-layout">
+                  <div class="feature-copy">
+                    <span class="tag cyan" data-i18n="f1.tag">Duo Status Orb + 2-Ring Branching Hub</span>
+                    <h3 data-i18n="f1.title">All 20+ Open Windows in One Arc — Sorted A → Z</h3>
+                    <p data-i18n="f1.desc">One tap (or a single press-and-pull stroke) opens 5 fixed inner system hubs surrounded by concentric outer rings holding every open window across desktops — zero jitter, deterministic A→Z / Chinese Pinyin clustering, and glowing hover captions.</p>
+                    <ul class="check-list">
+                      <li data-i18n="f1.b1"><strong>Inner Ring (Ring 0):</strong> 5 fixed system hubs — App Launcher, Control Center, Tray › / Overview, Clipboard, and Tools ›</li>
+                      <li data-i18n="f1.b2"><strong>Concentric Outer Rings (Ring 1..K):</strong> Auto-expands from 0 to 100+ open windows with deterministic A→Z / Pinyin order, intra-app creation order, and pinned crimson Close-Active-Window orb</li>
+                      <li data-i18n="f1.b3"><strong>Directional Message Radar:</strong> Crimson radar dots &amp; dashed vector beams point straight from the orb center to notifying apps in the outer ring</li>
+                      <li data-i18n="f1.b4"><strong>Continuous Branching Sub-Rings:</strong> Drill smoothly into radial-spoke <code>Tools ›</code> and Wayland <code>Tray ›</code> rings with a golden <code>←</code> backtrack hub, or pull past the outer ring to trigger screenshot</li>
+                    </ul>
+                  </div>
+
+                  <div class="feature-media-grid two-col">
+                    <figure class="media-card">
+                      <div class="video-frame">
+                        <video class="demo-video" autoplay loop muted playsinline loading="lazy" preload="metadata"
+                               width="580" height="640"
+                               poster="assets/loop-mm4-radial-fan-poster.webp"
+                               aria-label="macOS FloatingBall expanding 22 open apps in 3 concentric outer rings, hovering Calculator, Preview and Safari, then drilling into the Tools sub-ring">
+                          <source src="assets/loop-mm4-radial-fan.webm" type="video/webm" />
+                          <source src="assets/loop-mm4-radial-fan.mp4" type="video/mp4" />
+                        </video>
+                        <button type="button" class="video-ctrl" data-video-toggle aria-label="Pause demo video">Pause</button>
+                      </div>
+                      <figcaption data-i18n="f1.capMm4">macOS (mm4) · 22+ Apps in 3 Outer Rings + Tools › Sub-Ring</figcaption>
+                    </figure>
+
+                    <figure class="media-card">
+                      <div class="video-frame">
+                        <video class="demo-video" autoplay loop muted playsinline loading="lazy" preload="metadata"
+                               width="600" height="718"
+                               poster="assets/loop-pk4-radial-fan-poster.webp"
+                               aria-label="Linux KDE Wayland FloatingBall expanding 18 open apps with red directional notification radar lines and drilling into the Wayland Tray sub-ring">
+                          <source src="assets/loop-pk4-radial-fan.webm" type="video/webm" />
+                          <source src="assets/loop-pk4-radial-fan.mp4" type="video/mp4" />
+                        </video>
+                        <button type="button" class="video-ctrl" data-video-toggle aria-label="Pause demo video">Pause</button>
+                      </div>
+                      <figcaption data-i18n="f1.capPk4">Linux Wayland (pk4) · 18+ Apps + Radar Beam + Tray › Sub-Ring</figcaption>
+                    </figure>
+
+                    <figure class="shot-card">
+                      <button type="button" class="media-trigger" data-caption="macOS Tools › Radial Sub-Ring — 9 one-tap touch tools radiating around center with golden ← backtrack breadcrumb">
+                        <img src="assets/shot-mm4-tools-subring.webp" alt="FloatingBall Tools radial sub-ring on macOS" width="320" height="360" loading="lazy" />
+                      </button>
+                      <figcaption data-i18n="f1.subTools">Tools › Spoke Sub-Ring (macOS)</figcaption>
+                    </figure>
+
+                    <figure class="shot-card">
+                      <button type="button" class="media-trigger" data-caption="Linux KDE Wayland Tray › Sub-Ring — StatusNotifierWatcher tray items organized into a touch-friendly radial wheel">
+                        <img src="assets/shot-pk4-tray-subring.webp" alt="FloatingBall Wayland Tray radial sub-ring on Linux" width="540" height="540" loading="lazy" />
+                      </button>
+                      <figcaption data-i18n="f1.subTray">Wayland Tray › Sub-Ring (Linux)</figcaption>
+                    </figure>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Panel 2: 2026 Liquid Glass Control Center -->
+            <div role="tabpanel" id="panel-cc" aria-labelledby="tab-cc" hidden="until-found">
+              <div class="panel-inner">
+                <div class="feature-layout">
+                  <div class="feature-copy">
+                    <span class="tag emerald" data-i18n="f2.tag">Automatic Laptop &amp; Desktop Telemetry Adaptation</span>
+                    <h3 data-i18n="f2.title">2026 Liquid Glass Control Center — Live-Synced With the Orb</h3>
+                    <p data-i18n="f2.desc">Built with native macOS 26/27 <code>NSGlassEffectView</code> and KDE Wayland frosted glass. Drag a smoked-glass vertical slider and watch the status orb's outer telemetry arcs animate in lockstep.</p>
+                    <ul class="check-list">
+                      <li data-i18n="f2.b1"><strong>Smart Header Pill:</strong> Laptops show Battery + Power Profile (<code>99% ⚡ 节能</code>); desktops automatically switch to live <code>C 27% · M 60%</code> CPU/Memory opening Activity Monitor / System Monitor</li>
+                      <li data-i18n="f2.b2"><strong>Instant Bento Toggles &amp; Subpages:</strong> Left-orb one-tap toggle for Wi-Fi, 4G/WWAN, Hotspot, Bluetooth, and Proxy/Mihomo; tap the row body for inline drill-down menus</li>
+                      <li data-i18n="f2.b3"><strong>Dual Smoked-Glass Touch Sliders:</strong> Vertical Brightness + Volume sliders on laptops, or Volume + Display/Mission Control quick-tiles on desktops without hardware brightness</li>
+                      <li data-i18n="f2.b4"><strong>One-Tap Orb Studio &amp; Notifications:</strong> Direct Settings orb button in header, Do Not Disturb, Lock / Power controls, Notification Center banner, and auto-hiding media bar (<code>MPRIS</code> / <code>MediaRemote</code>)</li>
+                    </ul>
+                  </div>
+
+                  <div class="feature-media-grid two-col">
+                    <figure class="media-card">
+                      <div class="video-frame">
+                        <video class="demo-video" autoplay loop muted playsinline loading="lazy" preload="metadata"
+                               width="640" height="576"
+                               poster="assets/loop-pk4-control-center-poster.webp"
+                               aria-label="Linux KDE Wayland laptop Control Center with 99% battery pill, Wi-Fi, 4G, Bluetooth, Mihomo, notification banner, and dual Brightness and Volume vertical touch sliders syncing with the orb">
+                          <source src="assets/loop-pk4-control-center.webm" type="video/webm" />
+                          <source src="assets/loop-pk4-control-center.mp4" type="video/mp4" />
+                        </video>
+                        <button type="button" class="video-ctrl" data-video-toggle aria-label="Pause demo video">Pause</button>
+                      </div>
+                      <figcaption data-i18n="f2.capPk4">Linux Laptop (pk4) · Battery/Power Pill + Dual Brightness &amp; Volume Sliders</figcaption>
+                    </figure>
+
+                    <figure class="media-card">
+                      <div class="video-frame">
+                        <video class="demo-video" autoplay loop muted playsinline loading="lazy" preload="metadata"
+                               width="460" height="360"
+                               poster="assets/loop-mm4-control-center-poster.webp"
+                               aria-label="macOS 26/27 Liquid Glass desktop Control Center with C 27% M 60% CPU and Memory header pill, Wi-Fi, Bluetooth, Mihomo, and smoked-glass vertical Volume slider syncing live with the orb">
+                          <source src="assets/loop-mm4-control-center.webm" type="video/webm" />
+                          <source src="assets/loop-mm4-control-center.mp4" type="video/mp4" />
+                        </video>
+                        <button type="button" class="video-ctrl" data-video-toggle aria-label="Pause demo video">Pause</button>
+                      </div>
+                      <figcaption data-i18n="f2.capMm4">macOS Desktop (mm4) · Auto CPU/RAM Pill + NSGlassEffectView</figcaption>
+                    </figure>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Panel 3: Orb Face Studio & Telemetry -->
+            <div role="tabpanel" id="panel-studio" aria-labelledby="tab-studio" hidden="until-found">
+              <div class="panel-inner">
+                <div class="feature-layout">
+                  <div class="feature-copy">
+                    <span class="tag amber" data-i18n="f3.tag">Single-Page Customizer · 3-View Live Preview</span>
+                    <h3 data-i18n="f3.title">Craft Your Own Watch-Grade Desktop Instrument</h3>
+                    <p data-i18n="f3.desc">Open <strong>Orb Face Studio</strong> directly from the Control Center header or orb context menu. Customize every arc, center dial, theme, size, and opacity on one streamlined page — with instant desktop preview and Cancel rollback.</p>
+                    <ul class="check-list">
+                      <li data-i18n="f3.b1"><strong>3-View Live Canvas:</strong> Inspect 2× annotated hero, 1:1 actual pixel size, and Vertical Edge Capsule simultaneously alongside a live hover-tooltip preview</li>
+                      <li data-i18n="f3.b2"><strong>4 One-Click Presets &amp; 4 Themes:</strong> Switch instantly between <code>Auto Adapt</code>, <code>Host Telemetry</code>, <code>Minimal Dial</code>, and <code>Pure Clock</code> across <em>Obsidian</em>, <em>Emerald</em>, <em>Ocean</em>, and <em>Amber</em></li>
+                      <li data-i18n="f3.b3"><strong>4 Outer Slots + 6 Center Modes:</strong> Map Battery, Memory, CPU, Brightness, Disk, Volume, Network, Day Progress, or 12-Hour Dial Ticks; center supports 24H Clock + transient IME flash, Date, Persistent IME, or Numeric CPU/RAM</li>
+                      <li data-i18n="f3.b4"><strong>High-Load &amp; Alert Simulator:</strong> Preview amber/coral critical thresholds, green/orange camera &amp; microphone privacy micro-dots, and directional radar alerts before saving</li>
+                    </ul>
+                  </div>
+
+                  <div class="feature-media-grid two-col">
+                    <figure class="media-card">
+                      <div class="video-frame">
+                        <video class="demo-video" autoplay loop muted playsinline loading="lazy" preload="metadata"
+                               width="640" height="592"
+                               poster="assets/loop-mm4-orb-studio-poster.webp"
+                               aria-label="Orb Face Studio cycling through Auto Adapt, Host Telemetry Ocean Blue, Minimal Watch Amber, Pure Clock, and toggling High-Load Alert Simulator with privacy and radar micro-dots">
+                          <source src="assets/loop-mm4-orb-studio.webm" type="video/webm" />
+                          <source src="assets/loop-mm4-orb-studio.mp4" type="video/mp4" />
+                        </video>
+                        <button type="button" class="video-ctrl" data-video-toggle aria-label="Pause demo video">Pause</button>
+                      </div>
+                      <figcaption data-i18n="f3.capLoop">Live Preset Cycling · 4 Themes + High-Load Alert Simulator</figcaption>
+                    </figure>
+
+                    <figure class="shot-card">
+                      <button type="button" class="media-trigger" data-caption="Orb Face Studio — 3-view live preview under simulated high load (Memory 89%, CPU 87%, Disk 84%), mic/camera privacy micro-dots &amp; unread radar dots">
+                        <img src="assets/shot-mm4-studio-alert.webp" alt="Orb Face Studio 3-view live preview with high-load alert thresholds and privacy micro-dots" width="640" height="592" loading="lazy" fetchpriority="low" />
+                      </button>
+                      <figcaption data-i18n="f3.capStill">3-View Live Canvas · Warning/Critical + Privacy Micro-Dots</figcaption>
+                    </figure>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Panel 4: 7-Column Touch App Launcher -->
+            <div role="tabpanel" id="panel-launcher" aria-labelledby="tab-launcher" hidden="until-found">
+              <div class="panel-inner">
+                <div class="feature-layout">
+                  <div class="feature-copy">
+                    <span class="tag cyan" data-i18n="f4.tag">Centered Touch Grid · Native OS Metadata</span>
+                    <h3 data-i18n="f4.title">7-Column Categorized Launcher Built for Both Fingers &amp; Keyboards</h3>
+                    <p data-i18n="f4.desc">No squinting at a full-screen launchpad or tiny start menu. FloatingBall pops a centered Liquid Glass 7-column catalog with inertial touch scrolling, swipeable categories, and instant Chinese/English fuzzy search.</p>
+                    <ul class="check-list">
+                      <li data-i18n="f4.b1"><strong>Automatic OS Categorization:</strong> Reads <code>LSApplicationCategoryType</code> on macOS and XDG <code>.desktop</code> categories on Linux into 9 clean tabs (All, Frequent, Dev, Network, Media, Office, Tools, Games, System)</li>
+                      <li data-i18n="f4.b2"><strong>Instant Search &amp; Keyboard Fast-Path:</strong> Type any English or Chinese keyword; press <code>Enter</code> to launch the top match or <code>Shift+Enter</code> for a fresh window</li>
+                      <li data-i18n="f4.b3"><strong>Touch-Flick Inertial Scroll &amp; Pinning:</strong> Smooth momentum scrolling vertically, category switching horizontally, right-click to pin favorites, and live running-app indicator dots</li>
+                      <li data-i18n="f4.b4"><strong>Clean Linux Process Isolation:</strong> Launches Linux apps inside transient <code>systemd app.slice</code> units so child apps stay cleanly decoupled from FloatingBall</li>
+                    </ul>
+                  </div>
+
+                  <div class="feature-media-grid two-col">
+                    <figure class="media-card">
+                      <div class="video-frame">
+                        <video class="demo-video" autoplay loop muted playsinline loading="lazy" preload="metadata"
+                               width="674" height="526"
+                               poster="assets/loop-mm4-app-launcher-poster.webp"
+                               aria-label="macOS 7-column Liquid Glass App Launcher switching categories and filtering instantly with live search">
+                          <source src="assets/loop-mm4-app-launcher.webm" type="video/webm" />
+                          <source src="assets/loop-mm4-app-launcher.mp4" type="video/mp4" />
+                        </video>
+                        <button type="button" class="video-ctrl" data-video-toggle aria-label="Pause demo video">Pause</button>
+                      </div>
+                      <figcaption data-i18n="f4.capMm4">macOS (mm4) · Category Switching + Live Search</figcaption>
+                    </figure>
+
+                    <figure class="shot-card">
+                      <button type="button" class="media-trigger" data-caption="Linux KDE Wayland (pk4) — 7-column App Launcher indexing 102 native .desktop applications with running-app indicators &amp; pinned badges">
+                        <img src="assets/shot-pk4-launcher.webp" alt="Linux KDE Wayland 7-column App Launcher showing 102 categorized applications" width="760" height="608" loading="lazy" fetchpriority="low" />
+                      </button>
+                      <figcaption data-i18n="f4.capPk4">Linux Wayland (pk4) · 102 Native .desktop Apps</figcaption>
+                    </figure>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Panel 5: Touch Clipboard, Quick Deck & Capture Bridges -->
+            <div role="tabpanel" id="panel-rescue" aria-labelledby="tab-rescue" hidden="until-found">
+              <div class="panel-inner">
+                <div class="feature-layout">
+                  <div class="feature-copy">
+                    <span class="tag rose" data-i18n="f5.tag">Non-Activating Touch Rescue Surfaces</span>
+                    <h3 data-i18n="f5.title">Touch Clipboard, 58pt Quick Deck &amp; Native Capture Bridges</h3>
+                    <p data-i18n="f5.desc">Because every FloatingBall panel is strictly non-activating (<code>NSWindowStyleMaskNonactivatingPanel</code> / <code>KeyboardInteractivityNone</code>), tapping Paste or Close Tab acts straight on your active window without ever stealing focus.</p>
+                    <ul class="check-list">
+                      <li data-i18n="f5.b1"><strong>Touch Clipboard:</strong> One-tap <em>Paste to Active Window</em>, pinned snippets (<code>★</code>), quick scratchpad notes, live history filter, and privacy-first memory-only bounded storage</li>
+                      <li data-i18n="f5.b2"><strong>Quick Deck (58pt Window Rescue):</strong> Giant finger-friendly tiles for Close Tab/Window, Minimize, Fullscreen, Next Tab, Back/Forward, Copy/Paste, Volume/Brightness, and Input Method switching</li>
+                      <li data-i18n="f5.b3"><strong>Zero-Bloat Native Screenshot &amp; Recording:</strong> Bridges straight to <strong>KDE Spectacle</strong> on Linux (matching native <code>PrtSc</code>) and open-source <strong>macshot</strong> / <strong>Screenshot.app</strong> on macOS — no heavy bundled OCR or PipeWire stack</li>
+                    </ul>
+                  </div>
+
+                  <div class="feature-media-grid two-col">
+                    <figure class="shot-card">
+                      <button type="button" class="media-trigger" data-caption="Touch Clipboard (mm4) — Non-activating floating clipboard with one-tap Paste to Active Window, ★ pinned snippets, scratchpad &amp; memory-only privacy">
+                        <img src="assets/shot-mm4-clipboard.webp" alt="FloatingBall Touch Clipboard with one-tap Paste to Active Window and pinned snippet" width="450" height="480" loading="lazy" fetchpriority="low" />
+                      </button>
+                      <figcaption data-i18n="f5.capClip">Touch Clipboard · 1-Tap Paste Without Focus Steal</figcaption>
+                    </figure>
+
+                    <figure class="shot-card">
+                      <button type="button" class="media-trigger" data-caption="Quick Deck (mm4) — 58pt touch tiles rescuing tiny desktop window chrome: Close Tab/Window, Minimize, Fullscreen, Next Tab, Back/Forward, Copy/Paste, IME &amp; Capture">
+                        <img src="assets/shot-mm4-quick-deck.webp" alt="FloatingBall Quick Deck with 58pt touch window-rescue tiles" width="470" height="404" loading="lazy" fetchpriority="low" />
+                      </button>
+                      <figcaption data-i18n="f5.capDeck">Quick Deck · 58pt Touch Window Rescue Tiles</figcaption>
+                    </figure>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== 4-GESTURE ERGONOMIC GRAMMAR ==================== -->
+    <section id="gestures" class="band band-deferred">
+      <div class="wrap">
+        <div class="section-head reveal">
+          <span class="kicker" data-i18n="gest.kicker">Conflict-Free Touch &amp; Mouse Ergonomics</span>
+          <h2 data-i18n="gest.title">Four Gestures. Zero Learning Curve.</h2>
+          <p data-i18n="gest.lead">Inspired by Xiaomi Mi 5 (MIUI Quick Ball) single-stroke muscle memory, refined for multi-monitor desktops where both touchscreens and mice coexist seamlessly.</p>
+        </div>
+
+        <div class="cards-4 reveal">
+          <article class="info-card">
+            <span class="tag cyan" data-i18n="g1.tag">Gesture 01</span>
+            <h3 data-i18n="g1.title">Short Tap</h3>
+            <p data-i18n="g1.desc">Blooms the 5 fixed inner system hubs plus all open windows sorted A→Z across concentric outer rings. Tap any app to focus, or middle-click on PC to close instantly.</p>
+          </article>
+          <article class="info-card">
+            <span class="tag emerald" data-i18n="g2.tag">Gesture 02</span>
+            <h3 data-i18n="g2.title">Press &amp; Pull</h3>
+            <p data-i18n="g2.desc">Pull inward without waiting: magnetized angular highlight tracks your finger; release to execute in one stroke, return to <code>×</code> to cancel, or pull past the outer ring for screenshot.</p>
+          </article>
+          <article class="info-card">
+            <span class="tag amber" data-i18n="g3.tag">Gesture 03</span>
+            <h3 data-i18n="g3.title">Push to Bezel</h3>
+            <p data-i18n="g3.desc">Nudge the orb outward toward the screen edge to morph into a slim Vertical Edge Capsule (also triggers automatically in fullscreen video/games). Tap or pull inward to restore.</p>
+          </article>
+          <article class="info-card">
+            <span class="tag rose" data-i18n="g4.tag">Gesture 04</span>
+            <h3 data-i18n="g4.title">Hold (0.38s) &amp; Drag</h3>
+            <p data-i18n="g4.desc">Hold still to pick up the orb and dock cleanly to any of the 4 screen edges across monitors with independent per-screen placement. Mouse users can also <code>Alt/Cmd/Ctrl+Drag</code>.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== FORK & FEED TO YOUR AI AGENT ==================== -->
+    <section id="fork-ai" class="band band-deferred">
+      <div class="wrap">
+        <div class="section-head reveal">
+          <span class="kicker" data-i18n="fork.kicker">Built to Be Forked · Agent-Friendly Native Base</span>
+          <h2 data-i18n="fork.title">Don't Adapt to My Workflow. Fork It and Feed It to Your AI Agent.</h2>
+          <p data-i18n="fork.lead">A personal desktop launcher, Control Center, and radial hub is inherently opinionated — it's nearly impossible for one configuration to fit every user. Instead of turning FloatingBall into a bloated settings maze, the hard native OS work is done for you so your AI coding agent (Claude Code, Codex, Antigravity, Cursor) can tailor it directly to your own machine.</p>
+        </div>
+
+        <div class="fork-reasons reveal">
+          <article class="info-card">
+            <span class="tag cyan" data-i18n="fr1.tag">Hard OS Plumbing Solved</span>
+            <h3 data-i18n="fr1.title">Skip the 80% Boilerplate Agents Struggle With</h3>
+            <p data-i18n="fr1.desc">Non-activating macOS <code>NSPanel</code> + <code>NSGlassEffectView</code>, Wayland <code>LayerShellQt</code> overlays, KWin 6 window bridges, Mach/<code>/proc</code> telemetry, and single-instance IPC are already wired cleanly.</p>
+          </article>
+          <article class="info-card">
+            <span class="tag emerald" data-i18n="fr2.tag">Closed-Loop Verification</span>
+            <h3 data-i18n="fr2.title">Built-In Headless Tests &amp; Nix Flake</h3>
+            <p data-i18n="fr2.desc">Your agent can edit panels, swap tiles, or invent new gestures and immediately run <code>ctest</code> (<code>touch-ux</code>, <code>telemetry-orb</code>, <code>macos-parity</code>) or <code>nix build</code> to prove everything still builds and passes.</p>
+          </article>
+          <article class="info-card">
+            <span class="tag amber" data-i18n="fr3.tag">Zero Lock-In · GPL-3.0</span>
+            <h3 data-i18n="fr3.title">Own Every Pixel, Gesture &amp; Integration</h3>
+            <p data-i18n="fr3.desc">Swap Mihomo for Tailscale or WireGuard, replace Quick Deck buttons with your own scripts, change the watch face, or add Hyprland/Windows hooks — your fork is 100% yours.</p>
+          </article>
+        </div>
+
+        <div class="prompt-deck reveal">
+          <div class="prompt-deck-head">
+            <h3 data-i18n="fork.promptsTitle">Copy a Starter Prompt Straight Into Your AI Agent</h3>
+            <a class="btn primary" href="https://github.com/keithxc/floatingball/fork" data-i18n="fork.ctaBtn">Fork on GitHub</a>
+          </div>
+          <div class="prompt-grid">
+            <div class="prompt-card">
+              <div class="prompt-card-top">
+                <span class="tag cyan" data-i18n="p1.tag">Control Center</span>
+                <button type="button" class="copy-btn" data-copy-key="p1.prompt" data-copy="In FloatingBall, replace the Mihomo row in SystemPopover with a Tailscale exit-node toggle using `tailscale status --json`, keep the same Liquid Glass Bento styling, and verify with ctest." data-i18n="dl.copy">Copy</button>
+              </div>
+              <p class="prompt-text" data-i18n="p1.prompt">“In FloatingBall, replace the Mihomo row in SystemPopover with a Tailscale exit-node toggle using `tailscale status --json`, keep the same Liquid Glass Bento styling, and verify with ctest.”</p>
+            </div>
+            <div class="prompt-card">
+              <div class="prompt-card-top">
+                <span class="tag emerald" data-i18n="p2.tag">Orb Watch Face</span>
+                <button type="button" class="copy-btn" data-copy-key="p2.prompt" data-copy="Add a new MetricSlot::Pomodoro arc and preset to StatusOrbRenderer and OrbFaceStudio so the top arc counts down my 25-minute focus sessions and flashes emerald when done. Verify with telemetry-orb-workflow." data-i18n="dl.copy">Copy</button>
+              </div>
+              <p class="prompt-text" data-i18n="p2.prompt">“Add a new MetricSlot::Pomodoro arc and preset to StatusOrbRenderer and OrbFaceStudio so the top arc counts down my 25-minute focus sessions and flashes emerald when done. Verify with telemetry-orb-workflow.”</p>
+            </div>
+            <div class="prompt-card">
+              <div class="prompt-card-top">
+                <span class="tag amber" data-i18n="p3.tag">Quick Deck &amp; Shortcuts</span>
+                <button type="button" class="copy-btn" data-copy-key="p3.prompt" data-copy="Customize QuickDeck tiles for my workflow: add one-tap Audio Output Switcher, Obsidian Quick Capture, and AeroSpace / KWin workspace next/prev tiles, keeping 58pt touch targets and non-activating behavior." data-i18n="dl.copy">Copy</button>
+              </div>
+              <p class="prompt-text" data-i18n="p3.prompt">“Customize QuickDeck tiles for my workflow: add one-tap Audio Output Switcher, Obsidian Quick Capture, and AeroSpace / KWin workspace next/prev tiles, keeping 58pt touch targets and non-activating behavior.”</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== NATIVE ARCHITECTURE & PLATFORM PARITY ==================== -->
+    <section id="architecture" class="band band-deferred">
+      <div class="wrap">
+        <div class="section-head reveal">
+          <span class="kicker" data-i18n="arch.kicker">Pure Native C++20 · Zero Electron</span>
+          <h2 data-i18n="arch.title">Deep Native Integration on Every Desktop</h2>
+          <p data-i18n="arch.lead">No web wrappers, no heavyweight background capture daemons, and zero Dock or system-tray clutter. FloatingBall speaks directly to each OS's compositor, telemetry, and media APIs.</p>
+        </div>
+
+        <div tabindex="0" role="region" aria-labelledby="arch-table-caption" class="table-wrapper reveal">
+          <table class="parity-table" style="--col-2:'macOS 26/27+';--col-3:'Linux KDE Wayland';--col-4:'Windows (Phase 2)';">
+            <caption id="arch-table-caption" data-i18n="arch.caption">Native OS Subsystem Integration Matrix</caption>
+            <thead>
+              <tr>
+                <th scope="col" data-i18n="arch.thLayer">Layer</th>
+                <th scope="col">macOS 26/27+ (Liquid Glass)</th>
+                <th scope="col">Linux (KDE Plasma Wayland)</th>
+                <th scope="col">Windows (Phase 2)</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <th scope="row" data-i18n="arch.rSurface">Non-Activating Surface</th>
+                <td><code>NSPanel</code> (<code>NonactivatingPanel</code>, <code>CanJoinAllSpaces</code>, <code>FullScreenAuxiliary</code>) + native <code>NSGlassEffectView</code></td>
+                <td><code>LayerShellQt</code> (<code>LayerOverlay</code>, <code>KeyboardInteractivityNone</code>) floating above fullscreen &amp; modals</td>
+                <td>Win32 <code>WS_EX_NOACTIVATE</code> topmost groundwork</td>
+              </tr>
+              <tr>
+                <th scope="row" data-i18n="arch.rWindows">Live Window &amp; Fullscreen Bridge</th>
+                <td><code>CGWindowList</code> + <code>AXUIElement</code> fullscreen detection &amp; deterministic A→Z / Pinyin clustering</td>
+                <td>KWin 6 DBus window &amp; virtual-desktop bridge + <code>StatusNotifierWatcher</code> Tray hub</td>
+                <td>Win32 HWND enumeration &amp; foreground guard</td>
+              </tr>
+              <tr>
+                <th scope="row" data-i18n="arch.rTelemetry">Live Telemetry &amp; Controls</th>
+                <td>Mach CPU/RAM, <code>CoreWLAN</code>, <code>IOBluetooth</code>, <code>CoreAudio</code>, <code>DisplayServices</code>, <code>MediaRemote</code></td>
+                <td><code>/proc</code> CPU/RAM/Disk, NetworkManager, BlueZ, UPower, MPRIS DBus, <code>wpctl</code> audio</td>
+                <td>CoreAudio endpoint slider &amp; performance counters</td>
+              </tr>
+              <tr>
+                <th scope="row" data-i18n="arch.rInput">Focus-Safe Input &amp; IME</th>
+                <td><code>CGEvent</code> HID chords + <code>TISSelectInputSource</code> live IME flash (<code>双</code> / <code>EN</code>)</td>
+                <td><code>wtype</code> key injection, <code>org.kde.kglobalaccel</code> DBus, Fcitx5 live IME flash</td>
+                <td><code>SendInput</code> navigation &amp; window chords</td>
+              </tr>
+              <tr>
+                <th scope="row" data-i18n="arch.rCapture">Screenshot &amp; Recording Bridge</th>
+                <td>Direct <code>macshot://capture</code> &amp; <code>macshot://record</code> URL bridge + native <code>Screenshot.app</code> fallback</td>
+                <td>Unified <code>spectacle</code> bridge (matching KDE <code>PrtSc</code>) + <code>flameshot</code> / <code>obs</code> fallbacks</td>
+                <td>Native <code>ms-screenclip:</code> bridge</td>
+              </tr>
+              <tr>
+                <th scope="row" data-i18n="arch.rFootprint">OS Footprint &amp; IPC</th>
+                <td><code>LSUIElement = true</code> + Accessory policy · 0 Dock/Menu icons · Spotlight searchable · local socket IPC</td>
+                <td>0 Tray icon · <code>floatingball.desktop</code> App Search · transient <code>systemd app.slice</code> launch isolation</td>
+                <td>Single-instance local IPC &amp; clean startup</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== QUICK START & INSTALL HUB ==================== -->
+    <section id="install" class="band band-deferred">
+      <div class="wrap">
+        <div class="section-head reveal">
+          <span class="kicker" data-i18n="inst.kicker">Open Source · GPL-3.0 · Declarative Nix Flake</span>
+          <h2 data-i18n="inst.title">Run FloatingBall on Your Desktop</h2>
+          <p data-i18n="inst.lead">Reproducible Nix Flake builds with full automated headless verification (<code>touch-ux-workflow</code>, <code>telemetry-orb-workflow</code>, <code>macos-parity-workflow</code>) plus direct CMake builds.</p>
+        </div>
+
+        <div class="tabs-shell" data-tabs="install">
+          <div class="tablist-wrap">
+            <div class="tablist" role="tablist" focusgroup="tablist nomemory" aria-label="Install platforms">
+              <button type="button" role="tab" id="tab-inst-mac" data-panel="inst-mac" aria-selected="true" focusgroupstart>macOS (Apple Silicon)</button>
+              <button type="button" role="tab" id="tab-inst-linux" data-panel="inst-linux" aria-selected="false" tabindex="-1">Linux / NixOS (KDE Wayland)</button>
+              <button type="button" role="tab" id="tab-inst-cli" data-panel="inst-cli" aria-selected="false" tabindex="-1" data-i18n="inst.tabCli">CLI &amp; Capture Setup</button>
+            </div>
+          </div>
+
+          <div class="tabpanels">
+            <!-- macOS -->
+            <div role="tabpanel" id="inst-mac" aria-labelledby="tab-inst-mac" tabindex="0">
+              <div class="panel-inner">
+                <div class="dl-grid">
+                  <div class="dl-card">
+                    <h4>Nix Flake / nix-darwin <span class="dl-meta">Recommended</span></h4>
+                    <p data-i18n="inst.macNixDesc">Builds the complete <code>FloatingBall.app</code> bundle with <code>LSUIElement</code>, macOS 26/27 Liquid Glass backdrop, and headless parity tests.</p>
+                    <div class="cmd-box">
+                      <code>nix run github:keithxc/floatingball</code>
+                      <button type="button" class="copy-btn" data-copy="nix run github:keithxc/floatingball" data-i18n="dl.copy">Copy</button>
+                    </div>
+                  </div>
+                  <div class="dl-card">
+                    <h4>Build From Source <span class="dl-meta">CMake + Qt 6</span></h4>
+                    <p data-i18n="inst.macCmakeDesc">Keep build outputs outside the checkout and verify with the built-in <code>ctest</code> workflow suite.</p>
+                    <div class="cmd-box">
+                      <code>cmake -S . -B /tmp/fb-build.noindex -DFLOATINGBALL_BUILD_TESTS=ON &amp;&amp; cmake --build /tmp/fb-build.noindex -j &amp;&amp; ctest --test-dir /tmp/fb-build.noindex --output-on-failure</code>
+                      <button type="button" class="copy-btn" data-copy="cmake -S . -B /tmp/fb-build.noindex -DFLOATINGBALL_BUILD_TESTS=ON &amp;&amp; cmake --build /tmp/fb-build.noindex -j &amp;&amp; ctest --test-dir /tmp/fb-build.noindex --output-on-failure" data-i18n="dl.copy">Copy</button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Linux / NixOS -->
+            <div role="tabpanel" id="inst-linux" aria-labelledby="tab-inst-linux" hidden="until-found">
+              <div class="panel-inner">
+                <div class="dl-grid">
+                  <div class="dl-card">
+                    <h4>Instant Nix Run <span class="dl-meta">KDE Plasma Wayland</span></h4>
+                    <p data-i18n="inst.linuxRunDesc">Includes <code>LayerShellQt</code> overlay support, KWin 6 window bridge, NetworkManager / BlueZ / UPower / MPRIS DBus controls, and Spectacle capture bridge.</p>
+                    <div class="cmd-box">
+                      <code>nix run github:keithxc/floatingball</code>
+                      <button type="button" class="copy-btn" data-copy="nix run github:keithxc/floatingball" data-i18n="dl.copy">Copy</button>
+                    </div>
+                  </div>
+                  <div class="dl-card">
+                    <h4>Declarative NixOS Flake Input <span class="dl-meta">flake.nix</span></h4>
+                    <p data-i18n="inst.linuxFlakeDesc">Pin FloatingBall directly in your NixOS / Home Manager configuration alongside your KDE Plasma Wayland desktop.</p>
+                    <div class="cmd-box">
+                      <code>inputs.floatingball.url = "github:keithxc/floatingball";</code>
+                      <button type="button" class="copy-btn" data-copy='inputs.floatingball.url = "github:keithxc/floatingball";' data-i18n="dl.copy">Copy</button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- CLI & Capture Bridges -->
+            <div role="tabpanel" id="inst-cli" aria-labelledby="tab-inst-cli" hidden="until-found">
+              <div class="panel-inner">
+                <div class="dl-grid">
+                  <div class="dl-card">
+                    <h4>Enable Direct macshot Bridge <span class="dl-meta">macOS</span></h4>
+                    <p data-i18n="inst.macshotDesc">Enable URL Scheme in open-source <a href="https://github.com/sw33tLie/macshot">macshot</a> so FloatingBall triggers capture, recording, and scroll-capture directly (falls back to native Screenshot.app otherwise).</p>
+                    <div class="cmd-box">
+                      <code>defaults write com.sw33tlie.macshot.macshot urlSchemeEnabled -bool true</code>
+                      <button type="button" class="copy-btn" data-copy="defaults write com.sw33tlie.macshot.macshot urlSchemeEnabled -bool true" data-i18n="dl.copy">Copy</button>
+                    </div>
+                  </div>
+                  <div class="dl-card">
+                    <h4>Single-Instance IPC Flags <span class="dl-meta">Shortcuts</span></h4>
+                    <p data-i18n="inst.ipcDesc">Bind hardware keys or stream decks to trigger FloatingBall surfaces cleanly via local socket IPC.</p>
+                    <div class="cmd-box">
+                      <code>FloatingBall --show-deck | --show-clipboard | --capture | --record</code>
+                      <button type="button" class="copy-btn" data-copy="FloatingBall --show-deck" data-i18n="dl.copy">Copy</button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="dl-footnote">
+            <span data-i18n="inst.footLeft">Open Source under GNU GPL-3.0 · Verified on Apple M4 (macOS 26/27) &amp; Ryzen 7 (NixOS KDE 6 Wayland)</span>
+            <span>
+              <a href="https://github.com/keithxc/floatingball">GitHub</a> ·
+              <a href="https://github.com/keithxc/floatingball/blob/main/README.md">README</a> ·
+              <a href="https://github.com/keithxc/floatingball/blob/main/TODO.md">Roadmap</a> ·
+              <a href="https://github.com/keithxc/floatingball/blob/main/LICENSE">GPL-3.0</a>
+            </span>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap footer-inner">
+      <span data-i18n="footer.copy">&copy; 2026 FloatingBall · Built for Touchscreens, Reclaiming 100% of Your Screen.</span>
+      <nav class="footer-links" aria-label="Footer">
+        <a href="#story" data-i18n="nav.story">Origin Story</a>
+        <a href="#surfaces" data-i18n="nav.surfaces">Live Demos</a>
+        <a href="#architecture" data-i18n="nav.arch">Architecture</a>
+        <a href="https://github.com/keithxc/floatingball">GitHub</a>
+      </nav>
+    </div>
+  </footer>
+
+  <!-- Native Modal Lightbox (<dialog closedby="any"> + pure-CSS scroll containment + top-layer animation) -->
+  <dialog id="lightbox" class="lightbox" closedby="any" aria-labelledby="lightboxCaption">
+    <div class="lightbox-header">
+      <p id="lightboxCaption" class="lightbox-caption"></p>
+      <button type="button" id="lightboxClose" class="lightbox-close" aria-label="Close preview">&times;</button>
+    </div>
+    <div class="lightbox-body">
+      <img id="lightboxImg" src="" alt="" />
+    </div>
+  </dialog>
+
+  <!-- Native Mobile Navigation Drawer (<dialog> + CSS scroll-snap swipe-to-dismiss) -->
+  <dialog id="navDrawer" class="nav-drawer" aria-label="Menu" data-i18n-aria="nav.menu">
+    <div class="nav-drawer-scroller">
+      <nav class="nav-drawer-sheet" aria-label="Mobile navigation">
+        <div class="nav-drawer-head">
+          <a class="brand" href="#top">
+            <img src="assets/floatingball.svg" width="26" height="26" alt="" />
+            <span>FloatingBall</span>
+          </a>
+          <button type="button" id="navDrawerClose" class="icon-btn nav-drawer-close" aria-label="Close menu" data-i18n-aria="nav.closeMenu" autofocus>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
+            </svg>
+          </button>
+        </div>
+
+        <ul class="nav-drawer-links">
+          <li><a href="#story" data-i18n="nav.story">Origin Story</a></li>
+          <li><a href="#surfaces" data-i18n="nav.surfaces">Live Demos</a></li>
+          <li><a href="#fork-ai" data-i18n="nav.forkAi">Fork for AI</a></li>
+          <li><a href="#gestures" data-i18n="nav.gestures">Gestures</a></li>
+          <li><a href="#architecture" data-i18n="nav.arch">Architecture</a></li>
+          <li><a href="#install" data-i18n="nav.install">Install</a></li>
+        </ul>
+
+        <div class="nav-drawer-foot">
+          <a class="btn primary nav-drawer-cta" href="#surfaces" data-i18n="hero.ctaDemos">Watch Live Demos</a>
+          <a class="btn nav-drawer-secondary" href="https://github.com/keithxc/floatingball" data-i18n="hero.ctaGithub">GitHub</a>
+        </div>
+      </nav>
+    </div>
+  </dialog>
+
+  <script src="i18n.js" defer></script>
+  <script src="app.js" defer></script>
+</body>
+</html>
