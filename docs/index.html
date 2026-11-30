@@ -8,9 +8,17 @@
   <title>FloatingBall — Touch-First Floating Orb &amp; Zero-Status-Bar Desktop Hub</title>
   <meta name="description" content="Built to bring desktop touchscreens to life — and ended up replacing the status bar so 100% of your screen belongs to your apps. Native C++20 / Qt 6 for macOS 26/27 Liquid Glass and Linux KDE Plasma Wayland." />
   <meta property="og:title" content="FloatingBall — Built for Touchscreens. Replaced the Status Bar." />
-  <meta property="og:description" content="Single-stroke radial app fan for 20+ open windows, 2026 Liquid Glass Control Center, Orb Face Studio, 7-column App Launcher, Touch Clipboard &amp; Quick Deck for macOS and Linux Wayland." />
-  <meta property="og:image" content="https://keithxc.github.io/floatingball/assets/hero-pk4-zero-bar-fan.png" />
+  <meta property="og:description" content="Single-stroke radial app fan for 20+ open windows, 2026 Liquid Glass Control Center, Orb Face Studio, 7-column App Launcher &amp; Quick Deck for macOS and Linux Wayland. Built to be forked for your AI Agent." />
+  <meta property="og:image" content="https://keithxc.github.io/floatingball/assets/og-card.png" />
+  <meta property="og:image:width" content="1280" />
+  <meta property="og:image:height" content="640" />
+  <meta property="og:image:alt" content="FloatingBall running on 0px-status-bar Linux KDE Wayland and macOS 26/27 Liquid Glass with Control Center and Orb Face Studio" />
+  <meta property="og:url" content="https://keithxc.github.io/floatingball/" />
   <meta property="og:type" content="website" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="FloatingBall — Built for Touchscreens. Replaced the Status Bar." />
+  <meta name="twitter:description" content="Give 100% of your screen back to apps on macOS Liquid Glass &amp; Linux KDE Wayland. Fork &amp; feed to your AI Agent to craft your own floating orb." />
+  <meta name="twitter:image" content="https://keithxc.github.io/floatingball/assets/og-card.png" />
   <link rel="icon" type="image/svg+xml" href="assets/floatingball.svg" />
   <link rel="preload" as="image" href="assets/hero-pk4-zero-bar-fan.webp" fetchpriority="high" type="image/webp" />
   <link rel="stylesheet" href="style.css" />
@@ -49,7 +57,10 @@
 
         <select id="langPicker" class="lang-select" aria-label="Language">
           <option value="en">English</option>
-          <option value="zh-CN">简体中文</option>
+          <option value="zh-TW">繁體中文（台灣）</option>
+          <option value="ja">日本語</option>
+          <option value="ko">한국어</option>
+          <option value="de">Deutsch</option>
         </select>
 
         <a class="nav-cta" href="#install" data-i18n="nav.get">Get Started</a>
@@ -798,6 +809,11 @@
     </div>
   </dialog>
 
+  <script src="i18n/en.js" defer></script>
+  <script src="i18n/zh-TW.js" defer></script>
+  <script src="i18n/ja.js" defer></script>
+  <script src="i18n/ko.js" defer></script>
+  <script src="i18n/de.js" defer></script>
   <script src="i18n.js" defer></script>
   <script src="app.js" defer></script>
 </body>
