@@ -1,6 +1,6 @@
 # FloatingBall Roadmap
 
-Updated: 2026-11-28. Reason: added desktop CPU/Memory/Disk telemetry with automatic laptop/desktop face adaptation, single-page Orb Face Customizer & 3-view live preview (`OrbFaceStudio`), Control Center direct settings entry, zero tray/Dock footprint (App Search preserved) with single-instance IPC, deterministic A → Z / Chinese Pinyin open-window app ordering across macOS and Linux, and full `nix-darwin` (`mm4`) + NixOS (`pk4`) flake packaging.
+Updated: 2026-12-02. Reason: published standalone Developer ID signed & Apple notarized macOS arm64 release `v0.3.0` (`scripts/package-macos.sh` + `scripts/relocate-macos-bundle.py`), added Homebrew Cask `keithxc/tap/floatingball` (installing `FloatingBall.app` + `floatingball` CLI wrapper), and updated README & 5-language GitHub Pages.
 
 ## Phase 1: Touch-PC Core on macOS & Linux KDE Wayland
 
@@ -12,6 +12,7 @@ Updated: 2026-11-28. Reason: added desktop CPU/Memory/Disk telemetry with automa
 - [x] **Touch Clipboard (`ClipboardBubble`) & Quick Deck (`QuickDeck`)**: 1-tap Paste to Active Window, pinned snippets, scratchpad, and `58pt` touch window-rescue tiles.
 - [x] **Lightweight Native Screenshot & Recording Bridges**: dropped `Qt6::Multimedia`, PipeWire, Tesseract, and Apple Vision dependencies; Linux bridges cleanly to KDE Spectacle (`spectacle`, matching native `PrtSc` for both screenshots and full-screen/region recording); macOS bridges to `macshot://capture` / `macshot://record` with graceful `Screenshot.app` fallback.
 - [x] Automated `touch-ux-workflow`, `telemetry-orb-workflow`, and `macos-parity-workflow` verification on macOS arm64 (`mm4`) and NixOS Linux x86_64 (`pk4`).
+- [x] **Standalone Signed & Notarized macOS Release (`v0.3.0`) & Homebrew Cask (`keithxc/tap/floatingball`)**: added `scripts/package-macos.sh` and `scripts/relocate-macos-bundle.py` (0 `/nix/store` leaks, Developer ID signing, Apple notarization & stapling, `.dmg` / `.zip` / `SHA256SUMS.txt`), published `v0.3.0` on GitHub Releases, added `Casks/floatingball.rb` to `keithxc/homebrew-tap`, and updated README + 5-language GitHub Pages.
 
 ## Phase 2: Windows Touch Parity & Extended Polish
 
