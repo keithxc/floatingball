@@ -651,9 +651,9 @@
     <section id="install" class="band band-deferred">
       <div class="wrap">
         <div class="section-head reveal">
-          <span class="kicker" data-i18n="inst.kicker">Open Source · GPL-3.0 · Declarative Nix Flake</span>
+          <span class="kicker" data-i18n="inst.kicker">Open Source · GPL-3.0 · Homebrew Cask &amp; Nix Flake</span>
           <h2 data-i18n="inst.title">Run FloatingBall on Your Desktop</h2>
-          <p data-i18n="inst.lead">Reproducible Nix Flake builds with full automated headless verification (<code>touch-ux-workflow</code>, <code>telemetry-orb-workflow</code>, <code>macos-parity-workflow</code>) plus direct CMake builds.</p>
+          <p data-i18n="inst.lead">Install via Homebrew Cask or notarized macOS DMG/ZIP releases, or run reproducible Nix Flake builds with full automated headless verification.</p>
         </div>
 
         <div class="tabs-shell" data-tabs="install">
@@ -671,7 +671,20 @@
               <div class="panel-inner">
                 <div class="dl-grid">
                   <div class="dl-card">
-                    <h4>Nix Flake / nix-darwin <span class="dl-meta">Recommended</span></h4>
+                    <h4>Homebrew Cask <span class="dl-meta">Recommended</span></h4>
+                    <p data-i18n="inst.macBrewDesc">Installs Developer ID signed &amp; Apple notarized <code>FloatingBall.app</code> into <code>/Applications</code> plus the <code>floatingball</code> CLI wrapper (macOS 14+ Apple Silicon).</p>
+                    <div class="cmd-box">
+                      <code>brew install --cask keithxc/tap/floatingball</code>
+                      <button type="button" class="copy-btn" data-copy="brew install --cask keithxc/tap/floatingball" data-i18n="dl.copy">Copy</button>
+                    </div>
+                  </div>
+                  <div class="dl-card">
+                    <h4>Signed DMG / ZIP <span class="dl-meta">v0.3.0 · Notarized</span></h4>
+                    <p data-i18n="inst.macDmgDesc">Self-contained Developer ID signed &amp; Apple notarized <code>.dmg</code> (<code>60 MB</code>) and <code>.zip</code> (<code>45 MB</code>) releases with zero Nix or Homebrew runtime dependency.</p>
+                    <a class="btn primary" href="https://github.com/keithxc/floatingball/releases/latest" data-i18n="inst.macDmgBtn">Download macOS Release</a>
+                  </div>
+                  <div class="dl-card">
+                    <h4>Nix Flake / nix-darwin <span class="dl-meta">Declarative</span></h4>
                     <p data-i18n="inst.macNixDesc">Builds the complete <code>FloatingBall.app</code> bundle with <code>LSUIElement</code>, macOS 26/27 Liquid Glass backdrop, and headless parity tests.</p>
                     <div class="cmd-box">
                       <code>nix run github:keithxc/floatingball</code>
@@ -743,6 +756,7 @@
             <span data-i18n="inst.footLeft">Open Source under GNU GPL-3.0 · Verified on Apple M4 (macOS 26/27) &amp; Ryzen 7 (NixOS KDE 6 Wayland)</span>
             <span>
               <a href="https://github.com/keithxc/floatingball">GitHub</a> ·
+              <a href="https://github.com/keithxc/floatingball/releases/latest">Releases</a> ·
               <a href="https://github.com/keithxc/floatingball/blob/main/README.md">README</a> ·
               <a href="https://github.com/keithxc/floatingball/blob/main/TODO.md">Roadmap</a> ·
               <a href="https://github.com/keithxc/floatingball/blob/main/LICENSE">GPL-3.0</a>

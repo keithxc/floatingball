@@ -1364,6 +1364,7 @@ dialog.nav-drawer::backdrop {
   color: var(--accent);
 }
 .dl-card p { margin: 0; font-size: 14px; color: var(--muted); }
+.dl-card .btn { margin-top: auto; align-self: flex-start; }
 
 .cmd-box {
   margin-top: auto;

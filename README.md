@@ -64,20 +64,24 @@ FloatingBall intentionally delegates screenshot capture, annotation, OCR, and sc
 
 ---
 
-## Build & Verification
+## Install & Build
 
-Keep build and test outputs outside the source checkout:
+### macOS (Apple Silicon, macOS 14+)
 
-### macOS
-
-```sh
-cmake -S . -B /path/to/build/cmake.noindex \
-  -DCMAKE_CXX_COMPILER=/usr/bin/clang++ \
-  -DCMAKE_OBJCXX_COMPILER=/usr/bin/clang++ \
-  -DFLOATINGBALL_BUILD_TESTS=ON
-cmake --build /path/to/build/cmake.noindex -j
-ctest --test-dir /path/to/build/cmake.noindex --output-on-failure
-```
+- **Homebrew Cask (Recommended)** — installs Developer ID signed & Apple notarized `FloatingBall.app` into `/Applications` plus the `floatingball` CLI command:
+  ```sh
+  brew install --cask keithxc/tap/floatingball
+  ```
+- **Direct Download**: Signed & notarized `.dmg` (`60 MB`) and `.zip` (`45 MB`) on **[GitHub Releases](https://github.com/keithxc/floatingball/releases/latest)**.
+- **Build from Source** (keep build and test outputs outside the source checkout):
+  ```sh
+  cmake -S . -B /path/to/build/cmake.noindex \
+    -DCMAKE_CXX_COMPILER=/usr/bin/clang++ \
+    -DCMAKE_OBJCXX_COMPILER=/usr/bin/clang++ \
+    -DFLOATINGBALL_BUILD_TESTS=ON
+  cmake --build /path/to/build/cmake.noindex -j
+  ctest --test-dir /path/to/build/cmake.noindex --output-on-failure
+  ```
 
 ### Linux / NixOS & macOS (Nix Flake)
 
