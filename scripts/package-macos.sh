@@ -1,0 +1,214 @@
+#!/usr/bin/env bash
+# Package a standalone, relocatable, optionally Developer ID signed & notarized
+# macOS arm64 release (.dmg + .zip + SHA256SUMS.txt) for FloatingBall.
+set -euo pipefail
+
+REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
+RESOLVER="${FLOATINGBALL_BUILD_PATHS:-${REPO_DIR}/../tools/build-paths.py}"
+
+SIGN_MODE="adhoc"          # adhoc | developer-id
+DO_NOTARIZE=0
+NIX_OUT=""
+SIGN_IDENTITY="${FLOATINGBALL_SIGN_IDENTITY:-}"
+SIGN_TEAM="${FLOATINGBALL_SIGN_TEAM:-NP7DKCZ56N}"
+NOTARY_PROFILE="${FLOATINGBALL_NOTARY_PROFILE:-}"
+
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --sign)           SIGN_MODE="developer-id"; shift ;;
+    --adhoc)          SIGN_MODE="adhoc"; shift ;;
+    --notarize)       SIGN_MODE="developer-id"; DO_NOTARIZE=1; shift ;;
+    --nix-out)        NIX_OUT="$2"; shift 2 ;;
+    --identity)       SIGN_IDENTITY="$2"; SIGN_MODE="developer-id"; shift 2 ;;
+    --team)           SIGN_TEAM="$2"; shift 2 ;;
+    --notary-profile) NOTARY_PROFILE="$2"; DO_NOTARIZE=1; SIGN_MODE="developer-id"; shift 2 ;;
+    -h|--help)
+      cat <<'EOF'
+Usage: scripts/package-macos.sh [options]
+  --adhoc                   Ad-hoc sign (default when no Developer ID given)
+  --sign                    Sign with Developer ID Application (hardened runtime + timestamp)
+  --identity SHA1_OR_NAME   Explicit Developer ID identity (implies --sign)
+  --team TEAM_ID            Apple Team ID (default: NP7DKCZ56N)
+  --notarize                Submit FloatingBall.app and .dmg to Apple notarytool & staple
+  --notary-profile NAME     Keychain profile for xcrun notarytool (or $FLOATINGBALL_NOTARY_PROFILE)
+  --nix-out /nix/store/...  Reuse an existing Nix build output instead of running nix build
+EOF
+      exit 0
+      ;;
+    *) echo "Unknown argument: $1" >&2; exit 2 ;;
+  esac
+done
+
+if [[ "$(uname -s)" != "Darwin" ]]; then
+  echo "scripts/package-macos.sh must run on macOS." >&2
+  exit 1
+fi
+
+eval "$(python3 "$RESOLVER" --project floatingball --checkout "$REPO_DIR" --task release-macos --shell)"
+
+VERSION="$(sed -n 's/^project(FloatingBall VERSION \([0-9][0-9.]*\).*/\1/p' "$REPO_DIR/CMakeLists.txt" | head -n 1)"
+if [[ -z "$VERSION" ]]; then
+  echo "Failed to determine version from CMakeLists.txt" >&2
+  exit 1
+fi
+
+if [[ "$SIGN_MODE" == "developer-id" && -z "$SIGN_IDENTITY" ]]; then
+  SIGN_IDENTITY="$(security find-identity -v -p codesigning | awk -v team="($SIGN_TEAM)" '
+    /Developer ID Application:/ && index($0, team) { print $2; exit }
+  ')"
+  if [[ -z "$SIGN_IDENTITY" ]]; then
+    echo "No Developer ID Application certificate found for team $SIGN_TEAM" >&2
+    exit 1
+  fi
+fi
+
+if [[ "$DO_NOTARIZE" -eq 1 && -z "$NOTARY_PROFILE" ]]; then
+  echo "Set --notary-profile or FLOATINGBALL_NOTARY_PROFILE for Apple notarization." >&2
+  exit 1
+fi
+
+if [[ -z "$NIX_OUT" ]]; then
+  echo "==> Building FloatingBall ${VERSION} for macOS arm64 via Nix..."
+  NIX_OUT="$(nix build --no-link --print-out-paths "path:${REPO_DIR}")"
+fi
+echo "==> Using Nix build: $NIX_OUT"
+
+# Resolve Qt plugin prefixes directly from the pinned flake nixpkgs.
+NIXPKGS_REV="$(python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); print(d["nodes"]["nixpkgs"]["locked"]["rev"])' "$REPO_DIR/flake.lock")"
+QT_BASE_OUT="$(nix build --no-link --print-out-paths "github:NixOS/nixpkgs/${NIXPKGS_REV}#qt6.qtbase")"
+QT_IMG_OUT="$(nix build --no-link --print-out-paths "github:NixOS/nixpkgs/${NIXPKGS_REV}#qt6.qtimageformats")"
+
+WORK_STAGE="${MYGIT_WORK_DIR}/stage-v${VERSION}.noindex"
+OUT_DIR="${MYGIT_DIST_DIR}/release-v${VERSION}"
+rm -rf "$WORK_STAGE" "$OUT_DIR"
+mkdir -p "$WORK_STAGE" "$OUT_DIR"
+
+APP="${WORK_STAGE}/FloatingBall.app"
+ditto "${NIX_OUT}/Applications/FloatingBall.app" "$APP"
+chmod -R u+w "$APP"
+
+# Replace Nix wrapper with the real Mach-O executable.
+if [[ -f "${APP}/Contents/MacOS/.FloatingBall-wrapped" ]]; then
+  rm -f "${APP}/Contents/MacOS/FloatingBall"
+  mv "${APP}/Contents/MacOS/.FloatingBall-wrapped" "${APP}/Contents/MacOS/FloatingBall"
+fi
+chmod 755 "${APP}/Contents/MacOS/FloatingBall"
+
+# Copy license notice into Resources.
+mkdir -p "${APP}/Contents/Resources" "${APP}/Contents/PlugIns"
+cp -f "${REPO_DIR}/LICENSE" "${APP}/Contents/Resources/LICENSE"
+
+# Deploy required Qt6 plugins and write qt.conf.
+for qt_root in "$QT_BASE_OUT" "$QT_IMG_OUT"; do
+  for cat in platforms imageformats styles tls networkinformation iconengines; do
+    src_dir="${qt_root}/lib/qt-6/plugins/${cat}"
+    if [[ -d "$src_dir" ]]; then
+      mkdir -p "${APP}/Contents/PlugIns/${cat}"
+      cp -R "${src_dir}/." "${APP}/Contents/PlugIns/${cat}/"
+    fi
+  done
+done
+chmod -R u+w "${APP}/Contents/PlugIns"
+for unused in "${APP}/Contents/PlugIns/platforms"/libq*.dylib; do
+  base="$(basename "$unused")"
+  case "$base" in
+    libqcocoa.dylib|libqoffscreen.dylib|libqminimal.dylib) ;;
+    *) rm -f "$unused" ;;
+  esac
+done
+printf '[Paths]\nPlugins=PlugIns\n' > "${APP}/Contents/Resources/qt.conf"
+
+echo "==> Relocating Mach-O dependencies into FloatingBall.app/Contents/Frameworks..."
+python3 "${REPO_DIR}/scripts/relocate-macos-bundle.py" "$APP"
+
+sign_bundle() {
+  local target_app="$1"
+  if [[ "$SIGN_MODE" == "developer-id" ]]; then
+    echo "==> Signing FloatingBall.app bottom-up with Developer ID (${SIGN_IDENTITY})..."
+    python3 - "$target_app" "$SIGN_IDENTITY" "$SIGN_TEAM" <<'PY'
+import pathlib, subprocess, sys, time
+root = pathlib.Path(sys.argv[1]).resolve()
+ident, team = sys.argv[2], sys.argv[3]
+magic = {bytes.fromhex(x) for x in (
+    'feedface', 'cefaedfe', 'feedfacf', 'cffaedfe',
+    'cafebabe', 'bebafeca', 'cafebabf', 'bfbafeca')}
+code, bundles = [], []
+for p in root.rglob('*'):
+    if p.is_symlink():
+        continue
+    if p.is_dir() and p.suffix in ('.app', '.framework', '.bundle', '.xpc'):
+        if (p / 'Contents/MacOS').is_dir() or (p / 'Versions').is_dir():
+            bundles.append(p)
+    if p.is_file():
+        with p.open('rb') as f:
+            if f.read(4) in magic:
+                code.append(p)
+objects = sorted(set(code + bundles + [root]), key=lambda p: (-len(p.parts), str(p)))
+for obj in objects:
+    cmd = ['/usr/bin/codesign', '--force', '--sign', ident, '--timestamp', '--options', 'runtime', str(obj)]
+    for attempt in range(3):
+        r = subprocess.run(cmd, capture_output=True, text=True)
+        if r.returncode == 0:
+            break
+        if 'timestamp service is not available' not in r.stderr or attempt == 2:
+            print(r.stderr, file=sys.stderr)
+            r.check_returncode()
+        time.sleep(5 * (attempt + 1))
+subprocess.run(['/usr/bin/codesign', '--verify', '--deep', '--strict', str(root)], check=True)
+print(f'Signed and verified {len(objects)} code objects (Team {team})')
+PY
+  else
+    echo "==> Ad-hoc signing FloatingBall.app (local test mode; pass --sign for Developer ID)..."
+    /usr/bin/codesign --force --deep --sign - "$target_app"
+    /usr/bin/codesign --verify --deep --strict "$target_app"
+  fi
+}
+
+sign_bundle "$APP"
+
+echo "==> Smoke-testing relocated standalone FloatingBall.app..."
+env -i PATH="/usr/bin:/bin" HOME="${WORK_STAGE}/smoke-home" QT_QPA_PLATFORM=offscreen \
+  "${APP}/Contents/MacOS/FloatingBall" --help
+
+if [[ "$DO_NOTARIZE" -eq 1 ]]; then
+  SUBMISSION_ZIP="${WORK_STAGE}/FloatingBall-notary-submit.zip"
+  ditto -c -k --norsrc --noextattr --noacl --keepParent "$APP" "$SUBMISSION_ZIP"
+  echo "==> Submitting FloatingBall.app to Apple notarytool (profile: ${NOTARY_PROFILE})..."
+  xcrun notarytool submit "$SUBMISSION_ZIP" --keychain-profile "$NOTARY_PROFILE" --wait
+  xcrun stapler staple "$APP"
+  xcrun stapler validate "$APP"
+  spctl --assess --type execute --verbose=2 "$APP"
+fi
+
+DMG_PATH="${OUT_DIR}/FloatingBall-${VERSION}-macos-arm64.dmg"
+ZIP_PATH="${OUT_DIR}/FloatingBall-${VERSION}-macos-arm64.zip"
+
+DMG_STAGE="${WORK_STAGE}/dmg-root"
+mkdir -p "$DMG_STAGE"
+ditto "$APP" "${DMG_STAGE}/FloatingBall.app"
+ln -s /Applications "${DMG_STAGE}/Applications"
+
+echo "==> Creating DMG: ${DMG_PATH}..."
+hdiutil create -volname "FloatingBall ${VERSION}" -srcfolder "$DMG_STAGE" -ov -format UDZO "$DMG_PATH"
+
+if [[ "$SIGN_MODE" == "developer-id" ]]; then
+  /usr/bin/codesign --force --sign "$SIGN_IDENTITY" --timestamp "$DMG_PATH"
+  if [[ "$DO_NOTARIZE" -eq 1 ]]; then
+    echo "==> Submitting DMG to Apple notarytool..."
+    xcrun notarytool submit "$DMG_PATH" --keychain-profile "$NOTARY_PROFILE" --wait
+    xcrun stapler staple "$DMG_PATH"
+    xcrun stapler validate "$DMG_PATH"
+    spctl --assess --type open --context context:primary-signature --verbose=2 "$DMG_PATH"
+  fi
+fi
+
+echo "==> Creating ZIP (for Homebrew / direct download): ${ZIP_PATH}..."
+ditto -c -k --norsrc --noextattr --noacl --keepParent "$APP" "$ZIP_PATH"
+
+(
+  cd "$OUT_DIR"
+  shasum -a 256 "$(basename "$DMG_PATH")" "$(basename "$ZIP_PATH")" > SHA256SUMS.txt
+)
+
+echo "==> macOS release artifacts ready in: ${OUT_DIR}"
+cat "${OUT_DIR}/SHA256SUMS.txt"

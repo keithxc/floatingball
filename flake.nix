@@ -13,7 +13,7 @@
         in {
           default = pkgs.stdenv.mkDerivation {
             pname = "floatingball";
-            version = "0.2.0";
+            version = "0.3.0";
             src = pkgs.lib.cleanSourceWith {
               src = ./.;
               filter = path: type: pkgs.lib.cleanSourceFilter path type
