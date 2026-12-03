@@ -1,6 +1,7 @@
 #include "clipboardbubble.h"
 #include "applauncher.h"
 #include "floatingball.h"
+#include "floatingwindow.h"
 #include "systempopover.h"
 #include "quickdeck.h"
 
@@ -1477,6 +1478,28 @@ int main(int argc, char **argv)
         ball.dockModel()->clearX11WindowIconProviderForTest();
         ball.dockModel()->clearDesktopSearchDirsForTest();
         ball.dockModel()->setOpenWindowsForTest({});
+    }
+
+    // ------------------------------------------------------------------------
+    // 14. Wayland LayerShell scope avoids KWin WindowType::Normal / tiling hijack
+    // ------------------------------------------------------------------------
+    {
+        check(FloatingWindow::waylandLayerScope() == QLatin1String("utility"),
+              "Wayland LayerShell surfaces use KWin-recognized 'utility' scope instead of WindowType::Normal");
+        const QPoint anchor = ball.anchorCenterGlobal().toPoint();
+        ball.openSystemPopover(SystemPopover::TabHome);
+        app.processEvents();
+        const QRect homeGeo = ball.systemPopover()->geometry();
+        const int homeGap = qMin(qAbs(anchor.x() - homeGeo.right()), qAbs(homeGeo.left() - anchor.x()));
+        check(ball.systemPopover()->isVisible() && homeGap <= 64,
+              "Control Center popover positions adjacent to docked FloatingBall anchor");
+        ball.openSystemPopover(SystemPopover::TabNotifications);
+        app.processEvents();
+        const QRect notifGeo = ball.systemPopover()->geometry();
+        const int notifGap = qMin(qAbs(anchor.x() - notifGeo.right()), qAbs(notifGeo.left() - anchor.x()));
+        check(ball.systemPopover()->isVisible() && notifGap <= 64,
+              "Notification Center popover positions adjacent to docked FloatingBall anchor");
+        ball.systemPopover()->hide();
     }
 #endif
 

@@ -72,7 +72,11 @@ public:
     {
         widget->winId();
         surface = LayerShellQt::Window::get(widget->windowHandle());
-        surface->setScope(QStringLiteral("floatingball"));
+        // Use KWin's recognized "utility" layer-shell scope (WindowType::Utility, not
+        // WindowType::Normal) so KWin tiling scripts such as Krohnkite 0.9.11+ never
+        // adopt and center floatingball layer surfaces, and KWin's normal-window
+        // scale/fade effects skip them without triggering fadingpopups' slow close fade.
+        surface->setScope(FloatingWindow::waylandLayerScope());
         surface->setLayer(LayerShellQt::Window::LayerOverlay);
         surface->setAnchors(LayerShellQt::Window::Anchors(LayerShellQt::Window::AnchorTop) |
                             LayerShellQt::Window::AnchorLeft);
@@ -461,6 +465,11 @@ bool FloatingWindow::isValidScreen(const QScreen *screen)
         screen->name().trimmed().isEmpty())
         return false;
     return true;
+}
+
+QString FloatingWindow::waylandLayerScope()
+{
+    return QStringLiteral("utility");
 }
 
 void FloatingWindow::prepare(QWidget *widget, bool activateOnShow)

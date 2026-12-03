@@ -11,6 +11,9 @@ class QString;
 namespace FloatingWindow {
 // Configure a persistent floating surface before showing a top-level widget.
 void prepare(QWidget *widget, bool activateOnShow = false);
+// Wayland wlr-layer-shell namespace ("utility") recognized by KWin as WindowType::Utility
+// so tiling scripts (e.g. Krohnkite 0.9.11+) never manage or center floating overlays.
+QString waylandLayerScope();
 // Returns false for null or Wayland placeholder screens (empty name/geometry).
 bool isValidScreen(const QScreen *screen);
 // Present a QMenu safely over LayerShellQt on Wayland (avoids broken xdg_popup
