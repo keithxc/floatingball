@@ -1864,7 +1864,7 @@ QString AppDockModel::buildKWinWindowSwitchScript(const QString &windowId, bool 
         "    }else{"
         "      if(!onCurD&&w.desktops&&w.desktops.length>0&&!w.onAllDesktops){"
         "        if(typeof workspace.setCurrentDesktopForScreen==='function'&&w.output){"
-        "          workspace.setCurrentDesktopForScreen(w.output,w.desktops[0]);"
+        "          workspace.setCurrentDesktopForScreen(w.desktops[0],w.output);"
         "        }else{"
         "          workspace.currentDesktop=w.desktops[0];"
         "        }"
