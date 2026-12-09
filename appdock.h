@@ -76,6 +76,7 @@ public:
     void applyKWinWindowPayloadForTest(const QString &json);
     void setX11WindowIconProviderForTest(X11WindowIconProvider provider);
     void clearX11WindowIconProviderForTest();
+    static QString buildKWinWindowSwitchScript(const QString &windowId, bool allowMinimizeIfTopmost);
 #endif
 
 #ifdef Q_OS_MACOS

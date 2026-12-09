@@ -1501,6 +1501,29 @@ int main(int argc, char **argv)
               "Notification Center popover positions adjacent to docked FloatingBall anchor");
         ball.systemPopover()->hide();
     }
+
+    // ------------------------------------------------------------------------
+    // 15. Linux KWin window-switch script handles keepBelow, raiseWindow,
+    //     PerOutputVirtualDesktops, and never minimizes obscured windows
+    // ------------------------------------------------------------------------
+    {
+        const QString toggleJs = AppDockModel::buildKWinWindowSwitchScript(
+            QStringLiteral("{7c78e961-5aa6-4498-ae05-9f679b132955}"), true);
+        check(toggleJs.contains(QStringLiteral("{7c78e961-5aa6-4498-ae05-9f679b132955}")) &&
+                  toggleJs.contains(QStringLiteral("setCurrentDesktopForScreen")) &&
+                  toggleJs.contains(QStringLiteral("workspace.stackingOrder")) &&
+                  toggleJs.contains(QStringLiteral("w.keepBelow=false")) &&
+                  toggleJs.contains(QStringLiteral("workspace.raiseWindow")) &&
+                  toggleJs.contains(QStringLiteral("if(true&&w===workspace.activeWindow&&!w.minimized&&onCurD&&!obscured)")),
+              "toggle switch script raises obscured/keepBelow windows instead of minimizing them");
+        const QString activateJs = AppDockModel::buildKWinWindowSwitchScript(
+            QStringLiteral("{7c78e961-5aa6-4498-ae05-9f679b132955}"), false);
+        check(activateJs.contains(QStringLiteral("if(false&&w===workspace.activeWindow")),
+              "activate-only script never minimizes the target window");
+        check(AppDockModel::buildKWinWindowSwitchScript(QStringLiteral("';();'"), true).isEmpty() &&
+                  !AppDockModel::buildKWinWindowSwitchScript(QStringLiteral("'; evil(); '"), true).contains(QStringLiteral("evil()")),
+              "window-switch script sanitizes unsafe characters from window IDs");
+    }
 #endif
 
     // Restore original clipboard

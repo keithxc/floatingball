@@ -2,6 +2,7 @@
 #include "systemstatus.h"
 #include "uiicons.h"
 
+#include <QAtomicInt>
 #include <QCollator>
 #include <QDateTime>
 #include <QDir>
@@ -37,6 +38,7 @@
 #include <QDBusMessage>
 #include <QDBusPendingCall>
 #include <QDBusPendingCallWatcher>
+#include <QDBusPendingReply>
 #ifdef FLOATINGBALL_XCB
 #include <xcb/xcb.h>
 #endif
@@ -642,42 +644,48 @@ QString sanitizeKWinId(const QString &raw)
 
 void runOneShotKWinScript(const QString &pluginName, const QString &jsBody)
 {
+    static QAtomicInt s_seq{0};
+    const int seq = s_seq.fetchAndAddRelaxed(1) + 1;
+    const QString uniqueName = QStringLiteral("%1_%2").arg(pluginName).arg(seq);
     const QString runtimeDir = QStandardPaths::writableLocation(QStandardPaths::RuntimeLocation);
     const QString base = runtimeDir.isEmpty() ? QDir::tempPath() : runtimeDir;
-    const QString scriptPath = base + QLatin1Char('/') + pluginName + QStringLiteral(".js");
+    const QString scriptPath = base + QLatin1Char('/') + uniqueName + QStringLiteral(".js");
     QFile f(scriptPath);
     if (!f.open(QIODevice::WriteOnly | QIODevice::Truncate | QIODevice::Text)) return;
     f.write(jsBody.toUtf8());
     f.close();
 
     auto bus = QDBusConnection::sessionBus();
-    auto unload = QDBusMessage::createMethodCall(
+    auto load = QDBusMessage::createMethodCall(
         QStringLiteral("org.kde.KWin"), QStringLiteral("/Scripting"),
-        QStringLiteral("org.kde.kwin.Scripting"), QStringLiteral("unloadScript"));
-    unload.setArguments({pluginName});
-    auto *uw = new QDBusPendingCallWatcher(bus.asyncCall(unload, 400));
-    QObject::connect(uw, &QDBusPendingCallWatcher::finished, uw, [uw, scriptPath, pluginName] {
-        uw->deleteLater();
-        auto b = QDBusConnection::sessionBus();
-        auto load = QDBusMessage::createMethodCall(
-            QStringLiteral("org.kde.KWin"), QStringLiteral("/Scripting"),
-            QStringLiteral("org.kde.kwin.Scripting"), QStringLiteral("loadScript"));
-        load.setArguments({scriptPath, pluginName});
-        auto *w = new QDBusPendingCallWatcher(b.asyncCall(load, 500));
-        QObject::connect(w, &QDBusPendingCallWatcher::finished, w, [w, pluginName] {
-            w->deleteLater();
-            auto b2 = QDBusConnection::sessionBus();
-            auto startMsg = QDBusMessage::createMethodCall(
+        QStringLiteral("org.kde.kwin.Scripting"), QStringLiteral("loadScript"));
+    load.setArguments({scriptPath, uniqueName});
+    auto *lw = new QDBusPendingCallWatcher(bus.asyncCall(load, 500));
+    QObject::connect(lw, &QDBusPendingCallWatcher::finished, lw, [lw, scriptPath, uniqueName] {
+        const QDBusPendingReply<int> reply = *lw;
+        lw->deleteLater();
+        const int scriptId = reply.isValid() ? reply.value() : -1;
+        auto cleanup = [scriptPath, uniqueName] {
+            auto ul = QDBusMessage::createMethodCall(
                 QStringLiteral("org.kde.KWin"), QStringLiteral("/Scripting"),
-                QStringLiteral("org.kde.kwin.Scripting"), QStringLiteral("start"));
-            b2.asyncCall(startMsg, 400);
-            QTimer::singleShot(350, [pluginName] {
-                auto ul = QDBusMessage::createMethodCall(
-                    QStringLiteral("org.kde.KWin"), QStringLiteral("/Scripting"),
-                    QStringLiteral("org.kde.kwin.Scripting"), QStringLiteral("unloadScript"));
-                ul.setArguments({pluginName});
-                QDBusConnection::sessionBus().asyncCall(ul, 400);
-            });
+                QStringLiteral("org.kde.kwin.Scripting"), QStringLiteral("unloadScript"));
+            ul.setArguments({uniqueName});
+            QDBusConnection::sessionBus().asyncCall(ul, 400);
+            QFile::remove(scriptPath);
+        };
+        if (scriptId < 0) {
+            cleanup();
+            return;
+        }
+        auto runMsg = QDBusMessage::createMethodCall(
+            QStringLiteral("org.kde.KWin"),
+            QStringLiteral("/Scripting/Script%1").arg(scriptId),
+            QStringLiteral("org.kde.kwin.Script"),
+            QStringLiteral("run"));
+        auto *rw = new QDBusPendingCallWatcher(QDBusConnection::sessionBus().asyncCall(runMsg, 500));
+        QObject::connect(rw, &QDBusPendingCallWatcher::finished, rw, [rw, cleanup] {
+            rw->deleteLater();
+            cleanup();
         });
     });
 }
@@ -1800,6 +1808,83 @@ DesktopActions::Outcome AppDockModel::launchFresh(const DockAppEntry &entry) con
     return activateOrLaunch(fresh);
 }
 
+#ifdef Q_OS_LINUX
+QString AppDockModel::buildKWinWindowSwitchScript(const QString &windowId, bool allowMinimizeIfTopmost)
+{
+    const QString safeId = sanitizeKWinId(windowId);
+    if (safeId.isEmpty()) return {};
+    return QStringLiteral(
+        "(function(){"
+        "function curDesk(w){"
+        "  if(typeof workspace.currentDesktopForScreen==='function'&&w.output){return workspace.currentDesktopForScreen(w.output);}"
+        "  return workspace.currentDesktop;"
+        "}"
+        "function onDesk(w,d){"
+        "  if(w.onAllDesktops) return true;"
+        "  if(!d||!w.desktops||w.desktops.length===0) return false;"
+        "  var did=String(d.id);"
+        "  for(var j=0;j<w.desktops.length;++j){if(String(w.desktops[j].id)===did) return true;}"
+        "  return false;"
+        "}"
+        "function isObscured(w,d){"
+        "  var stack=workspace.stackingOrder||[];"
+        "  var seen=false;"
+        "  for(var k=0;k<stack.length;++k){"
+        "    var o=stack[k];"
+        "    if(o===w){seen=true;continue;}"
+        "    if(!seen||!o||o.deleted||o.minimized||o.hidden) continue;"
+        "    if(!o.normalWindow||o.skipTaskbar||o.specialWindow) continue;"
+        "    if(w.output&&o.output&&o.output!==w.output) continue;"
+        "    if(!onDesk(o,d)) continue;"
+        "    return true;"
+        "  }"
+        "  return false;"
+        "}"
+        "function hasNormalLayerPeer(w,d){"
+        "  var all=workspace.windowList();"
+        "  for(var k=0;k<all.length;++k){"
+        "    var o=all[k];"
+        "    if(!o||o===w||o.deleted||o.minimized||o.hidden) continue;"
+        "    if(!o.normalWindow||o.skipTaskbar||o.specialWindow) continue;"
+        "    if(w.output&&o.output&&o.output!==w.output) continue;"
+        "    if(!onDesk(o,d)) continue;"
+        "    if(!o.keepBelow&&!o.keepAbove) return true;"
+        "  }"
+        "  return false;"
+        "}"
+        "var wins=workspace.windowList();"
+        "for(var i=0;i<wins.length;++i){"
+        "  var w=wins[i];"
+        "  if(w&&String(w.internalId)==='%1'){"
+        "    var curD=curDesk(w);"
+        "    var onCurD=onDesk(w,curD);"
+        "    var obscured=onCurD&&!w.minimized&&isObscured(w,curD);"
+        "    if(%2&&w===workspace.activeWindow&&!w.minimized&&onCurD&&!obscured){"
+        "      w.minimized=true;"
+        "    }else{"
+        "      if(!onCurD&&w.desktops&&w.desktops.length>0&&!w.onAllDesktops){"
+        "        if(typeof workspace.setCurrentDesktopForScreen==='function'&&w.output){"
+        "          workspace.setCurrentDesktopForScreen(w.output,w.desktops[0]);"
+        "        }else{"
+        "          workspace.currentDesktop=w.desktops[0];"
+        "        }"
+        "      }"
+        "      if(w.minimized) w.minimized=false;"
+        "      var targetD=curDesk(w);"
+        "      if(w.keepBelow&&(isObscured(w,targetD)||hasNormalLayerPeer(w,targetD))){"
+        "        w.keepBelow=false;"
+        "      }"
+        "      if(typeof workspace.raiseWindow==='function'){workspace.raiseWindow(w);}"
+        "      workspace.activeWindow=w;"
+        "    }"
+        "    break;"
+        "  }"
+        "}"
+        "})();")
+        .arg(safeId, allowMinimizeIfTopmost ? QStringLiteral("true") : QStringLiteral("false"));
+}
+#endif
+
 DesktopActions::Outcome AppDockModel::toggleOrActivate(const DockAppEntry &entry) const
 {
 #ifdef Q_OS_MACOS
@@ -1809,22 +1894,11 @@ DesktopActions::Outcome AppDockModel::toggleOrActivate(const DockAppEntry &entry
     }
     return AppDockMac::toggleOrActivate(entry);
 #elif defined(Q_OS_LINUX)
-    if (entry.running && entry.active && !entry.windowId.isEmpty()) {
-        const QString safeId = sanitizeKWinId(entry.windowId);
-        if (!safeId.isEmpty()) {
-            const QString js = QStringLiteral(
-                "(function(){"
-                "var wins=workspace.windowList();"
-                "for(var i=0;i<wins.length;++i){"
-                "  var w=wins[i];"
-                "  if(w && String(w.internalId)==='%1'){"
-                "    w.minimized=true;"
-                "    break;"
-                "  }"
-                "}"
-                "})();").arg(safeId);
-            runOneShotKWinScript(QStringLiteral("floatingball_min_win"), js);
-            return {true, QStringLiteral("✓ 已最小化 ") + entry.name};
+    if (entry.running && !entry.windowId.isEmpty()) {
+        const QString js = buildKWinWindowSwitchScript(entry.windowId, true);
+        if (!js.isEmpty()) {
+            runOneShotKWinScript(QStringLiteral("floatingball_toggle_win"), js);
+            return {true, (entry.active ? QStringLiteral("✓ 已切换 ") : QStringLiteral("✓ 已切换到 ")) + entry.name};
         }
     }
     return activateOrLaunch(entry);
@@ -1868,21 +1942,8 @@ DesktopActions::Outcome AppDockModel::activateOrLaunch(const DockAppEntry &entry
 #else
 #ifdef Q_OS_LINUX
     if (entry.running && !entry.windowId.isEmpty()) {
-        const QString safeId = sanitizeKWinId(entry.windowId);
-        if (!safeId.isEmpty()) {
-            const QString js = QStringLiteral(
-                "(function(){"
-                "var wins=workspace.windowList();"
-                "for(var i=0;i<wins.length;++i){"
-                "  var w=wins[i];"
-                "  if(w && String(w.internalId)==='%1'){"
-                "    if(w.desktops && w.desktops.length>0 && !w.onAllDesktops){workspace.currentDesktop=w.desktops[0];}"
-                "    w.minimized=false;"
-                "    workspace.activeWindow=w;"
-                "    break;"
-                "  }"
-                "}"
-                "})();").arg(safeId);
+        const QString js = buildKWinWindowSwitchScript(entry.windowId, false);
+        if (!js.isEmpty()) {
             runOneShotKWinScript(QStringLiteral("floatingball_activate_win"), js);
             return {true, QStringLiteral("✓ 已切换到 ") + entry.name};
         }
