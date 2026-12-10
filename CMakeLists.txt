@@ -21,6 +21,24 @@ set(FLOATINGBALL_CORE_SOURCES
     floatingball.cpp
     floatingball.h
     floatingball.ui
+    floatingball_actions.cpp
+    floatingball_docking.cpp
+    floatingball_fan.cpp
+    floatingball_input.cpp
+    floatingball_paint.cpp
+    floatingball_panels.cpp
+    floatingball_pointer.cpp
+    floatingball_screens.cpp
+    floatingball_settings.cpp
+    floatingball_status.cpp
+    radialfan.cpp
+    radialfan.h
+    radialfan_drill_layout.cpp
+    radialfan_hit.cpp
+    radialfan_input.cpp
+    radialfan_layout.cpp
+    radialfan_paint.cpp
+    radialfan_slots.cpp
     clipboardbubble.cpp
     clipboardbubble.h
     quickdeck.cpp
