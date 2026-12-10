@@ -49,6 +49,10 @@ function(floatingball_configure_common target)
     target_link_libraries(${target} PRIVATE Qt6::Widgets Qt6::Network)
     target_sources(${target} PRIVATE
         appdock.cpp appdock.h
+        appdock_actions.cpp
+        appdock_catalog.cpp
+        appdock_desktop_catalog.cpp
+        appdock_icons.cpp
         systemstatus.cpp systemstatus.h
         systemstatus_controls.cpp
         systemstatus_keyboard.cpp
@@ -95,6 +99,8 @@ function(floatingball_configure_common target)
 
     if(UNIX AND NOT APPLE)
         target_sources(${target} PRIVATE
+            appdock_kwin.cpp
+            appdock_linux_windows.cpp
             systemstatus_linux_metrics.cpp
             systemstatus_linux_services.cpp
             systemstatus_linux_tray.cpp
@@ -112,6 +118,7 @@ function(floatingball_configure_common target)
             pkg_check_modules(XCB QUIET IMPORTED_TARGET xcb)
         endif()
         if(TARGET PkgConfig::XCB)
+            target_sources(${target} PRIVATE appdock_x11.cpp)
             target_link_libraries(${target} PRIVATE PkgConfig::XCB)
             target_compile_definitions(${target} PRIVATE FLOATINGBALL_XCB)
         endif()

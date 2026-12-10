@@ -1,0 +1,229 @@
+#include "appdock.h"
+#include "appdock_desktop_p.h"
+#include "appdock_kwin_p.h"
+#include "appdock_mac_p.h"
+#include "systemstatus.h"
+
+#include <QProcess>
+#include <QStandardPaths>
+
+#ifndef Q_OS_MACOS
+using namespace AppDockDesktop;
+#endif
+#ifdef Q_OS_LINUX
+using namespace AppDockKWin;
+#endif
+
+DesktopActions::Outcome AppDockModel::launchFresh(const DockAppEntry &entry) const
+{
+    DockAppEntry fresh = entry;
+    fresh.running = false;
+    fresh.windowId.clear();
+    return activateOrLaunch(fresh);
+}
+
+DesktopActions::Outcome AppDockModel::toggleOrActivate(const DockAppEntry &entry) const
+{
+#ifdef Q_OS_MACOS
+    if (entry.running && entry.active && !entry.windowId.isEmpty()) {
+        DesktopActions::Outcome out;
+        if (AppDockMac::minimizeWindow(entry, &out)) return out;
+    }
+    return AppDockMac::toggleOrActivate(entry);
+#elif defined(Q_OS_LINUX)
+    if (entry.running && entry.active && !entry.windowId.isEmpty()) {
+        const QString safeId = sanitizeKWinId(entry.windowId);
+        if (!safeId.isEmpty()) {
+            const QString js = QStringLiteral(
+                "(function(){"
+                "var wins=workspace.windowList();"
+                "for(var i=0;i<wins.length;++i){"
+                "  var w=wins[i];"
+                "  if(w && String(w.internalId)==='%1'){"
+                "    w.minimized=true;"
+                "    break;"
+                "  }"
+                "}"
+                "})();").arg(safeId);
+            runOneShotKWinScript(QStringLiteral("floatingball_min_win"), js);
+            return {true, QStringLiteral("✓ 已最小化 ") + entry.name};
+        }
+    }
+    return activateOrLaunch(entry);
+#else
+    return activateOrLaunch(entry);
+#endif
+}
+
+DesktopActions::Outcome AppDockModel::minimizeAllWindows() const
+{
+#ifdef Q_OS_MACOS
+    return AppDockMac::minimizeAllWindows();
+#elif defined(Q_OS_LINUX)
+    const QString js = QStringLiteral(
+        "(function(){"
+        "var cur=workspace.currentDesktop;"
+        "var wins=workspace.windowList();"
+        "for(var i=0;i<wins.length;++i){"
+        "  var w=wins[i];"
+        "  if(!w||w.desktopWindow||w.dock||w.skipTaskbar||!w.minimizable) continue;"
+        "  if(w.onAllDesktops||(w.desktops&&w.desktops.indexOf(cur)>=0)){"
+        "    w.minimized=true;"
+        "  }"
+        "}"
+        "})();");
+    runOneShotKWinScript(QStringLiteral("floatingball_min_all"), js);
+    return {true, QStringLiteral("✓ 已隐藏全部窗口，仅显示桌面")};
+#else
+    return DesktopActions::showDesktop();
+#endif
+}
+
+DesktopActions::Outcome AppDockModel::activateOrLaunch(const DockAppEntry &entry) const
+{
+#ifdef Q_OS_MACOS
+    if (entry.running && !entry.windowId.isEmpty()) {
+        DesktopActions::Outcome out;
+        if (AppDockMac::activateWindow(entry, &out)) return out;
+    }
+    return AppDockMac::activateOrLaunch(entry);
+#else
+#ifdef Q_OS_LINUX
+    if (entry.running && !entry.windowId.isEmpty()) {
+        const QString safeId = sanitizeKWinId(entry.windowId);
+        if (!safeId.isEmpty()) {
+            const QString js = QStringLiteral(
+                "(function(){"
+                "var wins=workspace.windowList();"
+                "for(var i=0;i<wins.length;++i){"
+                "  var w=wins[i];"
+                "  if(w && String(w.internalId)==='%1'){"
+                "    if(w.desktops && w.desktops.length>0 && !w.onAllDesktops){workspace.currentDesktop=w.desktops[0];}"
+                "    w.minimized=false;"
+                "    workspace.activeWindow=w;"
+                "    break;"
+                "  }"
+                "}"
+                "})();").arg(safeId);
+            runOneShotKWinScript(QStringLiteral("floatingball_activate_win"), js);
+            return {true, QStringLiteral("✓ 已切换到 ") + entry.name};
+        }
+    }
+#endif
+    if (entry.launchTarget.endsWith(QLatin1String(".desktop"))) {
+        DesktopFileInfo info;
+        if (parseDesktopFile(entry.launchTarget, &info)) {
+            if (!QStandardPaths::findExecutable(QStringLiteral("gtk-launch")).isEmpty() &&
+                DesktopActions::launchDetachedApp(QStringLiteral("gtk-launch"), {info.id}, info.id, info.workingDir)) {
+                return {true, QStringLiteral("✓ 已启动 ") + entry.name};
+            }
+            const QStringList args = QProcess::splitCommand(info.execCmd);
+            if (!args.isEmpty() &&
+                DesktopActions::launchDetachedApp(args.first(), args.mid(1), info.id, info.workingDir)) {
+                return {true, QStringLiteral("✓ 已启动 ") + entry.name};
+            }
+        }
+    }
+    const QStringList args = QProcess::splitCommand(entry.launchTarget);
+    if (!args.isEmpty() && DesktopActions::launchDetachedApp(args.first(), args.mid(1), entry.id))
+        return {true, QStringLiteral("✓ 已启动 ") + entry.name};
+    return {false, QStringLiteral("无法启动 ") + entry.name};
+#endif
+}
+
+bool AppDockModel::activateOrLaunchByHint(const QString &appName,
+                                          const QString &desktopEntry,
+                                          DesktopActions::Outcome *out) const
+{
+    NotificationItem probe;
+    probe.appName = appName;
+    probe.desktopEntry = desktopEntry;
+
+    // 1. Prefer activating an already open window matching this notification's app
+    const QList<DockAppEntry> open = openWindows();
+    for (const DockAppEntry &w : open) {
+        if (SystemStatusMonitor::notificationMatchesApp(probe, w.appKey, w.name, w.id)) {
+            const auto res = activateOrLaunch(w);
+            if (out) *out = res;
+            return true;
+        }
+    }
+
+#ifndef Q_OS_MACOS
+    // 2. Otherwise try matching an installed .desktop entry
+    const DesktopFileInfo *matched = matchDesktopFile(desktopEntry, appName);
+    if (!matched) {
+        for (const DesktopFileInfo &info : cachedLinuxDesktopCatalog()) {
+            if (SystemStatusMonitor::notificationMatchesApp(probe, info.id, info.name, info.wmClass)) {
+                matched = &info;
+                break;
+            }
+        }
+    }
+    if (matched) {
+        DockAppEntry e;
+        e.id = matched->id;
+        e.name = matched->name;
+        e.launchTarget = matched->desktopPath;
+        const auto res = activateOrLaunch(e);
+        if (out) *out = res;
+        return res.ok;
+    }
+#else
+    if (!desktopEntry.trimmed().isEmpty() && AppDockMac::launchByBundleId(desktopEntry, out)) {
+        return true;
+    }
+    const QList<DockAppEntry> inst = installedApps(160);
+    for (const DockAppEntry &e : inst) {
+        if (SystemStatusMonitor::notificationMatchesApp(probe, e.id, e.name, e.id)) {
+            const auto res = activateOrLaunch(e);
+            if (out) *out = res;
+            return res.ok;
+        }
+    }
+#endif
+    return false;
+}
+
+DesktopActions::Outcome AppDockModel::quitApp(const DockAppEntry &entry)
+{
+    if (m_hasTestWindows) {
+        for (int i = 0; i < m_testWindows.size(); ++i) {
+            if ((!entry.windowId.isEmpty() && m_testWindows[i].windowId == entry.windowId) ||
+                (entry.windowId.isEmpty() && m_testWindows[i].id == entry.id)) {
+                const QString closedTitle = !m_testWindows[i].caption.isEmpty() ? m_testWindows[i].caption : m_testWindows[i].name;
+                m_testWindows.removeAt(i);
+                emit appsChanged();
+                return {true, QStringLiteral("✓ 已关闭 ") + closedTitle};
+            }
+        }
+        return {false, entry.name + QStringLiteral(" 当前未运行")};
+    }
+#ifdef Q_OS_MACOS
+    if (entry.running && !entry.windowId.isEmpty()) {
+        DesktopActions::Outcome out;
+        if (AppDockMac::closeWindow(entry, &out)) return out;
+    }
+    return AppDockMac::quitApp(entry);
+#elif defined(Q_OS_LINUX)
+    if (entry.running && !entry.windowId.isEmpty()) {
+        const QString safeId = sanitizeKWinId(entry.windowId);
+        if (!safeId.isEmpty()) {
+            const QString js = QStringLiteral(
+                "(function(){"
+                "var wins=workspace.windowList();"
+                "for(var i=0;i<wins.length;++i){"
+                "  var w=wins[i];"
+                "  if(w && String(w.internalId)==='%1'){w.closeWindow();break;}"
+                "}"
+                "})();").arg(safeId);
+            runOneShotKWinScript(QStringLiteral("floatingball_close_win"), js);
+            return {true, QStringLiteral("✓ 已关闭 ") + (!entry.caption.isEmpty() ? entry.caption : entry.name)};
+        }
+    }
+    return {false, entry.name + QStringLiteral(" 当前未运行")};
+#else
+    Q_UNUSED(entry);
+    return {false, QStringLiteral("当前平台暂不支持从悬浮环直接退出应用")};
+#endif
+}
