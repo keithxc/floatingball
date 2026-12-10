@@ -32,6 +32,7 @@ set(FLOATINGBALL_CORE_SOURCES
     applauncher_catalog.cpp
     floatingwindow.cpp
     floatingwindow.h
+    floatingwindow_paint.cpp
     touchscroll.h
     uiicons.h
 )
@@ -173,6 +174,7 @@ if(FLOATINGBALL_BUILD_TESTS)
         add_executable(floatingball-backdrop-check MACOSX_BUNDLE
             tests/backdrop-check.mm
             floatingwindow.cpp floatingwindow.h
+            floatingwindow_paint.cpp
             panelbackdrop.cpp panelbackdrop.h
             panelbackdrop_mac.mm
         )
