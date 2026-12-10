@@ -29,6 +29,7 @@ set(FLOATINGBALL_CORE_SOURCES
     systempopover.h
     applauncher.cpp
     applauncher.h
+    applauncher_catalog.cpp
     floatingwindow.cpp
     floatingwindow.h
     touchscroll.h
