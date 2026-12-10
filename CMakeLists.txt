@@ -198,6 +198,14 @@ if(FLOATINGBALL_BUILD_TESTS)
 
     add_executable(floatingball-touch-ux-test
         tests/touch-ux-test.cpp
+        tests/touch-ux-drill-down.cpp
+        tests/touch-ux-gestures.cpp
+        tests/touch-ux-linux.cpp
+        tests/touch-ux-notifications.cpp
+        tests/touch-ux-panels.cpp
+        tests/touch-ux-status-replicas.cpp
+        tests/touch-ux-test-support.cpp
+        tests/touch-ux-window-rings.cpp
         ${FLOATINGBALL_CORE_SOURCES}
     )
     floatingball_configure_common(floatingball-touch-ux-test)
