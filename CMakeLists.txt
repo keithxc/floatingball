@@ -50,6 +50,10 @@ function(floatingball_configure_common target)
     target_sources(${target} PRIVATE
         appdock.cpp appdock.h
         systemstatus.cpp systemstatus.h
+        systemstatus_controls.cpp
+        systemstatus_keyboard.cpp
+        systemstatus_notifications.cpp
+        systemstatus_tray.cpp
         systemtelemetry.cpp systemtelemetry.h
         statusorbrenderer.cpp statusorbrenderer.h
         statusorbconfig.cpp
@@ -90,6 +94,11 @@ function(floatingball_configure_common target)
     endif()
 
     if(UNIX AND NOT APPLE)
+        target_sources(${target} PRIVATE
+            systemstatus_linux_metrics.cpp
+            systemstatus_linux_services.cpp
+            systemstatus_linux_tray.cpp
+        )
         find_package(Qt6 REQUIRED COMPONENTS DBus)
         target_link_libraries(${target} PRIVATE Qt6::DBus)
         find_package(LayerShellQt 6.6 QUIET)
