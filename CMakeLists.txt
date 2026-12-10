@@ -27,6 +27,22 @@ set(FLOATINGBALL_CORE_SOURCES
     quickdeck.h
     systempopover.cpp
     systempopover.h
+    systempopover_bluetooth.cpp
+    systempopover_cellular.cpp
+    systempopover_home.cpp
+    systempopover_hotspot.cpp
+    systempopover_hotspot_actions.cpp
+    systempopover_layout.cpp
+    systempopover_media.cpp
+    systempopover_netstats.cpp
+    systempopover_notifications.cpp
+    systempopover_power.cpp
+    systempopover_proxy.cpp
+    systempopover_sliders.cpp
+    systempopover_ui.cpp
+    systempopover_widgets.cpp
+    systempopover_wifi.cpp
+    systempopover_wifi_actions.cpp
     applauncher.cpp
     applauncher.h
     applauncher_catalog.cpp

@@ -1,0 +1,284 @@
+#include "systempopover_widgets.h"
+#include <QMouseEvent>
+#include <QPainter>
+#include <QPainterPath>
+#include <QWheelEvent>
+
+CapsuleSlider::CapsuleSlider(FloatingIcons::Icon icon, const QColor &fillColor,
+              const QColor &emptyIconColor, QWidget *parent)
+    : QWidget(parent)
+    , m_icon(icon)
+    , m_fillColor(fillColor)
+    , m_emptyIconColor(emptyIconColor)
+{
+    setMinimumSize(52, 118);
+    setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
+    setCursor(Qt::PointingHandCursor);
+    setAttribute(Qt::WA_Hover);
+}
+
+void CapsuleSlider::setRange(int minVal, int maxVal)
+{
+    m_min = minVal;
+    m_max = qMax(minVal + 1, maxVal);
+    setValue(m_value);
+}
+
+void CapsuleSlider::setValue(int val)
+{
+    const int clamped = qBound(m_min, val, m_max);
+    if (clamped == m_value) return;
+    m_value = clamped;
+    update();
+}
+
+int CapsuleSlider::value() const { return m_value; }
+
+void CapsuleSlider::setIcon(FloatingIcons::Icon icon)
+{
+    if (m_icon == icon) return;
+    m_icon = icon;
+    update();
+}
+
+void CapsuleSlider::setBadgeText(const QString &text)
+{
+    if (m_badgeText == text) return;
+    m_badgeText = text;
+    update();
+}
+
+void CapsuleSlider::setMutedAppearance(bool muted)
+{
+    if (m_muted == muted) return;
+    m_muted = muted;
+    update();
+}
+
+void CapsuleSlider::paintEvent(QPaintEvent *)
+{
+    QPainter p(this);
+    p.setRenderHint(QPainter::Antialiasing);
+
+    const QRectF r = QRectF(rect()).adjusted(0.5, 0.5, -0.5, -0.5);
+    const qreal radius = 16.0;
+
+    QPainterPath track;
+    track.addRoundedRect(r, radius, radius);
+    p.fillPath(track, QColor(255, 255, 255, m_dragging ? 16 : 10));
+
+    const qreal frac = isEnabled()
+        ? qBound(0.0, qreal(m_value - m_min) / qreal(m_max - m_min), 1.0)
+        : 0.0;
+    const qreal fillH = r.height() * frac;
+    const qreal fillTop = r.bottom() - fillH;
+
+    if (fillH > 0.5) {
+        p.save();
+        p.setClipPath(track);
+        QRectF fillRect(r.left(), fillTop, r.width(), fillH + 1.0);
+        const QColor baseCol = m_muted ? QColor(148, 163, 184) : m_fillColor;
+        QLinearGradient fillGrad(QPointF(r.left(), fillTop), QPointF(r.left(), r.bottom()));
+        if (m_muted) {
+            fillGrad.setColorAt(0.0, QColor(148, 163, 184, 72));
+            fillGrad.setColorAt(1.0, QColor(100, 116, 139, 36));
+        } else {
+            const int topA = m_dragging ? 128 : 96;
+            const int botA = m_dragging ? 72 : 48;
+            fillGrad.setColorAt(0.0, QColor(baseCol.red(), baseCol.green(), baseCol.blue(), topA));
+            fillGrad.setColorAt(1.0, QColor(baseCol.red(), baseCol.green(), baseCol.blue(), botA));
+        }
+        p.setPen(Qt::NoPen);
+        p.setBrush(fillGrad);
+        p.drawRect(fillRect);
+
+        // Luminous liquid-glass meniscus line right at the fluid level
+        if (frac < 0.985) {
+            const QColor meniscus = m_muted
+                ? QColor(203, 213, 225, 120)
+                : QColor(qMin(255, baseCol.red() + 42),
+                         qMin(255, baseCol.green() + 42),
+                         qMin(255, baseCol.blue() + 42),
+                         m_dragging ? 240 : 195);
+            p.setPen(QPen(meniscus, m_dragging ? 1.8 : 1.4));
+            p.drawLine(QPointF(r.left() + 1.0, fillTop + 0.7),
+                       QPointF(r.right() - 1.0, fillTop + 0.7));
+        }
+        p.restore();
+    }
+
+    // Crisp obsidian optical rim
+    QLinearGradient rim(r.topLeft(), r.bottomRight());
+    if (m_muted) {
+        rim.setColorAt(0.0, QColor(251, 113, 133, 145));
+        rim.setColorAt(1.0, QColor(251, 113, 133, 72));
+    } else if (m_dragging) {
+        rim.setColorAt(0.0, QColor(255, 255, 255, 135));
+        rim.setColorAt(1.0, QColor(m_fillColor.red(), m_fillColor.green(), m_fillColor.blue(), 120));
+    } else {
+        rim.setColorAt(0.0, QColor(255, 255, 255, 36));
+        rim.setColorAt(0.5, QColor(255, 255, 255, 16));
+        rim.setColorAt(1.0, QColor(255, 255, 255, 24));
+    }
+    p.setPen(QPen(QBrush(rim), m_dragging ? 1.3 : 1.0));
+    p.setBrush(Qt::NoBrush);
+    p.drawPath(track);
+
+    // Top numeric readout (clean ice-white typography; never flips to harsh black)
+    if (!m_badgeText.isEmpty()) {
+        QFont f = font();
+        f.setPointSize(m_dragging ? 10 : 9);
+        f.setWeight(m_dragging ? QFont::Bold : QFont::DemiBold);
+        p.setFont(f);
+        const QColor txtColor = m_muted
+            ? QColor("#fda4af")
+            : (m_dragging ? QColor("#ffffff")
+                          : (frac <= 0.01 ? QColor(186, 196, 210, 170) : QColor(242, 246, 252, 225)));
+        p.setPen(txtColor);
+        p.drawText(QRectF(r.left() + 2.0, r.top() + 8.0, r.width() - 4.0, 20.0),
+                   Qt::AlignCenter, m_badgeText);
+    }
+
+    // Bottom centered vector icon tinted smoothly to match liquid fill
+    const qreal iconSize = 18.0;
+    const QRectF iconRect(r.center().x() - iconSize * 0.5,
+                          r.bottom() - iconSize - 12.0,
+                          iconSize, iconSize);
+    const QColor iconColor = m_muted
+        ? QColor("#fb7185")
+        : (frac > 0.02 ? m_emptyIconColor : QColor(168, 178, 194, 175));
+    FloatingIcons::draw(p, m_icon, iconRect, iconColor);
+}
+
+void CapsuleSlider::mousePressEvent(QMouseEvent *e)
+{
+    if (!isEnabled()) return;
+    if (e->button() == Qt::RightButton && onIconTapped) {
+        onIconTapped();
+        e->accept();
+        return;
+    }
+    if (e->button() == Qt::LeftButton) {
+        m_dragging = true;
+        m_moved = false;
+        m_pressPos = e->position();
+        m_pressedIconZone = (onIconTapped && e->position().y() >= height() - 44.0);
+        if (!m_pressedIconZone) {
+            updateFromY(e->position().y());
+        }
+        update();
+        e->accept();
+    }
+}
+
+void CapsuleSlider::mouseMoveEvent(QMouseEvent *e)
+{
+    if (!isEnabled()) return;
+    if (m_dragging && (e->buttons() & Qt::LeftButton)) {
+        if (!m_moved && qAbs(e->position().y() - m_pressPos.y()) >= 5.0) {
+            m_moved = true;
+        }
+        if (!m_pressedIconZone || m_moved) {
+            updateFromY(e->position().y());
+        }
+        e->accept();
+    }
+}
+
+void CapsuleSlider::mouseReleaseEvent(QMouseEvent *e)
+{
+    if (e->button() == Qt::LeftButton) {
+        const bool shouldToggleIcon = m_dragging && m_pressedIconZone && !m_moved && onIconTapped;
+        m_dragging = false;
+        m_moved = false;
+        m_pressedIconZone = false;
+        update();
+        if (shouldToggleIcon) {
+            onIconTapped();
+        }
+        e->accept();
+    }
+}
+
+void CapsuleSlider::wheelEvent(QWheelEvent *e)
+{
+    if (!isEnabled()) return;
+    const int step = (e->angleDelta().y() > 0) ? 4 : -4;
+    const int next = qBound(m_min, m_value + step, m_max);
+    if (next != m_value) {
+        m_value = next;
+        update();
+        if (onValueChanged) onValueChanged(m_value);
+    }
+    e->accept();
+}
+
+void CapsuleSlider::updateFromY(qreal y)
+{
+    const qreal pad = 10.0;
+    const qreal span = qMax(1.0, height() - pad * 2.0);
+    const qreal frac = qBound(0.0, (height() - pad - y) / span, 1.0);
+    const int next = qRound(m_min + frac * (m_max - m_min));
+    if (next != m_value) {
+        m_value = next;
+        update();
+        if (onValueChanged) onValueChanged(m_value);
+    }
+}
+
+IosToggleSwitch::IosToggleSwitch(QWidget *parent)
+    : QWidget(parent)
+{
+    setFixedSize(44, 26);
+    setCursor(Qt::PointingHandCursor);
+}
+
+void IosToggleSwitch::setChecked(bool checked)
+{
+    if (m_checked == checked) return;
+    m_checked = checked;
+    update();
+}
+
+bool IosToggleSwitch::isChecked() const { return m_checked; }
+
+void IosToggleSwitch::setOnColor(const QColor &color)
+{
+    m_onColor = color;
+    update();
+}
+
+void IosToggleSwitch::paintEvent(QPaintEvent *)
+{
+    QPainter p(this);
+    p.setRenderHint(QPainter::Antialiasing);
+
+    const QRectF r = QRectF(rect()).adjusted(0.5, 0.5, -0.5, -0.5);
+    const qreal rad = r.height() * 0.5;
+    QColor track = m_checked ? m_onColor : QColor(255, 255, 255, 34);
+    if (!isEnabled()) track.setAlpha(track.alpha() / 2);
+
+    p.setPen(QPen(m_checked ? QColor(255, 255, 255, 36) : QColor(255, 255, 255, 30), 1.0));
+    p.setBrush(track);
+    p.drawRoundedRect(r, rad, rad);
+
+    const qreal knobD = r.height() - 4.0;
+    const qreal knobX = m_checked ? (r.right() - knobD - 2.0) : (r.left() + 2.0);
+    const QRectF knob(knobX, r.top() + 2.0, knobD, knobD);
+
+    p.setPen(Qt::NoPen);
+    p.setBrush(QColor(0, 0, 0, 42));
+    p.drawEllipse(knob.translated(0.0, 1.0));
+    p.setBrush(isEnabled() ? QColor("#ffffff") : QColor(226, 232, 240, 180));
+    p.drawEllipse(knob);
+}
+
+void IosToggleSwitch::mouseReleaseEvent(QMouseEvent *e)
+{
+    if (isEnabled() && e->button() == Qt::LeftButton && rect().contains(e->position().toPoint())) {
+        if (onToggled) onToggled();
+        e->accept();
+        return;
+    }
+    QWidget::mouseReleaseEvent(e);
+}

@@ -1,0 +1,64 @@
+#pragma once
+
+#include "uiicons.h"
+
+#include <QColor>
+#include <QWidget>
+#include <functional>
+
+// Internal controls shared by the control-center page translation units.
+// Keep their original class names and QWidget identity (no new Q_OBJECT).
+class CapsuleSlider final : public QWidget
+{
+public:
+    CapsuleSlider(FloatingIcons::Icon icon, const QColor &fillColor,
+                  const QColor &emptyIconColor, QWidget *parent = nullptr);
+    void setRange(int minVal, int maxVal);
+    void setValue(int val);
+    int value() const;
+    void setIcon(FloatingIcons::Icon icon);
+    void setBadgeText(const QString &text);
+    void setMutedAppearance(bool muted);
+    std::function<void(int)> onValueChanged;
+    std::function<void()> onIconTapped;
+
+protected:
+    void paintEvent(QPaintEvent *) override;
+    void mousePressEvent(QMouseEvent *e) override;
+    void mouseMoveEvent(QMouseEvent *e) override;
+    void mouseReleaseEvent(QMouseEvent *e) override;
+    void wheelEvent(QWheelEvent *e) override;
+
+private:
+    void updateFromY(qreal y);
+    int m_min = 0;
+    int m_max = 100;
+    int m_value = 50;
+    bool m_muted = false;
+    bool m_dragging = false;
+    bool m_moved = false;
+    bool m_pressedIconZone = false;
+    QPointF m_pressPos;
+    FloatingIcons::Icon m_icon;
+    QColor m_fillColor;
+    QColor m_emptyIconColor;
+    QString m_badgeText;
+};
+
+class IosToggleSwitch final : public QWidget
+{
+public:
+    explicit IosToggleSwitch(QWidget *parent = nullptr);
+    void setChecked(bool checked);
+    bool isChecked() const;
+    void setOnColor(const QColor &color);
+    std::function<void()> onToggled;
+
+protected:
+    void paintEvent(QPaintEvent *) override;
+    void mouseReleaseEvent(QMouseEvent *e) override;
+
+private:
+    bool m_checked = false;
+    QColor m_onColor{QStringLiteral("#34c759")};
+};

@@ -8,6 +8,7 @@
 #include <QStringList>
 #include <QWidget>
 
+class QHBoxLayout;
 class QLabel;
 class QLineEdit;
 class QNetworkAccessManager;
@@ -18,6 +19,7 @@ class QToolButton;
 class QVBoxLayout;
 struct NotificationItem;
 class SystemStatusMonitor;
+struct SystemStatusSnapshot;
 class CapsuleSlider;
 class IosToggleSwitch;
 
@@ -113,6 +115,13 @@ private:
         QString now;
         QList<MihomoNode> nodes;
     };
+
+    void initializeLayout();
+    void initializePowerPill(QWidget *parent);
+    void initializeHeaderPowerButtons(QWidget *parent, QHBoxLayout *hdrRow);
+    void syncPowerPill(const SystemStatusSnapshot &st);
+    QHBoxLayout *buildHomeSliders(QWidget *page);
+    void buildMediaCard(QWidget *page);
 
     QWidget *buildHomePage(QWidget *parent);
     QWidget *buildWifiPage(QWidget *parent);
