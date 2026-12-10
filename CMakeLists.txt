@@ -55,6 +55,9 @@ function(floatingball_configure_common target)
         statusorbconfig.cpp
         orbfacestudio.cpp orbfacestudio.h
         desktopactions.cpp desktopactions.h
+        desktopactions_launchers.cpp
+        desktopactions_system.cpp
+        desktopactions_toast.cpp
         panelbackdrop.cpp panelbackdrop.h
     )
 
