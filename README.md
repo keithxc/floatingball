@@ -1,10 +1,12 @@
 # FloatingBall
 
-Touch-first desktop floating orb, **2026 Liquid Glass Control Center**, **7-column App Launcher**, **Touch Clipboard**, and **Window Rescue Deck** for **macOS (26/27+ Liquid Glass)**, **Linux KDE Plasma Wayland**, and **Windows**.
+Touch-first desktop floating orb, **2026 Liquid Glass Control Center**, **adaptive App Launcher**, **Touch Clipboard**, and **Window Rescue Deck** for **macOS**, **Linux KDE Plasma Wayland**, and a **Windows backend foundation**.
 
-Combines **Xiaomi Mi 5 (MIUI Quick Ball)** single-stroke radial ergonomics with a **Duo Status Orb + 2-Ring Branching Hub**, native OS screenshot/screen-recording bridges (**KDE Spectacle** on Linux, **macshot** / **Screenshot.app** on macOS), and non-activating floating surfaces that never steal focus from your active application.
+Combines **Xiaomi Mi 5 (MIUI Quick Ball)** single-stroke radial ergonomics with a **Duo Status Orb + 2-Ring Branching Hub**, native OS screenshot/screen-recording bridges (**KDE Spectacle** on Linux, **macshot** / **Screenshot.app** on macOS), and floating surfaces designed to leave your active application focused. Settings and other text-entry surfaces can request keyboard interaction.
 
-See [FOOVIEW_STUDY.md](FOOVIEW_STUDY.md) for the reference gesture study and [TODO.md](TODO.md) for platform milestones.
+This branch contains the **v0.4.0 candidate**. The published macOS release is [v0.3.0](https://github.com/keithxc/floatingball/releases/tag/v0.3.0).
+
+See [CHANGELOG.md](CHANGELOG.md) for version scope, [TODO.md](TODO.md) for remaining acceptance work, [the adaptive layout guide](docs/ADAPTIVE_UI_FRAMEWORK.md) for audit details, and [FOOVIEW_STUDY.md](FOOVIEW_STUDY.md) for the reference gesture study.
 
 ---
 
@@ -16,8 +18,8 @@ Designed so touching or mousing on a **Touchscreen Mac** or **Touchscreen Linux 
    - Always-visible circular status ball by default (built to replace bulky traditional desktop status bars/panels), docking cleanly to any of the four screen edges with per-screen independent placement.
    - Displays a crisp **2-line zero-padded 24H clock (`HH` / `mm`)** at the center (transiently flashing the active input method `双` / `EN` on keyboard IME activity), surrounded by live telemetry/status arcs, privacy micro-dots (mic/camera), and **directional message radar dots** pointing straight toward notifying outer-ring windows.
    - **Automatic Laptop / Desktop Telemetry Adaptation**: laptops display Battery (top) and Brightness (left); desktop hosts without a battery or hardware brightness sensor (e.g. Mac mini / external monitors) automatically display live **Memory** (top, Activity Monitor / `/proc/meminfo` accurate) and **CPU** (left, EMA-smoothed) gauges with warning/critical color thresholds, plus root/home **Disk** telemetry.
-   - **Single-Page Orb Face Studio & Live Preview**: open **悬浮球设置** from the Control Center header orb button or orb right-click menu to customize all 4 outer slots, center dial mode, 4 themes, 4 one-click presets (`自动适配` / `主机遥测` / `极简表盘` / `纯净时钟`), and core size/opacity/behavior settings on one streamlined page — with a 3-view live preview (2× annotated hero, 1:1 actual size, edge capsule), high-load/alert simulator, and real-time desktop preview with Cancel rollback.
-   - Automatically morphs into a low-interference **Vertical Edge Capsule** during fullscreen video/gaming (`KWin` / macOS `AXFullScreen` detection) or when manually pushed outward toward the screen bezel; clicking or pulling inward restores the circular ball.
+   - **Single-Page Orb Face Studio & Live Preview**: open **FloatingBall Settings** from the Control Center header orb button or orb right-click menu to customize all 4 outer slots, center dial mode, 4 themes, 4 one-click presets (**Auto-fit** / **Host telemetry** / **Minimal dial** / **Clean clock**), and core size/opacity/behavior settings on one streamlined page — with a 3-view live preview (2× annotated hero, 1:1 actual size, edge capsule), high-load/alert simulator, and real-time desktop preview with Cancel rollback.
+   - Automatically morphs into a low-interference **Edge Capsule** (vertical on the left/right, horizontal on the top/bottom) during fullscreen video/gaming (`KWin` / macOS `AXFullScreen` detection) or when manually pushed outward toward the screen bezel; clicking or pulling inward restores the circular ball.
 2. **Short Tap (`Tap`) or Press-Pull — Fixed Inner Ring + Auto-Expanding All-Windows Outer Rings**
    - **Inner Ring (Ring 0)**: 5 fixed system hubs (`Launcher`, `Control Center`, `Tray ›` / `Overview`, `Clipboard`, `Tools ›`).
    - **Outer Rings (Ring 1..K)**: Automatically expands **all currently open windows** across concentric arcs (from 0 to 100+ windows), clustered by application in **deterministic A → Z / Chinese Pinyin order** (consistent across macOS and Linux, preserving intra-app window creation order) with micro-tags, hover/above-finger full captions, left-click activation, and PC middle-click instant window close.
@@ -25,7 +27,7 @@ Designed so touching or mousing on a **Touchscreen Mac** or **Touchscreen Linux 
    - Pull inward from the orb without waiting: radial slots appear immediately with magnetized angular highlight; lift your finger to execute in one continuous stroke, or return to the center `×` to cancel.
    - Pulling past the outer ring and releasing triggers the native OS screenshot bridge directly.
 4. **Stationary Hold (`~0.38s`) & Drag**
-   - Hold still to pick up the orb, drag freely across displays, and drop to snap cleanly to the nearest screen edge. Desktop mouse users can also `Alt/Cmd/Ctrl + Drag` or middle-drag immediately.
+   - Hold still to pick up the orb, drag freely across displays, and drop to snap to the nearest screen edge when edge snapping is enabled. With a ball on every display enabled, each ball stays on its assigned display; disable that option to move a single ball between displays. Desktop mouse users can also `Alt/Cmd/Ctrl + Drag` or middle-drag immediately.
 
 ---
 
@@ -34,47 +36,86 @@ Designed so touching or mousing on a **Touchscreen Mac** or **Touchscreen Linux 
 | Surface | Highlights |
 | --- | --- |
 | **Control Center (`SystemPopover`)** | 2026 Liquid Glass Bento layout with a clickable header pill (Battery + Power Profile on laptops, or compact `C XX% · M XX%` telemetry opening Activity Monitor / System Monitor on desktops), a direct **FloatingBall Settings** orb button, left-orb instant toggles (Wi-Fi, Hotspot, Bluetooth, Proxy/Mihomo), inline drill-down subpages, vertical touch sliders (Volume + Brightness, or desktop quick-tiles when hardware brightness is unavailable), Do Not Disturb, Lock / Power controls, and an auto-hiding media playback bar (`MPRIS` / `MediaRemote`). |
-| **App Launcher (`AppLauncherPopover`)** | Centered 7-column categorized grid with touch-flick inertial scrolling, live search, and native app metadata (`.desktop` categories on Linux, `LSApplicationCategoryType` on macOS). |
+| **App Launcher (`AppLauncherPopover`)** | Centered categorized grid that reflows to the available width with touch-flick inertial scrolling, live search, and native app metadata (`.desktop` categories on Linux, `LSApplicationCategoryType` on macOS). |
 | **Touch Clipboard (`ClipboardBubble`)** | Non-activating clipboard history with **Paste to Target Window** on macOS and X11. On native Wayland, copy the selected item and paste it in the destination window. Includes pinned snippets (`★`), quick scratchpad notes, and bounded text/image memory history. |
-| **Quick Deck (`QuickDeck`)** | Giant `58pt` touch tiles rescuing tiny window chrome: **Close Tab/Window**, **Minimize**, **Fullscreen**, **Next Tab**, **Back / Forward**, **Copy / Paste**, **Volume & Brightness Sliders**, **Input Method**, and native **Screenshot / Recording**. |
+| **Quick Deck (`QuickDeck`)** | Large touch tiles with text-aware sizing rescuing tiny window chrome: **Close Tab/Window**, **Minimize**, **Fullscreen**, **Next Tab**, **Back / Forward**, **Copy / Paste**, **Volume & Brightness Sliders**, **Input Method**, and native **Screenshot / Recording**. |
 
 ---
 
-## Native Screenshot & Screen Recording Bridges
+## Screenshot & Screen Recording Configuration
 
-FloatingBall intentionally delegates screenshot capture, annotation, OCR, and screen recording to best-in-class native tools instead of bundling a heavy multimedia/OCR stack:
+FloatingBall opens an external capture tool for capture, annotation, OCR and recording; it does not bundle a multimedia or OCR engine. Open **FloatingBall Settings** from the Control Center header orb button or the orb's right-click menu, then scroll to **Screenshot & recording commands**.
 
-- **Linux (KDE Plasma Wayland)**:
-  - Unified **截屏 / 录屏** entry launches `spectacle` (matching KDE Plasma's native `PrtSc` overlay so you can take screenshots or pick region/full-screen recording directly inside Spectacle), with fallbacks to `flameshot gui`, `gnome-screenshot -a`, and `obs`.
-- **macOS**:
-  - **Screenshot** and **Screen Recording** bridge directly to open-source **[macshot](https://github.com/sw33tLie/macshot)** (`macshot://capture`, `macshot://record`, `macshot://scroll-capture`) when installed with `urlSchemeEnabled` enabled, and gracefully fall back to macOS native **Screenshot.app** with an on-screen hint.
-  - To enable direct macshot linking on macOS, turn on URL Scheme in macshot Settings or run:
-    ```sh
-    defaults write com.sw33tlie.macshot.macshot urlSchemeEnabled -bool true
-    ```
+1. Configure **Screenshot** and **Screen recording** independently. Use **Browse…** or enter the absolute path to an existing executable. On Windows, only `.exe` and `.com` files are accepted.
+2. Enter arguments as a **JSON array of strings** without NUL characters, for example `["--region","file with spaces.png"]`; use `[]` for no arguments. Each string is passed as one literal argument. Shell quotes, `$HOME`, `~`, pipes and command substitutions are not expanded. Use absolute paths inside arguments when needed.
+3. Choose **Save** to validate and store both actions. Invalid fields show an error and are brought into view; neither action is saved until both are valid. **Cancel** discards capture edits. **Use native default** clears just that action's override; save to apply it. The dialog's **Restore defaults** resets both capture entries along with appearance and behavior settings.
+
+An empty executable path uses the native defaults below. If a stored override is invalid, missing or cannot start, FloatingBall tries the native tool and reports whether that fallback could be opened. A successful launch only confirms that a request was started; FloatingBall does not monitor an external tool's later exit or confirm that an image/video was saved. The separate scroll-capture action uses its native bridge rather than these two overrides.
+
+| Platform | Default screenshot | Default recording |
+| --- | --- | --- |
+| Linux | `spectacle`, then `flameshot gui`, then `gnome-screenshot -a` | `spectacle`, then `obs` |
+| macOS | `macshot://capture` when the identified macshot app is installed and URL Scheme is enabled; otherwise Screenshot.app | `macshot://record` under the same conditions; otherwise Screenshot.app |
+| Windows foundation | `ms-screenclip:` | No built-in default bridge yet; configure a recording executable |
+
+Linux fallbacks proceed when a tool is absent or its launch fails. Spectacle opens its own capture UI, where you select screenshot or recording options. On macOS, requests are directed to the identified [macshot application](https://github.com/sw33tLie/macshot); an asynchronous macshot launch error also attempts Screenshot.app. Scroll capture uses `macshot://scroll-capture` when available and otherwise the native screenshot path.
+
+To enable direct macshot linking, turn on **URL Scheme** in macshot Settings, or run:
+
+```sh
+defaults write com.sw33tlie.macshot.macshot urlSchemeEnabled -bool true
+```
 
 ---
 
 ## Non-Activating Native Architecture
 
 - **Zero Tray / Dock Footprint & Single-Instance IPC**: No system tray / menu-bar icon is created (all settings are reachable from the Control Center header or orb context menu). macOS enforces `LSUIElement = true` plus `NSApplicationActivationPolicyAccessory` so FloatingBall stays out of the Dock and Cmd+Tab while remaining discoverable in Spotlight / App Search (`/Applications/Nix Apps/FloatingBall.app`); Linux uses `LayerShellQt` overlays while keeping `floatingball.desktop` searchable in app launchers. Re-launching forwards to the running instance via local socket IPC (`--new-instance` overrides).
-- **macOS**: Non-activating `NSPanel` (`NSWindowStyleMaskNonactivatingPanel`, `NSFloatingWindowLevel`, `CanJoinAllSpaces | FullScreenAuxiliary`), native **macOS 26/27 `NSGlassEffectView`** Liquid Glass backdrop (with `NSVisualEffectView` fallback on older macOS), Mach CPU/Memory telemetry, `CoreWLAN`, `IOBluetooth`, `CoreAudio`, `DisplayServices`, `MediaRemote`, `CGEvent` HID chords, and `TISSelectInputSource` IME switching.
+- **macOS**: Non-activating `NSPanel` (`NSWindowStyleMaskNonactivatingPanel`, `NSFloatingWindowLevel`, `CanJoinAllSpaces | FullScreenAuxiliary`), native **macOS 26+ `NSGlassEffectView`** Liquid Glass backdrop (with `NSVisualEffectView` fallback on older macOS), Mach CPU/Memory telemetry, `CoreWLAN`, `IOBluetooth`, `CoreAudio`, `DisplayServices`, `MediaRemote`, `CGEvent` HID chords, and `TISSelectInputSource` IME switching.
 - **Linux (NixOS / KDE Plasma Wayland)**: `LayerShellQt` (`LayerOverlay`, `KeyboardInteractivityNone` so FloatingBall stays visible above recording/modal UIs without stealing keyboard focus), `/proc` CPU/Memory telemetry, `org.kde.kglobalaccel` DBus shortcuts, KWin 6 virtual desktop & live open-window bridge, `StatusNotifierWatcher` integration, NetworkManager / BlueZ / UPower / MPRIS DBus controls, `wpctl` audio, and `wtype` key injection.
   For local KWin diagnostics, start FloatingBall with `FLOATINGBALL_KWIN_DIAGNOSTICS=1` to expose window titles through its session-bus `liveWindowSummary` method.
-- **Windows (Phase 2 target)**: Preserves Win32 non-activating topmost window groundwork and `ms-screenclip:` bridge.
+- **Windows (v0.4.0 candidate foundation)**: topmost Qt surfaces gain `WS_EX_NOACTIVATE` plus mouse/pointer non-activation handling, reapplied after HWND recreation. `SendInput` supplies navigation, window, tab, clipboard and input-method chords; held keys and changing foreground targets are rejected, and partial injection attempts release only injected keys still held. Default multimedia render endpoint volume/mute uses Core Audio. The clean LLVM-MinGW Release build passed an import check for all 35 AMD64 PE files in the bundle. Runtime acceptance on a physical Windows 11 system is pending.
+
+---
+
+## Candidate Geometry & Adaptive UI Audit
+
+Orb movement uses Qt's device-independent screen, window and event coordinates. Single-ball mode changes display only when the pointer enters a real screen; a virtual-desktop gap retains the last live display. The finger-relative offset scales with the diameter on handoff, while the full orb stays clamped to that display's available work area. Per-display replicas retain independent placements. Releasing applies four-edge snapping if enabled. Work-area changes, disconnect/reconnect recovery and manually tucked capsules share these geometry rules.
+
+Synthetic displays at 1×, 1.5× and 2× exercise handoff in both directions, docking, fan hit testing, and removal and reconnection during a drag. The fixtures include negative screen origins, gaps between displays and reserved work areas. Physical mixed-DPI touchscreen testing remains pending on macOS, KDE Wayland and Windows. [Mixed-DPI audit](tests/multiscreen-test.cpp)
+
+The **macOS offscreen adaptive suite passed 1,083,843 checks** across 108 combinations of six app languages, three font scales, two widths and three device pixel ratios. Each combination paints 13 populated panel states. The suite checks text geometry, ancestor clipping, sibling overlap and access to scrollable content. [Matrix and audit method](docs/ADAPTIVE_UI_FRAMEWORK.md#coverage-and-recorded-measurements)
+
+## Security & Local IPC
+
+- **Bounded local commands:** re-launch IPC accepts only `show`, `show-deck`, `show-clipboard`, `capture` and `record`, with a 32-byte frame limit, 16-client limit, 2.5-second request deadline and exact `ok\n` acknowledgement. A lock elects the primary instance; failed delivery returns an error instead of silently starting another primary. `--new-instance` explicitly bypasses this behavior.
+- **Per-user endpoints:** Unix sockets require a private directory, trusted ancestor ownership/permissions and an owned socket before stale cleanup; shared-temp fallback uses a private user-specific directory. Windows uses a named pipe derived from the per-user data path and Qt's user-access restriction. This IPC has no arbitrary command-execution verb.
+- **Capture and helper boundaries:** custom capture commands use a validated executable plus literal argv without a shell. Bounded helper queries cap stdout at 64 KiB and normally time out after 2 seconds; mutation queues serialize changes and coalesce adjacent slider updates. An uncertain D-Bus timeout/disconnect does not authorize repeating a foreground action.
+- **Clipboard privacy:** history, pins and scratch entries are in memory. Pausing collection cancels pending reads and clears history. Admission is limited to 50 entries, 1,048,576 UTF-16 units per text entry, 8 MiB per image and 32 MiB total image data. External clipboard materialization uses a cancellable, size-bounded helper; stale responses are discarded. Paste-to-target remains platform-dependent.
+- **Other hardening:** window identifiers and desktop/tray inputs are validated; dynamic titles are escaped or shown as plain text. Menu/backdrop callbacks guard owner teardown and GUI-thread access. Packaging scripts include trusted-path, bundle-link and signature-identity guards.
+
+Implementation and regression cases: [IPC](singleinstance.cpp), [capture commands](capturecommands.cpp), [helper policy](desktopactions_helpers.h), [clipboard reader](clipboardreader.cpp), [security tests](tests/ux-security-test.cpp), and [package guards](scripts/package_security.py).
 
 ---
 
 ## Install & Build
 
-### macOS (Apple Silicon, macOS 14+)
+### Published v0.3.0 — macOS (Apple Silicon, macOS 14+)
 
-- **Homebrew Cask (Recommended)** — installs Developer ID signed & Apple notarized `FloatingBall.app` into `/Applications` plus the `floatingball` CLI command:
+- **Homebrew Cask** — installs the published, Developer ID signed and Apple notarized `FloatingBall.app` into `/Applications` plus the `floatingball` CLI command:
+
   ```sh
   brew install --cask keithxc/tap/floatingball
   ```
-- **Direct Download**: Signed & notarized `.dmg` (`60 MB`) and `.zip` (`45 MB`) on **[GitHub Releases](https://github.com/keithxc/floatingball/releases/latest)**.
-- **Build from Source** (keep build and test outputs outside the source checkout):
+
+- Download the signed and notarized DMG or ZIP from the [v0.3.0 release](https://github.com/keithxc/floatingball/releases/tag/v0.3.0).
+
+### Build the v0.4.0 candidate from source
+
+Requires Qt 6.8+ with Widgets, LinguistTools and Network, a C++20 compiler, CMake and the platform dependencies in [CMakeLists.txt](CMakeLists.txt). Tests additionally require Qt GuiPrivate; Unix package-guard tests require Python 3. Keep all build and test outputs outside the checkout.
+
+- **CMake** (macOS compiler paths shown):
+
   ```sh
   cmake -S . -B /path/to/build/cmake.noindex \
     -DCMAKE_CXX_COMPILER=/usr/bin/clang++ \
@@ -90,7 +131,7 @@ FloatingBall intentionally delegates screenshot capture, annotation, OCR, and sc
 nix build . --out-link /path/to/dist/floatingball
 ```
 
-`checkPhase` runs the full headless verification suite (`touch-ux-workflow`, `telemetry-orb-workflow`, and `macos-parity-workflow` on Darwin).
+`checkPhase` is configured to run CTest offscreen, including the adaptive, capture, security, IPC and mixed-DPI tests enabled for that platform, alongside the touch/telemetry workflows and Darwin parity checks.
 
 ### CLI Options
 

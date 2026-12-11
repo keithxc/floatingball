@@ -68,14 +68,95 @@ An action wider than the entire available row needs another presentation,
 such as a menu entry. Custom-painted text needs its own measured text area.
 Keep unbounded data and translated command captions distinct at their setters.
 
+## Coverage and recorded measurements
+
+The [surface audit](../tests/adaptive-ui-guard-test.cpp) constructs production
+Settings, Control Center, Clipboard, Quick Deck and Launcher widgets with the
+application's actual translation catalogs. It verifies that representative
+widgets receive the requested application font metrics and displayed translations.
+
+| Dimension | Values | Count |
+| --- | --- | --- |
+| App language | English, Simplified Chinese, Traditional Chinese, Japanese, Korean, German | 6 |
+| Application font scale | 100%, 125%, 150% | 3 |
+| Width in logical pixels | 360, 600 | 2 |
+| Device pixel ratio, separate offscreen processes | 1, 1.5, 2 | 3 |
+| Total configurations | 6 × 3 × 2 × 3 | **108** |
+
+Each configuration paints **13 populated panel states**: Settings; all seven
+Control Center pages (Home, Wi-Fi, Hotspot, Bluetooth, Proxy, Cellular,
+Notifications); Hotspot editing; the Wi-Fi password prompt; Clipboard;
+Quick Deck; and Launcher. That is **1,404 state visits** across the matrix.
+The fixtures populate lists, capture editors, notifications and sliders.
+
+The macOS offscreen run passed every check.
+
+| DPR | Recorded checks |
+| --- | ---: |
+| 1 | 361,045 |
+| 1.5 | 361,045 |
+| 2 | 361,753 |
+| **Total** | **1,083,843** |
+
+The [audit implementation](../tests/adaptive-ui-audit.cpp) uses paint-device
+font metrics and actual style/delegate text rectangles, including mixed-script
+ink bounds, wrapping and line heights. It checks ancestor rectangles/masks,
+sibling overlap, reachability through scroll viewports and nonempty offscreen
+painting at the requested width. It inspects scroll content without scrolling
+it into view to hide a layout problem. Elided data must retain its full identity
+in tooltips/accessibility. Production clipboard delegates and custom slider
+badges are included. Fixtures check for backend processes/network replies and
+hardware-write signals/timers rather than activating real system actions.
+
+## Drag geometry audit
+
+The separate [mixed-DPI tests](../tests/multiscreen-test.cpp) enter production
+touch handlers using registered synthetic QScreens through a
+[test-only QPA fixture](../tests/multiscreen-fixture.cpp). They exercise geometry,
+not the adaptive text assertion matrix above; their counts are not included in
+the 1,083,843 figure.
+
+| Synthetic output | Native rectangle (x, y, width, height) | DPR | Qt logical rectangle |
+| --- | --- | --- | --- |
+| Left | (-2400, -1600, 1920, 1080) | 1 | (-2400, -1600, 1920, 1080) |
+| Retina | (0, -1600, 2560, 1600) | 2 | (0, -1600, 1280, 800) |
+| Fractional right | (2000, -1400, 1536, 960) | 1.5 | (2000, -1400, 1024, 640) |
+
+Origins remain in Qt's virtual desktop coordinate system; physical sizes and
+reserved work areas are scaled by Qt. Screen/event/window coordinates must not
+be multiplied by DPR again. The production
+[geometry helpers](../screengeometry_p.h) compute screen-size adaptation as
+`clamp(min(logicalWidth / 1280, logicalHeight / 800), 0.6, 1.0)`, bound the
+orb diameter to the work area, and reduce docking padding when space is small.
+
+The audit covers all four edges and corners, root/drilled fan hit testing,
+24 fixture windows, virtual-desktop gaps, independent replicas, unrelated touch
+IDs, removal during a drag, reconnect, a 64×64 transient work area, and manual
+capsule preservation. The adjacent-seam case temporarily places a 1024×640
+logical 1× screen beside the 2× screen, producing 64/80 logical-pixel orb
+diameters. It checks 13 pointer positions per sweep, three sweeps per drop
+direction and two drop directions: **78 updates**, followed by docking checks.
+It also checks that the native window's screen follows handoff and that reverse
+handoff restores size without cumulative scaling drift.
+
+In [production dragging](../floatingball_screens.cpp), single-ball mode follows
+the screen under the pointer, retains the last usable screen through a gap,
+rescales the finger-relative offset with the diameter and clamps the full orb
+to the available work area. Thus the center is constrained near a bezel.
+Per-screen replicas remain pinned to their assigned displays. An active drag
+is reapplied during screen adaptation rather than snapped prematurely.
+Physical mixed-DPI touchscreen and live Windows tests remain pending.
+
 ## Run the regression gate
 
-Configure with `-DFLOATINGBALL_BUILD_TESTS=ON`, build, then run
+Configure with `-DFLOATINGBALL_BUILD_TESTS=ON`
+and an external build directory, build, then run
 `ctest --test-dir <build> --output-on-failure -R adaptive`.
-The surface tests run the production dialogs and panels with the app's
-catalogs for English, Simplified and Traditional Chinese, Japanese, Korean and
-German. Each locale runs at 100%, 125% and 150% application font size and at
-widths of 360 and 600 logical pixels. Separate offscreen processes exercise
-device pixel ratios 1, 1.5 and 2. The 108 combinations each paint 13 panel
-states and check text rectangles, ancestor clipping, scroll reachability and siblings.
-The primitive tests exercise live changes, geometry and overflow actions.
+The three surface processes each run 36 language/font/width combinations at
+their assigned DPR. The primitive tests exercise live changes, geometry and
+overflow actions. Mixed-DPI layout/topology tests are separate:
+`ctest --test-dir <build> --output-on-failure -R mixed-dpi`.
+
+See [README](../README.md) for capture configuration and platform boundaries,
+[CHANGELOG](../CHANGELOG.md) for candidate scope and
+[TODO](../TODO.md) for outstanding release/runtime acceptance.

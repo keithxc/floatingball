@@ -440,6 +440,12 @@ header.nav.is-hidden:not(:focus-within) {
 }
 @media (max-width: 560px) {
   .nav-cta { display: none; }
+  .nav-actions { min-inline-size: 0; flex-shrink: 1; }
+  .lang-select { min-inline-size: 0; }
+}
+
+@media (max-width: 380px) {
+  .nav-inner .brand span { display: none; }
 }
 
 /* ==================== Mobile Scroll-Snap Drawer (<dialog>) ==================== */
@@ -1014,6 +1020,7 @@ dialog.nav-drawer::backdrop {
 /* Tab panels share one grid cell so hidden="until-found" never leaves gaps */
 .tabpanels {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
 }
 .tabpanels > [role="tabpanel"] {
   grid-area: 1 / 1;
@@ -1300,6 +1307,7 @@ dialog.nav-drawer::backdrop {
 
 @container (width < 640px) {
   .parity-table,
+  .parity-table caption,
   .parity-table thead,
   .parity-table tbody,
   .parity-table tr,
@@ -1334,7 +1342,7 @@ dialog.nav-drawer::backdrop {
   gap: 18px;
 }
 @media (max-width: 760px) {
-  .dl-grid { grid-template-columns: 1fr; }
+  .dl-grid { grid-template-columns: minmax(0, 1fr); }
 }
 
 .dl-card {

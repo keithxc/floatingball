@@ -89,10 +89,17 @@
         heroImg.src = src;
         if (w) heroImg.width = Number(w);
         if (h) heroImg.height = Number(h);
-        heroImg.alt = alt;
+        heroImg.alt = capText;
+        if (capKey) heroImg.setAttribute("data-i18n-alt", capKey);
       }
-      if (heroCaptionLine) heroCaptionLine.textContent = capText;
-      if (heroLightboxBtn) heroLightboxBtn.setAttribute("data-caption", capText);
+      if (heroCaptionLine) {
+        heroCaptionLine.textContent = capText;
+        if (capKey) heroCaptionLine.setAttribute("data-i18n", capKey);
+      }
+      if (heroLightboxBtn) {
+        heroLightboxBtn.setAttribute("data-caption", capText);
+        if (capKey) heroLightboxBtn.setAttribute("data-i18n-caption", capKey);
+      }
     });
   });
 
@@ -357,6 +364,12 @@
         lbImg.src = img.currentSrc || img.src;
         lbImg.alt = img.alt || "";
         lbCap.textContent = trigger.getAttribute("data-caption") || img.alt || "";
+        var altKey = img.getAttribute("data-i18n-alt");
+        var captionKey = trigger.getAttribute("data-i18n-caption");
+        if (altKey) lbImg.setAttribute("data-i18n-alt", altKey);
+        else lbImg.removeAttribute("data-i18n-alt");
+        if (captionKey) lbCap.setAttribute("data-i18n", captionKey);
+        else lbCap.removeAttribute("data-i18n");
         lightbox.showModal();
       });
     });

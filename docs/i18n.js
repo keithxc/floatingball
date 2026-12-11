@@ -7,7 +7,7 @@
 
   function getTable(lang) {
     var locales = window.FLOATINGBALL_LOCALES || {};
-    return locales[lang] || locales.en || {};
+    return Object.assign({}, locales.en || {}, locales[lang] || {});
   }
 
   function pickLocale(tag) {
@@ -22,8 +22,22 @@
 
   function applyLang(lang) {
     if (SUPPORTED.indexOf(lang) < 0) lang = "en";
+    if (!(window.FLOATINGBALL_LOCALES || {})[lang]) lang = "en";
     document.documentElement.lang = lang;
     var dict = getTable(lang);
+
+    var activeHeroBtn = document.querySelector(".hero-mode-btn.is-active");
+    if (activeHeroBtn) {
+      var capKey = activeHeroBtn.getAttribute("data-hero-caption-key");
+      var heroCaption = document.getElementById("heroCaptionLine");
+      var heroImage = document.getElementById("heroImg");
+      var heroTrigger = document.getElementById("heroLightboxBtn");
+      if (capKey) {
+        if (heroCaption) heroCaption.setAttribute("data-i18n", capKey);
+        if (heroImage) heroImage.setAttribute("data-i18n-alt", capKey);
+        if (heroTrigger) heroTrigger.setAttribute("data-i18n-caption", capKey);
+      }
+    }
 
     var nodes = document.querySelectorAll("[data-i18n]");
     for (var i = 0; i < nodes.length; i++) {
@@ -31,26 +45,34 @@
       var val = dict[key];
       if (!val) continue;
       if (key === "hero.title") {
-        nodes[i].innerHTML = val.replace(/\n/g, "<br />");
+        nodes[i].textContent = "";
+        val.split("\n").forEach(function (line, index) {
+          if (index) nodes[i].appendChild(document.createElement("br"));
+          nodes[i].appendChild(document.createTextNode(line));
+        });
       } else {
         nodes[i].textContent = val;
       }
     }
 
-    var ariaNodes = document.querySelectorAll("[data-i18n-aria]");
-    for (var j = 0; j < ariaNodes.length; j++) {
-      var ariaKey = ariaNodes[j].getAttribute("data-i18n-aria");
-      if (dict[ariaKey]) ariaNodes[j].setAttribute("aria-label", dict[ariaKey]);
-    }
+    var attributes = {
+      "aria": "aria-label", "alt": "alt", "title": "title",
+      "caption": "data-caption", "hero-alt": "data-hero-alt", "content": "content"
+    };
+    Object.keys(attributes).forEach(function (name) {
+      var binding = "data-i18n-" + name;
+      document.querySelectorAll("[" + binding + "]").forEach(function (node) {
+        var value = dict[node.getAttribute(binding)];
+        if (value) node.setAttribute(attributes[name], value);
+      });
+    });
 
-    var activeHeroBtn = document.querySelector(".hero-mode-btn.is-active");
-    if (activeHeroBtn) {
-      var capKey = activeHeroBtn.getAttribute("data-hero-caption-key");
-      var capText = capKey && dict[capKey] ? dict[capKey] : "";
-      var capEl = document.getElementById("heroCaptionLine");
-      var lbBtn = document.getElementById("heroLightboxBtn");
-      if (capEl && capText) capEl.textContent = capText;
-      if (lbBtn && capText) lbBtn.setAttribute("data-caption", capText);
+    // The narrow table uses CSS labels; keep them aligned with its real headers.
+    var matrix = document.querySelector(".parity-table");
+    if (matrix) {
+      ["arch.thMac", "arch.thLinux", "arch.thWin"].forEach(function (key, index) {
+        matrix.style.setProperty("--col-" + (index + 2), JSON.stringify(dict[key]));
+      });
     }
 
     document.querySelectorAll("[data-video-toggle]").forEach(function (btn) {
