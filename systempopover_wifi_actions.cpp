@@ -1,4 +1,5 @@
 #include "systempopover.h"
+#include "nmcliactions_p.h"
 #include "systempopover_ui.h"
 #include "systempopover_widgets.h"
 #include "systemstatus.h"
@@ -10,6 +11,7 @@
 #include <QStandardPaths>
 #include <QTimer>
 #include <QToolButton>
+#include <QUuid>
 
 using namespace SystemPopoverUi;
 
@@ -36,7 +38,7 @@ void SystemPopover::toggleWifiRadio()
 
     auto *proc = new QProcess(this);
     QPointer<SystemPopover> self(this);
-    connect(proc, qOverload<int, QProcess::ExitStatus>(&QProcess::finished), this,
+    NmcliActions::onCompletion(proc, this,
             [self, proc, turnOn](int code, QProcess::ExitStatus st) {
         const QString err = QString::fromUtf8(proc->readAllStandardError()).trimmed();
         proc->deleteLater();
@@ -142,18 +144,34 @@ void SystemPopover::connectWifiWithPassword(const WifiEntry &entry, const QStrin
     const QString nm = QStandardPaths::findExecutable(QStringLiteral("nmcli"));
     if (nm.isEmpty()) return;
 
+    auto *proc = new QProcess(this);
+    const QString keyMgmt = NmcliActions::keyManagement(entry.security);
+    if (!password.isEmpty()) {
+        if (keyMgmt.isEmpty()) {
+            delete proc;
+            showStatusBanner(QStringLiteral("请在系统网络设置中配置此认证方式"), true);
+            return;
+        }
+        if (!NmcliActions::setPasswordInput(proc, password, keyMgmt == QStringLiteral("none"))) {
+            delete proc;
+            showStatusBanner(QStringLiteral("无法安全传递 Wi-Fi 密码"), true);
+            return;
+        }
+    }
     m_wifiConnecting = true;
     showStatusBanner(QStringLiteral("正在连接 %1…").arg(entry.ssid));
-    auto *proc = new QProcess(this);
     QProcessEnvironment env = QProcessEnvironment::systemEnvironment();
     env.insert(QStringLiteral("FB_WIFI_SSID"), entry.ssid);
-    env.insert(QStringLiteral("FB_WIFI_UUID"), (entry.saved && password.isEmpty()) ? entry.savedUuid : QString());
-    env.insert(QStringLiteral("FB_WIFI_PSK"), password);
+    env.insert(QStringLiteral("FB_WIFI_UUID"), entry.saved ? entry.savedUuid : QString());
+    env.remove(QStringLiteral("FB_WIFI_PSK"));
+    env.insert(QStringLiteral("FB_WIFI_PASSWORD_INPUT"), password.isEmpty() ? QStringLiteral("0") : QStringLiteral("1"));
+    env.insert(QStringLiteral("FB_WIFI_KEY_MGMT"), keyMgmt);
+    env.insert(QStringLiteral("FB_WIFI_NEW_UUID"), QUuid::createUuid().toString(QUuid::WithoutBraces));
     env.insert(QStringLiteral("FB_WIFI_STOP_HS"), m_hsActive ? QStringLiteral("1") : QStringLiteral("0"));
     proc->setProcessEnvironment(env);
 
     QPointer<SystemPopover> self(this);
-    connect(proc, qOverload<int, QProcess::ExitStatus>(&QProcess::finished), this,
+    NmcliActions::onCompletion(proc, this,
             [self, proc, entry](int code, QProcess::ExitStatus st) {
         const QString err = QString::fromUtf8(proc->readAllStandardError()).trimmed();
         const QString out = QString::fromUtf8(proc->readAllStandardOutput()).trimmed();
@@ -193,22 +211,7 @@ void SystemPopover::connectWifiWithPassword(const WifiEntry &entry, const QStrin
         }
     });
 
-    // Prefer activating an existing saved profile by UUID (avoids duplicate profiles
-    // and WPA3-SAE mismatch errors from `device wifi connect`). Only fall back to
-    // `device wifi connect` when connecting to a new network or updating its password.
-    proc->start(QStringLiteral("/bin/sh"),
-                {QStringLiteral("-c"),
-                 QStringLiteral(
-                     "if [ \"$FB_WIFI_STOP_HS\" = \"1\" ]; then "
-                     "  nmcli connection down FloatingBall-Hotspot >/dev/null 2>&1 || true; "
-                     "fi; "
-                     "if [ -n \"$FB_WIFI_UUID\" ]; then "
-                     "  exec nmcli -w 15 connection up uuid \"$FB_WIFI_UUID\"; "
-                     "elif [ -n \"$FB_WIFI_PSK\" ]; then "
-                     "  exec nmcli -w 15 device wifi connect \"$FB_WIFI_SSID\" password \"$FB_WIFI_PSK\"; "
-                     "else "
-                     "  exec nmcli -w 15 device wifi connect \"$FB_WIFI_SSID\"; "
-                     "fi")});
+    proc->start(QStringLiteral("/bin/sh"), {QStringLiteral("-c"), NmcliActions::wifiConnectScript()});
 #else
     Q_UNUSED(entry);
     Q_UNUSED(password);

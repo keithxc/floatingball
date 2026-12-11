@@ -1,4 +1,5 @@
 #include "systempopover.h"
+#include "nmcliactions_p.h"
 #include "desktopactions.h"
 #include "systemstatus.h"
 #include <QLineEdit>
@@ -68,16 +69,21 @@ void SystemPopover::startHotspotAsync()
         showStatusBanner(QStringLiteral("未找到 nmcli"), true);
         return;
     }
+    auto *proc = new QProcess(this);
+    if (!NmcliActions::setPasswordInput(proc, m_hsPassword)) {
+        delete proc;
+        showStatusBanner(QStringLiteral("无法安全传递热点密码"), true);
+        return;
+    }
     m_hsBusy = true;
     rebuildHotspotView();
     showStatusBanner(QStringLiteral("正在启动 %1 热点 (%2)…")
                          .arg(m_hsSsid, m_hsUseWpa3 ? QStringLiteral("WPA3") : QStringLiteral("WPA2")));
 
-    auto *proc = new QProcess(this);
     QProcessEnvironment env = QProcessEnvironment::systemEnvironment();
     env.insert(QStringLiteral("FB_HS_CON"), QStringLiteral("FloatingBall-Hotspot"));
     env.insert(QStringLiteral("FB_HS_SSID"), m_hsSsid);
-    env.insert(QStringLiteral("FB_HS_PSK"), m_hsPassword);
+    env.remove(QStringLiteral("FB_HS_PSK"));
     env.insert(QStringLiteral("FB_HS_SEC"), m_hsUseWpa3 ? QStringLiteral("sae") : QStringLiteral("wpa-psk"));
     const QString effectiveDev = !m_hsWifiDev.isEmpty() ? m_hsWifiDev : m_wifiIface;
     env.insert(QStringLiteral("FB_HS_SKIP_5G"),
@@ -85,7 +91,7 @@ void SystemPopover::startHotspotAsync()
     proc->setProcessEnvironment(env);
 
     QPointer<SystemPopover> self(this);
-    connect(proc, qOverload<int, QProcess::ExitStatus>(&QProcess::finished), this,
+    NmcliActions::onCompletion(proc, this,
             [self, proc](int code, QProcess::ExitStatus st) {
         const QString err = QString::fromUtf8(proc->readAllStandardError()).trimmed();
         const QString out = QString::fromUtf8(proc->readAllStandardOutput()).trimmed();
@@ -127,61 +133,7 @@ void SystemPopover::startHotspotAsync()
         self->refreshWifi(false);
     });
 
-    // Safe env-driven NM WPA3-SAE / WPA2-PSK shared AP startup:
-    // - Cleanly brings down any existing client Wi-Fi connection before starting AP
-    //   so NetworkManager autoconnect does not fight mid-transition.
-    // - Once an adapter rejects 5GHz AP (e.g. regulatory LAR/NO-IR), skip 5GHz on
-    //   future starts (FB_HS_SKIP_5G=1) to avoid repeated failed AP attempts & NM errors.
-    proc->start(QStringLiteral("/bin/sh"),
-                {QStringLiteral("-c"),
-                 QStringLiteral(
-                     "set -e; "
-                     "if [ \"$(nmcli radio wifi 2>/dev/null)\" != \"enabled\" ]; then "
-                     "  nmcli radio wifi on; "
-                     "  for _ in 1 2 3 4 5 6 7 8; do "
-                     "    WST=$(nmcli -t -f TYPE,STATE device status 2>/dev/null | awk -F: '$1==\"wifi\"{print $2; exit}'); "
-                     "    [ -n \"$WST\" ] && [ \"$WST\" != \"unavailable\" ] && break; "
-                     "    sleep 0.4; "
-                     "  done; "
-                     "fi; "
-                     "WIFI_DEV=$(nmcli -t -f DEVICE,TYPE device status 2>/dev/null | awk -F: '$2==\"wifi\"{print $1; exit}'); "
-                     "if [ -z \"$WIFI_DEV\" ]; then echo '未找到可用 Wi-Fi 网卡' >&2; exit 2; fi; "
-                     "echo \"FB_HS_DEV=$WIFI_DEV\"; "
-                     "OLD_CON=$(nmcli -t -f DEVICE,TYPE,STATE,CONNECTION device status 2>/dev/null | awk -F: '$2==\"wifi\" && $3==\"connected\"{print $4; exit}'); "
-                     "if [ -n \"$OLD_CON\" ] && [ \"$OLD_CON\" != \"$FB_HS_CON\" ]; then "
-                     "  nmcli connection down \"$OLD_CON\" >/dev/null 2>&1 || true; "
-                     "fi; "
-                     "create_ap() { "
-                     "  nmcli connection down \"$FB_HS_CON\" >/dev/null 2>&1 || true; "
-                     "  nmcli connection delete \"$FB_HS_CON\" >/dev/null 2>&1 || true; "
-                     "  if [ \"$FB_HS_SEC\" = \"sae\" ]; then "
-                     "    nmcli connection add type wifi ifname \"$WIFI_DEV\" con-name \"$FB_HS_CON\" autoconnect no "
-                     "      ssid \"$FB_HS_SSID\" 802-11-wireless.mode ap 802-11-wireless.band \"$1\" "
-                     "      ipv4.method shared ipv4.addresses 10.42.0.1/24 ipv6.method ignore "
-                     "      wifi-sec.key-mgmt sae wifi-sec.proto rsn wifi-sec.pairwise ccmp wifi-sec.group ccmp wifi-sec.pmf 3 "
-                     "      wifi-sec.psk \"$FB_HS_PSK\" >/dev/null; "
-                     "  else "
-                     "    nmcli connection add type wifi ifname \"$WIFI_DEV\" con-name \"$FB_HS_CON\" autoconnect no "
-                     "      ssid \"$FB_HS_SSID\" 802-11-wireless.mode ap 802-11-wireless.band \"$1\" "
-                     "      ipv4.method shared ipv4.addresses 10.42.0.1/24 ipv6.method ignore "
-                     "      wifi-sec.key-mgmt wpa-psk wifi-sec.proto rsn wifi-sec.pairwise ccmp wifi-sec.group ccmp "
-                     "      wifi-sec.psk \"$FB_HS_PSK\" >/dev/null; "
-                     "  fi; "
-                     "}; "
-                     "if [ \"$FB_HS_SKIP_5G\" = \"1\" ]; then "
-                     "  create_ap bg; "
-                     "  nmcli -w 15 connection up \"$FB_HS_CON\" >/dev/null; "
-                     "  echo 'FB_BAND_24G'; "
-                     "else "
-                     "  create_ap a; "
-                     "  if nmcli -w 6 connection up \"$FB_HS_CON\" >/dev/null 2>&1; then "
-                     "    echo 'FB_BAND_5G'; "
-                     "  else "
-                     "    create_ap bg; "
-                     "    nmcli -w 15 connection up \"$FB_HS_CON\" >/dev/null; "
-                     "    echo 'FB_BAND_24G_FALLBACK'; "
-                     "  fi; "
-                     "fi")});
+    proc->start(QStringLiteral("/bin/sh"), {QStringLiteral("-c"), NmcliActions::hotspotStartScript()});
 #endif
 }
 
@@ -196,7 +148,7 @@ void SystemPopover::stopHotspotAsync()
 
     auto *proc = new QProcess(this);
     QPointer<SystemPopover> self(this);
-    connect(proc, qOverload<int, QProcess::ExitStatus>(&QProcess::finished), this,
+    NmcliActions::onCompletion(proc, this,
             [self, proc](int code, QProcess::ExitStatus st) {
         const QString err = QString::fromUtf8(proc->readAllStandardError()).trimmed();
         proc->deleteLater();

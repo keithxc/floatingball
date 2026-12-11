@@ -136,6 +136,7 @@ if(UNIX AND NOT APPLE)
     target_sources(floatingball-core PRIVATE
         appdock_kwin.cpp
         appdock_linux_windows.cpp
+        nmcliactions_linux.cpp
         systemstatus_linux_metrics.cpp
         systemstatus_linux_services.cpp
         systemstatus_linux_tray.cpp
@@ -208,6 +209,10 @@ if(FLOATINGBALL_BUILD_TESTS)
     endfunction()
 
     floatingball_add_check(panel-security tests/panel-security-test.cpp)
+
+    if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+        floatingball_add_check(nmcli-actions tests/nmcli-actions-test.cpp)
+    endif()
 
     add_executable(floatingball-touch-ux-test
         tests/touch-ux-test.cpp
