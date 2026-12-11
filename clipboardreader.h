@@ -19,6 +19,8 @@ void registerHelper(const QString &executable);
 int runHelper(int &argc, char **argv);
 QByteArray encode(const Item &item);
 Item decode(const QByteArray &frame);
+// Internal helper protocol output; writes an existing frame verbatim to stdout.
+bool writeFrame(const QByteArray &frame);
 }
 
 class ClipboardReader final : public QObject {

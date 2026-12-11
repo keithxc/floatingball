@@ -12,6 +12,8 @@ struct Command {
     QStringList arguments;
 };
 // Empty executable means native defaults; arguments never pass through a shell.
+// The validity flag also rejects malformed/missing executable fields and settings errors.
+// Callers must check it before treating an empty executable as native defaults.
 Command load(QSettings &settings, Action action, bool *validArguments = nullptr);
 void save(QSettings &settings, Action action, const Command &command);
 QString validate(const Command &command);

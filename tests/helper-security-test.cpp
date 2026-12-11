@@ -11,6 +11,8 @@ using namespace DesktopActions::Detail;
 
 namespace {
 int failures = 0;
+// Outside the Base64 alphabet and unaffected by Windows CRT newline translation.
+constexpr char argvTokenSeparator = ':';
 void check(bool condition, const char *message)
 {
     if (!condition) { QTextStream(stderr) << "FAIL: " << message << '\n'; ++failures; }
@@ -48,7 +50,7 @@ void processTests()
     echo.append(literals);
     const auto result = invoke(self, echo);
     QByteArray expected;
-    for (const auto &literal : literals) expected += literal.toUtf8().toBase64() + '\n';
+    for (const auto &literal : literals) expected += literal.toUtf8().toBase64() + argvTokenSeparator;
     check(result.ok && result.output == expected, "helper preserves literal argument boundaries");
     const auto missing = invoke(self + QStringLiteral(".nonexistent-test-helper"), {});
     check(!missing.ok && missing.failedToStart, "failed start completes as failure");
@@ -109,7 +111,7 @@ int main(int argc, char **argv)
     if (args.value(1) == QLatin1String("--child-echo")) {
         QFile output;
         output.open(stdout, QIODevice::WriteOnly);
-        for (const auto &arg : args.mid(2)) output.write(arg.toUtf8().toBase64() + '\n');
+        for (const auto &arg : args.mid(2)) output.write(arg.toUtf8().toBase64() + argvTokenSeparator);
         return 0;
     }
     if (args.value(1) == QLatin1String("--child-failure")) return 7;

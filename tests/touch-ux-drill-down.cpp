@@ -164,7 +164,7 @@ void runDrillDownSuite(QApplication &app, FloatingBall &ball, const QRect &bound
         check(!ball.appLauncher()->isVisible(),
               "re-triggering launcher toggles AppLauncherPopover closed");
 
-#ifndef Q_OS_MACOS
+#ifdef Q_OS_LINUX
         // Verify AppLauncher auto-refreshes across NixOS atomic symlink swaps,
         // mutable .desktop add/remove, and higher-priority NoDisplay overrides!
         {

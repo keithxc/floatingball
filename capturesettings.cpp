@@ -97,10 +97,13 @@ CaptureSettings::Row CaptureSettings::addRow(Action action, QSettings &settings)
     bool validArguments = false;
     const Command command = load(settings, action, &validArguments);
     row.path->setText(command.executable);
+    // An unreadable executable must not silently become a native-default row on Save.
+    row.path->setProperty("invalidStoredCommand", !validArguments && command.executable.isEmpty());
     if (validArguments) row.arguments->setPlainText(formatArguments(command.arguments));
-    else row.error->setText(text("invalidArgs"));
+    else row.error->setText(text(command.executable.isEmpty() ? "invalidPath" : "invalidArgs"));
     row.arguments->setEnabled(!command.executable.isEmpty());
     connect(row.path, &QLineEdit::textChanged, this, [row](const QString &path) {
+        row.path->setProperty("invalidStoredCommand", false);
         row.arguments->setEnabled(!path.isEmpty());
         row.error->clear();
     });
@@ -116,6 +119,7 @@ CaptureSettings::Row CaptureSettings::addRow(Action action, QSettings &settings)
 
 void CaptureSettings::resetRow(const Row &row)
 {
+    row.path->setProperty("invalidStoredCommand", false);
     row.path->clear();
     row.arguments->setPlainText(QStringLiteral("[]"));
     row.error->clear();
@@ -133,7 +137,9 @@ bool CaptureSettings::readRow(const Row &row, Command *command)
     command->arguments.clear();
     QString error;
     QWidget *editor = row.path;
-    if (!command->executable.isEmpty()) {
+    if (row.path->property("invalidStoredCommand").toBool()) {
+        error = text("invalidPath");
+    } else if (!command->executable.isEmpty()) {
         if (!parseArguments(row.arguments->toPlainText(), &command->arguments)) {
             error = text("invalidArgs");
             editor = row.arguments;

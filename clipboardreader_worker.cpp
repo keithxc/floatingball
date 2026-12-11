@@ -11,6 +11,10 @@
 #include <QStandardPaths>
 #include <cstdio>
 #include <cstring>
+#ifdef Q_OS_WIN
+#include <fcntl.h>
+#include <io.h>
+#endif
 #ifdef Q_OS_UNIX
 #include <sys/resource.h>
 #include <sys/stat.h>
@@ -115,12 +119,20 @@ ClipboardRead::Item waylandItem(bool image)
 
 int sendItem(const ClipboardRead::Item &item)
 {
-    const QByteArray frame = ClipboardRead::encode(item);
-    if (frame.isEmpty()) return 1;
-    return std::fwrite(frame.constData(), 1, size_t(frame.size()), stdout) == size_t(frame.size()) &&
-                   std::fflush(stdout) == 0 ? 0 : 1;
+    return ClipboardRead::writeFrame(ClipboardRead::encode(item)) ? 0 : 1;
 }
 } // namespace
+
+bool ClipboardRead::writeFrame(const QByteArray &frame)
+{
+    if (frame.isEmpty()) return false;
+#ifdef Q_OS_WIN
+    // CRT text mode expands LF even when stdout is a QProcess pipe.
+    if (::_setmode(::_fileno(stdout), _O_BINARY) == -1) return false;
+#endif
+    return std::fwrite(frame.constData(), 1, size_t(frame.size()), stdout) == size_t(frame.size()) &&
+           std::fflush(stdout) == 0 && std::ferror(stdout) == 0;
+}
 
 int ClipboardRead::runHelper(int &argc, char **argv)
 {

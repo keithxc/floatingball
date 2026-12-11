@@ -22,8 +22,16 @@ Command load(QSettings &settings, Action action, bool *validArguments)
     const auto path = settings.value(key + QStringLiteral("executable"));
     if (path.metaType().id() == QMetaType::QString) command.executable = path.toString();
     const auto args = settings.value(key + QStringLiteral("arguments"));
-    const bool ok = command.executable.isEmpty() ||
-        (args.metaType().id() == QMetaType::QString && parseArguments(args.toString(), &command.arguments));
+    const bool hasPath = settings.contains(key + QStringLiteral("executable"));
+    const bool hasArgs = settings.contains(key + QStringLiteral("arguments"));
+    const bool parsed = args.metaType().id() == QMetaType::QString
+        && parseArguments(args.toString(), &command.arguments);
+    const bool ok = settings.status() == QSettings::NoError &&
+        ((!hasPath && !hasArgs) ||
+         (hasPath && path.metaType().id() == QMetaType::QString &&
+          (command.executable.isEmpty() ? (!hasArgs || (parsed && command.arguments.isEmpty()))
+                                        : parsed)));
+    if (!ok) command.arguments.clear();
     if (validArguments) *validArguments = ok;
     return command;
 }
@@ -108,10 +116,15 @@ DesktopActions::Outcome run(Action action, QSettings &settings,
 {
     bool validArguments = false;
     const Command command = load(settings, action, &validArguments);
-    if (command.executable.isEmpty()) return native();
-    if (validArguments && validate(command).isEmpty() && launch(command.executable, command.arguments))
+    auto fallback = [&]() -> DesktopActions::Outcome {
+        return native ? native() : DesktopActions::Outcome{false,
+            text(action == Action::Recording ? "recordUnavailable" : "shotUnavailable")};
+    };
+    if (validArguments && command.executable.isEmpty()) return fallback();
+    if (validArguments && validate(command).isEmpty() && launch
+        && launch(command.executable, command.arguments))
         return {true, {}};
-    auto result = native();
+    auto result = fallback();
     result.message = text(result.ok ? "fallback" : "fallbackFailed")
         + (result.message.isEmpty() ? QString() : QStringLiteral("\n") + result.message);
     return result;

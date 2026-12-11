@@ -110,10 +110,11 @@ int main(int argc, char **argv)
               "smoothCpuPercent seeds first sample directly and applies EMA smoothing thereafter");
     }
 
-    // 2. Live native host telemetry check (works on both macOS and Linux!)
+    // 2. Live native host telemetry check (CPU and memory support: macOS and Linux)
     {
         SystemTelemetry::Sampler sampler;
         const auto sample1 = sampler.sample();
+#if defined(Q_OS_MACOS) || defined(Q_OS_LINUX)
         check(!sample1.cpuAvailable, "first CPU tick reading establishes the sampling baseline");
         SystemTelemetry::Sample sample2;
         QDeadlineTimer deadline(2000);
@@ -127,6 +128,13 @@ int main(int argc, char **argv)
                   sample1.memoryUsedGiB >= 0.0 && sample1.memoryUsedGiB <= sample1.memoryTotalGiB + 0.01 &&
                   sample1.memoryPercent >= 0 && sample1.memoryPercent <= 100,
               "native SystemTelemetry::Sampler reads valid Memory usage on current host");
+#else
+        check(!sample1.cpuAvailable && !sample1.memoryAvailable,
+              "unsupported host reports CPU and Memory unavailable on first sample");
+        const auto sample2 = sampler.sample();
+        check(!sample2.cpuAvailable && !sample2.memoryAvailable,
+              "unsupported host keeps CPU and Memory unavailable on repeated sample");
+#endif
     }
 
     // 3. Slot resolution & color thresholds (Desktop vs Laptop vs Mixed)
