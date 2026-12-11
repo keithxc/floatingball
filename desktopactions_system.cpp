@@ -1,7 +1,6 @@
 #include "desktopactions.h"
+#include "desktopactions_helpers.h"
 
-#include <QApplication>
-#include <QProcess>
 #include <QRegularExpression>
 #include <QStandardPaths>
 #include <utility>
@@ -9,11 +8,11 @@
 #ifdef Q_OS_LINUX
 #include <QDBusConnection>
 #include <QDBusMessage>
-#include <QDBusPendingCall>
+#include <QDBusPendingCallWatcher>
+#include <limits>
 #endif
 
 namespace DesktopActions {
-
 #ifdef Q_OS_MACOS
 void macQueryVolume(std::function<void(int, bool, bool)> callback);
 void macSetVolume(int percent);
@@ -24,19 +23,52 @@ void macSetBrightness(int percent);
 
 #ifdef Q_OS_LINUX
 namespace {
+using Detail::ProcessResult;
 
-class SafeProcess final : public QProcess {
-public:
-    using QProcess::QProcess;
-    ~SafeProcess() override
-    {
-        if (state() != QProcess::NotRunning) {
-            kill();
-            waitForFinished(300);
-        }
-    }
-};
+QDBusMessage brightnessMessage(const QString &method)
+{
+    return QDBusMessage::createMethodCall(
+        QStringLiteral("org.kde.Solid.PowerManagement"),
+        QStringLiteral("/org/kde/Solid/PowerManagement/Actions/BrightnessControl"),
+        QStringLiteral("org.kde.Solid.PowerManagement.Actions.BrightnessControl"), method);
+}
 
+void brightnessCall(const QString &method, std::function<void(int, bool)> callback)
+{
+    if (!QCoreApplication::instance()) { callback(0, false); return; }
+    auto watcher = new QDBusPendingCallWatcher(
+        QDBusConnection::sessionBus().asyncCall(brightnessMessage(method), 300),
+        QCoreApplication::instance());
+    QObject::connect(watcher, &QDBusPendingCallWatcher::finished, watcher,
+                     [callback](QDBusPendingCallWatcher *done) {
+        const QDBusMessage reply = done->reply();
+        done->deleteLater();
+        bool valid = false;
+        qlonglong value = -1;
+        if (reply.type() == QDBusMessage::ReplyMessage && reply.arguments().size() == 1)
+            value = reply.arguments().first().toLongLong(&valid);
+        valid = valid && value >= 0 && value <= std::numeric_limits<int>::max();
+        callback(valid ? int(value) : 0, valid);
+    });
+}
+
+void linuxWriteVolume(int percent, Detail::MutationQueue::Done done)
+{
+    const QString wpctl = QStandardPaths::findExecutable(QStringLiteral("wpctl"));
+    const QString program = wpctl.isEmpty()
+        ? QStandardPaths::findExecutable(QStringLiteral("pactl")) : wpctl;
+    if (program.isEmpty()) { done(); return; }
+    const QString sink = wpctl.isEmpty() ? QStringLiteral("@DEFAULT_SINK@") : QStringLiteral("@DEFAULT_AUDIO_SINK@");
+    const QString volumeCommand = wpctl.isEmpty() ? QStringLiteral("set-sink-volume") : QStringLiteral("set-volume");
+    const QString muteCommand = wpctl.isEmpty() ? QStringLiteral("set-sink-mute") : QStringLiteral("set-mute");
+    Detail::runHelper(program, {volumeCommand, sink, QStringLiteral("%1%").arg(percent)},
+                      [program, sink, muteCommand, done](ProcessResult result) {
+        if (!result.ok) { done(); return; }
+        // Preserve Linux's existing unmute-on-slider behavior, after reducing volume.
+        Detail::runHelper(program, {muteCommand, sink, QStringLiteral("0")},
+                          [done](ProcessResult) { done(); });
+    });
+}
 } // namespace
 #endif
 
@@ -48,41 +80,34 @@ void queryVolume(std::function<void(int, bool, bool)> callback)
 #elif defined(Q_OS_LINUX)
     const QString wpctl = QStandardPaths::findExecutable(QStringLiteral("wpctl"));
     if (!wpctl.isEmpty()) {
-        auto proc = new SafeProcess(qApp);
-        QObject::connect(proc, qOverload<int, QProcess::ExitStatus>(&QProcess::finished), qApp,
-                         [proc, callback](int code, QProcess::ExitStatus status) {
-            const QString out = QString::fromUtf8(proc->readAllStandardOutput());
-            proc->deleteLater();
-            if (status != QProcess::NormalExit || code != 0) {
-                callback(50, false, false);
-                return;
-            }
-            // Output format: "Volume: 0.65" or "Volume: 0.65 [MUTED]"
-            const QRegularExpression re(QStringLiteral("([0-9]+\\.[0-9]+)"));
-            const auto match = re.match(out);
-            const int vol = match.hasMatch() ? qBound(0, qRound(match.captured(1).toDouble() * 100.0), 100) : 50;
-            callback(vol, out.contains(QStringLiteral("MUTED")), true);
+        Detail::runHelper(wpctl, {QStringLiteral("get-volume"), QStringLiteral("@DEFAULT_AUDIO_SINK@")},
+                          [callback](ProcessResult result) {
+            const QRegularExpression re(QStringLiteral("^Volume:\\s+([0-9]+(?:\\.[0-9]+)?)(?:\\s+(\\[MUTED\\]))?\\s*$"));
+            const auto match = re.match(QString::fromUtf8(result.output));
+            bool valid = false;
+            const double scalar = match.captured(1).toDouble(&valid);
+            int percent = 50;
+            valid = result.ok && match.hasMatch() && valid && Detail::percentFromScalar(scalar, &percent);
+            callback(percent, !match.captured(2).isEmpty(), valid);
         });
-        proc->start(wpctl, {QStringLiteral("get-volume"), QStringLiteral("@DEFAULT_AUDIO_SINK@")});
         return;
     }
     const QString pactl = QStandardPaths::findExecutable(QStringLiteral("pactl"));
     if (!pactl.isEmpty()) {
-        auto proc = new QProcess(qApp);
-        QObject::connect(proc, qOverload<int, QProcess::ExitStatus>(&QProcess::finished), qApp,
-                         [proc, callback](int code, QProcess::ExitStatus status) {
-            const QString out = QString::fromUtf8(proc->readAllStandardOutput());
-            proc->deleteLater();
-            if (status != QProcess::NormalExit || code != 0) {
-                callback(50, false, false);
-                return;
-            }
-            const QRegularExpression re(QStringLiteral("([0-9]+)%"));
-            const auto match = re.match(out);
-            const int vol = match.hasMatch() ? qBound(0, match.captured(1).toInt(), 100) : 50;
-            callback(vol, false, true);
+        Detail::runHelper(pactl, {QStringLiteral("get-sink-volume"), QStringLiteral("@DEFAULT_SINK@")},
+                          [pactl, callback](ProcessResult result) {
+            const auto match = QRegularExpression(QStringLiteral("([0-9]+)%")).match(QString::fromUtf8(result.output));
+            bool valid = false;
+            const uint raw = match.captured(1).toUInt(&valid);
+            if (!result.ok || !match.hasMatch() || !valid) { callback(50, false, false); return; }
+            const int percent = int(qMin(raw, 100u));
+            Detail::runHelper(pactl, {QStringLiteral("get-sink-mute"), QStringLiteral("@DEFAULT_SINK@")},
+                              [percent, callback](ProcessResult mute) {
+                const auto m = QRegularExpression(QStringLiteral("^Mute:\\s+(yes|no)\\s*$"))
+                                   .match(QString::fromUtf8(mute.output));
+                callback(percent, m.captured(1) == QLatin1String("yes"), mute.ok && m.hasMatch());
+            });
         });
-        proc->start(pactl, {QStringLiteral("get-sink-volume"), QStringLiteral("@DEFAULT_SINK@")});
         return;
     }
     callback(50, false, false);
@@ -97,17 +122,8 @@ void setVolume(int percent)
 #ifdef Q_OS_MACOS
     macSetVolume(percent);
 #elif defined(Q_OS_LINUX)
-    const QString wpctl = QStandardPaths::findExecutable(QStringLiteral("wpctl"));
-    if (!wpctl.isEmpty()) {
-        QProcess::startDetached(wpctl, {QStringLiteral("set-mute"), QStringLiteral("@DEFAULT_AUDIO_SINK@"), QStringLiteral("0")});
-        QProcess::startDetached(wpctl, {QStringLiteral("set-volume"), QStringLiteral("@DEFAULT_AUDIO_SINK@"), QStringLiteral("%1%").arg(percent)});
-        return;
-    }
-    const QString pactl = QStandardPaths::findExecutable(QStringLiteral("pactl"));
-    if (!pactl.isEmpty()) {
-        QProcess::startDetached(pactl, {QStringLiteral("set-sink-mute"), QStringLiteral("@DEFAULT_SINK@"), QStringLiteral("0")});
-        QProcess::startDetached(pactl, {QStringLiteral("set-sink-volume"), QStringLiteral("@DEFAULT_SINK@"), QStringLiteral("%1%").arg(percent)});
-    }
+    if (auto queue = Detail::audioQueue())
+        queue->append([percent](Detail::MutationQueue::Done done) { linuxWriteVolume(percent, done); }, true);
 #endif
 }
 
@@ -116,18 +132,22 @@ void toggleMute(std::function<void(int, bool, bool)> callback)
 #ifdef Q_OS_MACOS
     macToggleMute(std::move(callback));
 #elif defined(Q_OS_LINUX)
-    const QString wpctl = QStandardPaths::findExecutable(QStringLiteral("wpctl"));
-    if (!wpctl.isEmpty()) {
-        auto proc = new SafeProcess(qApp);
-        QObject::connect(proc, qOverload<int, QProcess::ExitStatus>(&QProcess::finished), qApp,
-                         [proc, callback](int, QProcess::ExitStatus) {
-            proc->deleteLater();
-            if (callback) queryVolume(callback);
+    auto queue = Detail::audioQueue();
+    if (!queue) { if (callback) callback(50, false, false); return; }
+    queue->append([callback](Detail::MutationQueue::Done done) {
+        const QString wpctl = QStandardPaths::findExecutable(QStringLiteral("wpctl"));
+        const QString program = wpctl.isEmpty() ? QStandardPaths::findExecutable(QStringLiteral("pactl")) : wpctl;
+        if (program.isEmpty()) { done(); if (callback) callback(50, false, false); return; }
+        const QString command = wpctl.isEmpty() ? QStringLiteral("set-sink-mute") : QStringLiteral("set-mute");
+        const QString sink = wpctl.isEmpty() ? QStringLiteral("@DEFAULT_SINK@") : QStringLiteral("@DEFAULT_AUDIO_SINK@");
+        Detail::runHelper(program, {command, sink, QStringLiteral("toggle")}, [done, callback](ProcessResult result) {
+            if (!result.ok) { done(); if (callback) callback(50, false, false); return; }
+            queryVolume([done, callback](int percent, bool muted, bool ok) {
+                done();
+                if (callback) callback(percent, muted, ok);
+            });
         });
-        proc->start(wpctl, {QStringLiteral("set-mute"), QStringLiteral("@DEFAULT_AUDIO_SINK@"), QStringLiteral("toggle")});
-        return;
-    }
-    if (callback) callback(50, false, false);
+    });
 #else
     if (callback) callback(50, false, false);
 #endif
@@ -139,30 +159,13 @@ void queryBrightness(std::function<void(int, bool)> callback)
 #ifdef Q_OS_MACOS
     macQueryBrightness(std::move(callback));
 #elif defined(Q_OS_LINUX)
-    auto session = QDBusConnection::sessionBus();
-    auto maxMsg = QDBusMessage::createMethodCall(
-        QStringLiteral("org.kde.Solid.PowerManagement"),
-        QStringLiteral("/org/kde/Solid/PowerManagement/Actions/BrightnessControl"),
-        QStringLiteral("org.kde.Solid.PowerManagement.Actions.BrightnessControl"),
-        QStringLiteral("brightnessMax"));
-    const QDBusMessage maxReply = session.call(maxMsg, QDBus::Block, 300);
-    if (maxReply.type() == QDBusMessage::ReplyMessage && !maxReply.arguments().isEmpty()) {
-        const int maxVal = maxReply.arguments().first().toInt();
-        if (maxVal > 0) {
-            auto curMsg = QDBusMessage::createMethodCall(
-                QStringLiteral("org.kde.Solid.PowerManagement"),
-                QStringLiteral("/org/kde/Solid/PowerManagement/Actions/BrightnessControl"),
-                QStringLiteral("org.kde.Solid.PowerManagement.Actions.BrightnessControl"),
-                QStringLiteral("brightness"));
-            const QDBusMessage curReply = session.call(curMsg, QDBus::Block, 300);
-            if (curReply.type() == QDBusMessage::ReplyMessage && !curReply.arguments().isEmpty()) {
-                const int cur = curReply.arguments().first().toInt();
-                callback(qBound(0, qRound(cur * 100.0 / maxVal), 100), true);
-                return;
-            }
-        }
-    }
-    callback(50, false);
+    brightnessCall(QStringLiteral("brightnessMax"), [callback](int max, bool valid) {
+        if (!valid || max <= 0) { callback(50, false); return; }
+        brightnessCall(QStringLiteral("brightness"), [max, callback](int current, bool ok) {
+            if (!ok || current > max) { callback(50, false); return; }
+            callback(qRound(current * 100.0 / max), true);
+        });
+    });
 #else
     callback(50, false);
 #endif
@@ -174,28 +177,25 @@ void setBrightness(int percent)
 #ifdef Q_OS_MACOS
     macSetBrightness(percent);
 #elif defined(Q_OS_LINUX)
-    auto session = QDBusConnection::sessionBus();
-    auto maxMsg = QDBusMessage::createMethodCall(
-        QStringLiteral("org.kde.Solid.PowerManagement"),
-        QStringLiteral("/org/kde/Solid/PowerManagement/Actions/BrightnessControl"),
-        QStringLiteral("org.kde.Solid.PowerManagement.Actions.BrightnessControl"),
-        QStringLiteral("brightnessMax"));
-    const QDBusMessage maxReply = session.call(maxMsg, QDBus::Block, 300);
-    if (maxReply.type() == QDBusMessage::ReplyMessage && !maxReply.arguments().isEmpty()) {
-        const int maxVal = maxReply.arguments().first().toInt();
-        if (maxVal > 0) {
-            auto setMsg = QDBusMessage::createMethodCall(
-                QStringLiteral("org.kde.Solid.PowerManagement"),
-                QStringLiteral("/org/kde/Solid/PowerManagement/Actions/BrightnessControl"),
-                QStringLiteral("org.kde.Solid.PowerManagement.Actions.BrightnessControl"),
-                QStringLiteral("setBrightness"));
-            setMsg.setArguments({qRound(percent * maxVal / 100.0)});
-            session.asyncCall(setMsg);
-        }
-    }
+    static QPointer<Detail::MutationQueue> queue;
+    if (!queue && QCoreApplication::instance()) queue = new Detail::MutationQueue(QCoreApplication::instance());
+    if (!queue) return;
+    queue->append([percent](Detail::MutationQueue::Done done) {
+        brightnessCall(QStringLiteral("brightnessMax"), [percent, done](int max, bool valid) {
+            if (!valid || max <= 0) { done(); return; }
+            auto msg = brightnessMessage(QStringLiteral("setBrightness"));
+            msg.setArguments({qRound(double(percent) * max / 100.0)});
+            auto watcher = new QDBusPendingCallWatcher(QDBusConnection::sessionBus().asyncCall(msg, 300),
+                                                      QCoreApplication::instance());
+            QObject::connect(watcher, &QDBusPendingCallWatcher::finished, watcher,
+                             [done](QDBusPendingCallWatcher *finished) {
+                finished->deleteLater();
+                done();
+            });
+        });
+    }, true);
 #else
     Q_UNUSED(percent);
 #endif
 }
-
 } // namespace DesktopActions

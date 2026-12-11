@@ -31,6 +31,8 @@ Outcome switchInputMethod();
 Outcome toggleVirtualKeyboard();
 
 // Launchers
+// A true launch result means submitted. Linux systemd start failures are reported
+// asynchronously; an indeterminate reply never authorizes a second launch.
 bool launchDetachedApp(const QString &program,
                        const QStringList &arguments = {},
                        const QString &appIdHint = QString(),

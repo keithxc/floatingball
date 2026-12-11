@@ -209,6 +209,7 @@ if(FLOATINGBALL_BUILD_TESTS)
     endfunction()
 
     floatingball_add_check(panel-security tests/panel-security-test.cpp)
+    floatingball_add_check(helper-security tests/helper-security-test.cpp)
 
     if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
         floatingball_add_check(nmcli-actions tests/nmcli-actions-test.cpp)

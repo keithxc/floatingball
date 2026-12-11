@@ -1,4 +1,5 @@
 #include "desktopactions.h"
+#include "desktopactions_helpers.h"
 
 #include <QDesktopServices>
 #include <QDir>
@@ -7,6 +8,10 @@
 #include <QStandardPaths>
 #include <QUrl>
 #include <QUuid>
+#ifdef Q_OS_WIN
+#include <qt_windows.h>
+#include <shlobj.h>
+#endif
 
 namespace DesktopActions {
 
@@ -78,7 +83,7 @@ QStringList buildSystemdLaunchArgs(const QString &program,
     QStringList args{
         QStringLiteral("--user"),
         QStringLiteral("--collect"),
-        QStringLiteral("--no-block"),
+        QStringLiteral("--service-type=exec"),
         QStringLiteral("--quiet"),
         QStringLiteral("--slice=app.slice"),
         QStringLiteral("-p"),
@@ -115,23 +120,20 @@ bool launchDetachedApp(const QString &program,
 
 #ifdef Q_OS_LINUX
     const QString systemdRun = QStandardPaths::findExecutable(QStringLiteral("systemd-run"));
-    if (!systemdRun.isEmpty() && !qEnvironmentVariableIsSet("FLOATINGBALL_DISABLE_SYSTEMD_RUN")) {
-        QProcess proc;
-        proc.setProgram(systemdRun);
-        proc.setArguments(buildSystemdLaunchArgs(prog, arguments, appIdHint, effectiveDir));
-        proc.setStandardInputFile(QProcess::nullDevice());
-        proc.setStandardOutputFile(QProcess::nullDevice());
-        proc.setStandardErrorFile(QProcess::nullDevice());
-        proc.start();
-        if (proc.waitForFinished(1500) &&
-            proc.exitStatus() == QProcess::NormalExit &&
-            proc.exitCode() == 0) {
-            return true;
-        }
-        if (proc.state() != QProcess::NotRunning) {
-            proc.kill();
-            proc.waitForFinished(200);
-        }
+    if (!systemdRun.isEmpty() && !qEnvironmentVariableIsSet("FLOATINGBALL_DISABLE_SYSTEMD_RUN") &&
+        !Detail::needsLiteralExec(prog, arguments) && QCoreApplication::instance()) {
+        // Once the client starts, any lost reply has an unknown manager outcome.
+        // Never launch a second copy in that case. bool reports request submission.
+        Detail::runHelper(systemdRun, buildSystemdLaunchArgs(prog, arguments, appIdHint, effectiveDir),
+                          [prog, arguments, effectiveDir](Detail::ProcessResult result) {
+            if (result.failedToStart) {
+                if (QProcess::startDetached(prog, arguments, effectiveDir)) return;
+            } else if (result.ok) {
+                return;
+            }
+            showToast(QStringLiteral("无法确认应用启动，请检查目标应用"));
+        }, 10000);
+        return true;
     }
 #else
     Q_UNUSED(appIdHint);
@@ -142,10 +144,13 @@ bool launchDetachedApp(const QString &program,
 Outcome openTerminal()
 {
 #ifdef Q_OS_MACOS
-    if (QProcess::startDetached(QStringLiteral("open"), {QStringLiteral("-a"), QStringLiteral("Terminal")}))
+    if (QProcess::startDetached(QStringLiteral("/usr/bin/open"), {QStringLiteral("-a"), QStringLiteral("Terminal")}))
         return {true, QStringLiteral("✓ 已打开终端")};
 #elif defined(Q_OS_WIN)
-    if (QProcess::startDetached(QStringLiteral("cmd"), {QStringLiteral("/c"), QStringLiteral("start"), QStringLiteral("cmd")}))
+    wchar_t systemDir[MAX_PATH + 1] = {};
+    const UINT length = GetSystemDirectoryW(systemDir, MAX_PATH + 1);
+    if (length > 0 && length <= MAX_PATH &&
+        QProcess::startDetached(QString::fromWCharArray(systemDir, int(length)) + QStringLiteral("/cmd.exe"), {}))
         return {true, QStringLiteral("✓ 已打开终端")};
 #else
     for (const QString &candidate : {QStringLiteral("konsole"), QStringLiteral("kitty"),
@@ -212,7 +217,11 @@ Outcome openTrash()
         return {true, QStringLiteral("✓ 已打开废纸篓")};
     return {false, QStringLiteral("无法打开废纸篓")};
 #elif defined(Q_OS_WIN)
-    if (QProcess::startDetached(QStringLiteral("explorer.exe"), {QStringLiteral("shell:RecycleBinFolder")}))
+    PIDLIST_ABSOLUTE folder = nullptr;
+    const HRESULT result = SHGetKnownFolderIDList(FOLDERID_RecycleBinFolder, 0, nullptr, &folder);
+    const HRESULT opened = SUCCEEDED(result) ? SHOpenFolderAndSelectItems(folder, 0, nullptr, 0) : result;
+    CoTaskMemFree(folder);
+    if (SUCCEEDED(opened))
         return {true, QStringLiteral("✓ 已打开回收站")};
     return {false, QStringLiteral("无法打开回收站")};
 #elif defined(Q_OS_LINUX)

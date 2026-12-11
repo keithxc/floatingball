@@ -27,7 +27,8 @@ void runLinuxIntegrationSuite(FloatingBall &ball, const QTemporaryDir &temp)
             QStringLiteral("ab12cd34"));
         check(args.contains(QStringLiteral("--user")) &&
                   args.contains(QStringLiteral("--collect")) &&
-                  args.contains(QStringLiteral("--no-block")) &&
+                  args.contains(QStringLiteral("--service-type=exec")) &&
+                  !args.contains(QStringLiteral("--no-block")) &&
                   args.contains(QStringLiteral("--slice=app.slice")) &&
                   args.contains(QStringLiteral("ExitType=cgroup")) &&
                   args.contains(QStringLiteral("--unit=app-floatingball-google-chrome-desktop-ab12cd34.service")) &&

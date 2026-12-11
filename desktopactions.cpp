@@ -1,4 +1,5 @@
 #include "desktopactions.h"
+#include "desktopactions_helpers.h"
 
 #include <QGuiApplication>
 #include <QProcess>
@@ -7,6 +8,7 @@
 #ifdef Q_OS_LINUX
 #include <QDBusConnection>
 #include <QDBusMessage>
+#include <QDBusPendingCallWatcher>
 #endif
 
 namespace DesktopActions {
@@ -23,21 +25,38 @@ bool macAccessibilityTrusted(bool promptUser);
 #ifdef Q_OS_LINUX
 namespace {
 
-bool invokeKWinShortcut(const QStringList &candidates)
+void requestKWinShortcut(QStringList candidates, std::function<void()> unavailable)
 {
-    auto bus = QDBusConnection::sessionBus();
-    if (!bus.isConnected()) return false;
-    for (const QString &shortcut : candidates) {
-        auto msg = QDBusMessage::createMethodCall(
-            QStringLiteral("org.kde.kglobalaccel"),
-            QStringLiteral("/component/kwin"),
-            QStringLiteral("org.kde.kglobalaccel.Component"),
-            QStringLiteral("invokeShortcut"));
-        msg.setArguments({shortcut});
-        const QDBusMessage reply = bus.call(msg, QDBus::Block, 600);
-        if (reply.type() != QDBusMessage::ErrorMessage) return true;
-    }
-    return false;
+    const QString shortcut = candidates.takeFirst();
+    auto msg = QDBusMessage::createMethodCall(
+        QStringLiteral("org.kde.kglobalaccel"), QStringLiteral("/component/kwin"),
+        QStringLiteral("org.kde.kglobalaccel.Component"), QStringLiteral("invokeShortcut"));
+    msg.setArguments({shortcut});
+    auto watcher = new QDBusPendingCallWatcher(
+        QDBusConnection::sessionBus().asyncCall(msg, 600), QCoreApplication::instance());
+    QObject::connect(watcher, &QDBusPendingCallWatcher::finished, watcher,
+                     [candidates, unavailable](QDBusPendingCallWatcher *done) {
+        const QDBusMessage reply = done->reply();
+        done->deleteLater();
+        if (reply.type() != QDBusMessage::ErrorMessage) return;
+        // Retry aliases only after a definitive method/argument rejection.
+        const QString error = reply.errorName();
+        if (!candidates.isEmpty() &&
+            (error == QLatin1String("org.freedesktop.DBus.Error.UnknownMethod") ||
+             error == QLatin1String("org.freedesktop.DBus.Error.InvalidArgs"))) {
+            requestKWinShortcut(candidates, unavailable);
+            return;
+        }
+        if (Detail::definitelyRejectedDbusCall(error) && unavailable) { unavailable(); return; }
+        showToast(QStringLiteral("桌面操作未确认完成"));
+    });
+}
+
+bool invokeKWinShortcut(const QStringList &candidates, std::function<void()> unavailable = {})
+{
+    if (!QCoreApplication::instance() || !QDBusConnection::sessionBus().isConnected()) return false;
+    requestKWinShortcut(candidates, unavailable);
+    return true; // Submitted; a timeout never authorizes a second foreground action.
 }
 
 Outcome linuxSendShortcut(const QString &wtypeMod, const QString &wtypeKey,
@@ -51,14 +70,19 @@ Outcome linuxSendShortcut(const QString &wtypeMod, const QString &wtypeKey,
             if (!wtypeMod.isEmpty()) args << QStringLiteral("-M") << wtypeMod;
             args << QStringLiteral("-k") << wtypeKey;
             if (!wtypeMod.isEmpty()) args << QStringLiteral("-m") << wtypeMod;
-            if (QProcess::startDetached(wtype, args))
-                return {true, QStringLiteral("✓ ") + label};
+            Detail::runHelper(wtype, args, [label](Detail::ProcessResult result) {
+                if (!result.ok) showToast(label + QStringLiteral("：按键发送失败"));
+            });
+            return {true, label + QStringLiteral("：已请求")};
         }
     }
     const QString xdotool = QStandardPaths::findExecutable(QStringLiteral("xdotool"));
     if (!xdotool.isEmpty() && !wayland) {
-        if (QProcess::startDetached(xdotool, {QStringLiteral("key"), QStringLiteral("--clearmodifiers"), xdotoolChord}))
-            return {true, QStringLiteral("✓ ") + label};
+        Detail::runHelper(xdotool, {QStringLiteral("key"), QStringLiteral("--clearmodifiers"), xdotoolChord},
+                          [label](Detail::ProcessResult result) {
+            if (!result.ok) showToast(label + QStringLiteral("：按键发送失败"));
+        });
+        return {true, label + QStringLiteral("：已请求")};
     }
     return {false, label + QStringLiteral("：当前桌面缺少虚拟按键工具（可装 wtype）")};
 }
@@ -110,7 +134,7 @@ Outcome showOverview()
     if (invokeKWinShortcut({QStringLiteral("Overview"),
                             QStringLiteral("ExposeAll"),
                             QStringLiteral("ShowDesktopGrid")})) {
-        return {true, QStringLiteral("✓ 已展开多任务全览")};
+        return {true, QStringLiteral("已请求展开多任务全览")};
     }
     return {false, QStringLiteral("无法唤起桌面全览（需 KDE KWin Overview）")};
 #else
@@ -124,7 +148,7 @@ Outcome showDesktop()
     return macShowDesktop();
 #elif defined(Q_OS_LINUX)
     if (invokeKWinShortcut({QStringLiteral("Show Desktop")})) {
-        return {true, QStringLiteral("✓ 显示桌面")};
+        return {true, QStringLiteral("已请求显示桌面")};
     }
     return {false, QStringLiteral("无法切换显示桌面")};
 #else
@@ -139,7 +163,7 @@ Outcome nextTab()
     return macSendKeyChord(0x30, false, true, false, false, QStringLiteral("切换下一个标签"));
 #elif defined(Q_OS_LINUX)
     return linuxSendShortcut(QStringLiteral("ctrl"), QStringLiteral("Tab"),
-                             QStringLiteral(" ctrl+Tab"), QStringLiteral("切换下一个标签"));
+                             QStringLiteral("ctrl+Tab"), QStringLiteral("切换下一个标签"));
 #else
     return {false, QStringLiteral("当前平台暂未接入标签切换")};
 #endif
@@ -151,8 +175,12 @@ Outcome closeActiveWindow()
     // kVK_ANSI_W = 0x0D -> Cmd + W
     return macSendKeyChord(0x0D, true, false, false, false, QStringLiteral("关闭当前标签 / 窗口"));
 #elif defined(Q_OS_LINUX)
-    if (invokeKWinShortcut({QStringLiteral("Window Close")})) {
-        return {true, QStringLiteral("✓ 已关闭当前窗口")};
+    if (invokeKWinShortcut({QStringLiteral("Window Close")}, [] {
+            const auto outcome = linuxSendShortcut(QStringLiteral("ctrl"), QStringLiteral("w"),
+                                                    QStringLiteral("ctrl+w"), QStringLiteral("关闭当前标签"));
+            if (!outcome.ok) showToast(outcome.message);
+        })) {
+        return {true, QStringLiteral("已请求关闭当前窗口")};
     }
     return linuxSendShortcut(QStringLiteral("ctrl"), QStringLiteral("w"),
                              QStringLiteral("ctrl+w"), QStringLiteral("关闭当前标签"));
@@ -168,7 +196,7 @@ Outcome minimizeActiveWindow()
     return macSendKeyChord(0x2E, true, false, false, false, QStringLiteral("最小化当前窗口"));
 #elif defined(Q_OS_LINUX)
     if (invokeKWinShortcut({QStringLiteral("Window Minimize")})) {
-        return {true, QStringLiteral("✓ 已最小化当前窗口")};
+        return {true, QStringLiteral("已请求最小化当前窗口")};
     }
     return {false, QStringLiteral("无法最小化当前窗口")};
 #else
@@ -183,7 +211,7 @@ Outcome toggleFullscreenActiveWindow()
     return macSendKeyChord(0x03, true, true, false, false, QStringLiteral("切换全屏窗口"));
 #elif defined(Q_OS_LINUX)
     if (invokeKWinShortcut({QStringLiteral("Window Maximize"), QStringLiteral("Window Fullscreen")})) {
-        return {true, QStringLiteral("✓ 已切换窗口最大化")};
+        return {true, QStringLiteral("已请求切换窗口最大化")};
     }
     return {false, QStringLiteral("无法切换窗口最大化")};
 #else

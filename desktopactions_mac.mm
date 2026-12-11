@@ -1,4 +1,5 @@
 #include "desktopactions.h"
+#include "desktopactions_helpers.h"
 
 #include <QCoreApplication>
 #include <QProcess>
@@ -9,21 +10,20 @@
 #import <Carbon/Carbon.h>
 #import <CoreAudio/CoreAudio.h>
 #include <dlfcn.h>
+#import <dispatch/dispatch.h>
 
 namespace DesktopActions {
 
 namespace {
-class SafeProcess final : public QProcess {
-public:
-    using QProcess::QProcess;
-    ~SafeProcess() override
-    {
-        if (state() != QProcess::NotRunning) {
-            kill();
-            waitForFinished(300);
-        }
-    }
-};
+bool openNativeApplication(NSURL *url, NSArray<NSString *> *arguments = @[])
+{
+    if (!url || ![[NSFileManager defaultManager] fileExistsAtPath:url.path]) return false;
+    NSError *error = nil;
+    NSRunningApplication *app = [[NSWorkspace sharedWorkspace]
+        launchApplicationAtURL:url options:NSWorkspaceLaunchDefault
+        configuration:@{NSWorkspaceLaunchConfigurationArguments: arguments} error:&error];
+    return app != nil && error == nil;
+}
 } // namespace
 
 bool macAccessibilityTrusted(bool promptUser)
@@ -71,8 +71,7 @@ Outcome macSendKeyChord(int virtualKey, bool cmd, bool ctrl, bool alt, bool shif
 
 Outcome macShowOverview()
 {
-    if (QProcess::startDetached(QStringLiteral("/usr/bin/open"),
-                                {QStringLiteral("-a"), QStringLiteral("Mission Control")})) {
+    if (openNativeApplication([NSURL fileURLWithPath:@"/System/Applications/Mission Control.app"])) {
         return {true, QStringLiteral("✓ 已展开调度中心")};
     }
     return {false, QStringLiteral("无法唤起 macOS 调度中心")};
@@ -80,9 +79,7 @@ Outcome macShowOverview()
 
 Outcome macShowDesktop()
 {
-    if (QProcess::startDetached(QStringLiteral("/usr/bin/open"),
-                                {QStringLiteral("-a"), QStringLiteral("Mission Control"),
-                                 QStringLiteral("--args"), QStringLiteral("1")})) {
+    if (openNativeApplication([NSURL fileURLWithPath:@"/System/Applications/Mission Control.app"], @[@"1"])) {
         return {true, QStringLiteral("✓ 显示桌面")};
     }
     return {false, QStringLiteral("无法切换显示桌面")};
@@ -134,10 +131,9 @@ Outcome macSwitchInputMethod()
 
 Outcome macToggleVirtualKeyboard()
 {
-    if (QProcess::startDetached(QStringLiteral("/usr/bin/open"),
-                                {QStringLiteral("-a"), QStringLiteral("KeyboardViewer")}) ||
-        QProcess::startDetached(QStringLiteral("/usr/bin/open"),
-                                {QStringLiteral("/System/Library/Input Methods/AssistiveControl.app")})) {
+    NSURL *viewer = [[NSWorkspace sharedWorkspace] URLForApplicationWithBundleIdentifier:@"com.apple.KeyboardViewer"];
+    if (openNativeApplication(viewer) ||
+        openNativeApplication([NSURL fileURLWithPath:@"/System/Library/Input Methods/AssistiveControl.app"])) {
         return {true, QStringLiteral("✓ 已切换辅助屏幕键盘")};
     }
     return {false, QStringLiteral("无法打开系统辅助键盘")};
@@ -159,9 +155,8 @@ AudioDeviceID defaultOutputAudioDevice()
     return dev;
 }
 
-bool readCoreAudioVolume(int *outPercent, bool *outMuted)
+bool readCoreAudioVolume(AudioDeviceID dev, int *outPercent, bool *outMuted)
 {
-    const AudioDeviceID dev = defaultOutputAudioDevice();
     if (dev == kAudioObjectUnknown) return false;
 
     Float32 vol = 0.0f;
@@ -181,19 +176,22 @@ bool readCoreAudioVolume(int *outPercent, bool *outMuted)
         kAudioDevicePropertyScopeOutput,
         kAudioObjectPropertyElementMain
     };
-    if (AudioObjectHasProperty(dev, &muteAddr)) {
-        AudioObjectGetPropertyData(dev, &muteAddr, 0, nullptr, &muteSize, &muted);
-    }
-
-    if (outPercent) *outPercent = qBound(0, qRound(vol * 100.0f), 100);
+    if (!AudioObjectHasProperty(dev, &muteAddr) ||
+        AudioObjectGetPropertyData(dev, &muteAddr, 0, nullptr, &muteSize, &muted) != noErr)
+        return false;
+    int percent = 50;
+    if (!Detail::percentFromScalar(vol, &percent)) return false;
+    if (outPercent) *outPercent = percent;
     if (outMuted) *outMuted = (muted != 0);
     return true;
 }
 
-bool writeCoreAudioVolume(int percent)
+enum class WriteResult { Unavailable, Failed, Applied };
+
+WriteResult writeCoreAudioVolume(int percent)
 {
     const AudioDeviceID dev = defaultOutputAudioDevice();
-    if (dev == kAudioObjectUnknown) return false;
+    if (dev == kAudioObjectUnknown) return WriteResult::Unavailable;
 
     AudioObjectPropertyAddress volAddr = {
         kAudioHardwareServiceDeviceProperty_VirtualMainVolume,
@@ -203,12 +201,12 @@ bool writeCoreAudioVolume(int percent)
     Boolean settable = false;
     if (!AudioObjectHasProperty(dev, &volAddr) ||
         AudioObjectIsPropertySettable(dev, &volAddr, &settable) != noErr || !settable) {
-        return false;
+        return WriteResult::Unavailable;
     }
 
     const Float32 target = static_cast<Float32>(qBound(0, percent, 100)) / 100.0f;
     if (AudioObjectSetPropertyData(dev, &volAddr, 0, nullptr, sizeof(target), &target) != noErr)
-        return false;
+        return WriteResult::Failed;
 
     AudioObjectPropertyAddress muteAddr = {
         kAudioDevicePropertyMute,
@@ -219,15 +217,16 @@ bool writeCoreAudioVolume(int percent)
     if (AudioObjectHasProperty(dev, &muteAddr) &&
         AudioObjectIsPropertySettable(dev, &muteAddr, &muteSettable) == noErr && muteSettable) {
         UInt32 muteVal = (percent == 0) ? 1 : 0;
-        AudioObjectSetPropertyData(dev, &muteAddr, 0, nullptr, sizeof(muteVal), &muteVal);
+        if (AudioObjectSetPropertyData(dev, &muteAddr, 0, nullptr, sizeof(muteVal), &muteVal) != noErr)
+            return WriteResult::Failed;
     }
-    return true;
+    return WriteResult::Applied;
 }
 
-bool toggleCoreAudioMute(int *outPercent, bool *outMuted)
+WriteResult toggleCoreAudioMute(int *outPercent, bool *outMuted, bool *readable)
 {
     const AudioDeviceID dev = defaultOutputAudioDevice();
-    if (dev == kAudioObjectUnknown) return false;
+    if (dev == kAudioObjectUnknown) return WriteResult::Unavailable;
     AudioObjectPropertyAddress muteAddr = {
         kAudioDevicePropertyMute,
         kAudioDevicePropertyScopeOutput,
@@ -236,16 +235,18 @@ bool toggleCoreAudioMute(int *outPercent, bool *outMuted)
     Boolean muteSettable = false;
     if (!AudioObjectHasProperty(dev, &muteAddr) ||
         AudioObjectIsPropertySettable(dev, &muteAddr, &muteSettable) != noErr || !muteSettable) {
-        return false;
+        return WriteResult::Unavailable;
     }
     UInt32 muted = 0;
     UInt32 size = sizeof(muted);
     if (AudioObjectGetPropertyData(dev, &muteAddr, 0, nullptr, &size, &muted) != noErr)
-        return false;
+        return WriteResult::Failed;
     muted = muted ? 0 : 1;
     if (AudioObjectSetPropertyData(dev, &muteAddr, 0, nullptr, sizeof(muted), &muted) != noErr)
-        return false;
-    return readCoreAudioVolume(outPercent, outMuted);
+        return WriteResult::Failed;
+    // A completed mutation must never be retried merely because readback failed.
+    *readable = readCoreAudioVolume(dev, outPercent, outMuted);
+    return WriteResult::Applied;
 }
 
 using DisplayServicesGetBrightnessFn = int (*)(CGDirectDisplayID, float *);
@@ -268,60 +269,67 @@ void resolveDisplayServices(DisplayServicesGetBrightnessFn *getFn, DisplayServic
 
 void macQueryVolume(std::function<void(int, bool, bool)> callback)
 {
+    if (!callback) return;
     int vol = 50;
     bool muted = false;
-    if (readCoreAudioVolume(&vol, &muted)) {
-        if (callback) callback(vol, muted, true);
+    if (readCoreAudioVolume(defaultOutputAudioDevice(), &vol, &muted)) {
+        callback(vol, muted, true);
         return;
     }
-    auto proc = new SafeProcess(qApp);
-    QObject::connect(proc, qOverload<int, QProcess::ExitStatus>(&QProcess::finished), qApp,
-                     [proc, callback](int code, QProcess::ExitStatus status) {
-        const QString out = QString::fromUtf8(proc->readAllStandardOutput()).trimmed();
-        proc->deleteLater();
-        if (status != QProcess::NormalExit || code != 0) {
-            callback(50, false, false);
-            return;
-        }
-        const QRegularExpression volRe(QStringLiteral("output volume:([0-9]+)"));
-        const QRegularExpression muteRe(QStringLiteral("output muted:(true|false)"));
-        const auto vm = volRe.match(out);
-        const auto mm = muteRe.match(out);
-        const int v = vm.hasMatch() ? qBound(0, vm.captured(1).toInt(), 100) : 50;
-        const bool m = mm.hasMatch() && mm.captured(1) == QLatin1String("true");
-        callback(v, m, vm.hasMatch());
+    Detail::runHelper(QStringLiteral("/usr/bin/osascript"),
+                      {QStringLiteral("-e"), QStringLiteral("get volume settings")},
+                      [callback](Detail::ProcessResult result) {
+        const QString out = QString::fromUtf8(result.output).trimmed();
+        const auto vm = QRegularExpression(QStringLiteral("output volume:([0-9]+)")).match(out);
+        const auto mm = QRegularExpression(QStringLiteral("output muted:(true|false)")).match(out);
+        bool valid = false;
+        const uint raw = vm.captured(1).toUInt(&valid);
+        valid = result.ok && vm.hasMatch() && mm.hasMatch() && valid && raw <= 100;
+        callback(valid ? int(raw) : 50, mm.captured(1) == QLatin1String("true"), valid);
     });
-    proc->start(QStringLiteral("/usr/bin/osascript"),
-                {QStringLiteral("-e"), QStringLiteral("get volume settings")});
 }
 
 void macSetVolume(int percent)
 {
     const int clamped = qBound(0, percent, 100);
-    if (writeCoreAudioVolume(clamped)) return;
-    const QString script = (clamped == 0)
-        ? QStringLiteral("set volume output volume 0 with output muted")
-        : QStringLiteral("set volume output volume %1 without output muted").arg(clamped);
-    QProcess::startDetached(QStringLiteral("/usr/bin/osascript"), {QStringLiteral("-e"), script});
+    auto queue = Detail::audioQueue();
+    if (!queue) return;
+    queue->append([clamped](Detail::MutationQueue::Done done) {
+        const WriteResult result = writeCoreAudioVolume(clamped);
+        if (result != WriteResult::Unavailable) { done(); return; }
+        const QString script = (clamped == 0)
+            ? QStringLiteral("set volume output volume 0 with output muted")
+            : QStringLiteral("set volume output volume %1 without output muted").arg(clamped);
+        Detail::runHelper(QStringLiteral("/usr/bin/osascript"), {QStringLiteral("-e"), script},
+                          [done](Detail::ProcessResult) { done(); });
+    }, true);
 }
 
 void macToggleMute(std::function<void(int, bool, bool)> callback)
 {
-    int vol = 50;
-    bool muted = false;
-    if (toggleCoreAudioMute(&vol, &muted)) {
-        if (callback) callback(vol, muted, true);
-        return;
-    }
-    auto proc = new SafeProcess(qApp);
-    QObject::connect(proc, qOverload<int, QProcess::ExitStatus>(&QProcess::finished), qApp,
-                     [proc, callback](int, QProcess::ExitStatus) {
-        proc->deleteLater();
-        if (callback) macQueryVolume(callback);
+    auto queue = Detail::audioQueue();
+    if (!queue) { if (callback) callback(50, false, false); return; }
+    queue->append([callback](Detail::MutationQueue::Done done) {
+        int vol = 50;
+        bool muted = false;
+        bool readable = false;
+        const WriteResult result = toggleCoreAudioMute(&vol, &muted, &readable);
+        if (result != WriteResult::Unavailable) {
+            done();
+            if (callback) callback(vol, muted, result == WriteResult::Applied && readable);
+            return;
+        }
+        Detail::runHelper(QStringLiteral("/usr/bin/osascript"),
+                          {QStringLiteral("-e"),
+                           QStringLiteral("set volume output muted not (output muted of (get volume settings))")},
+                          [done, callback](Detail::ProcessResult result) {
+            if (!result.ok) { done(); if (callback) callback(50, false, false); return; }
+            macQueryVolume([done, callback](int percent, bool isMuted, bool ok) {
+                done();
+                if (callback) callback(percent, isMuted, ok);
+            });
+        });
     });
-    proc->start(QStringLiteral("/usr/bin/osascript"),
-                {QStringLiteral("-e"),
-                 QStringLiteral("set volume output muted not (output muted of (get volume settings))")});
 }
 
 void macQueryBrightness(std::function<void(int, bool)> callback)
@@ -350,23 +358,21 @@ void macSetBrightness(int percent)
 }
 
 namespace {
-bool isMacshotInstalled()
+NSURL *macshotApplicationUrl()
 {
-    @autoreleasepool {
-        NSURL *appUrl = [[NSWorkspace sharedWorkspace]
-            URLForApplicationWithBundleIdentifier:@"com.sw33tlie.macshot.macshot"];
-        if (appUrl) return true;
-        NSFileManager *fm = [NSFileManager defaultManager];
-        NSArray<NSString *> *paths = @[
-            @"/Applications/macshot.app",
-            [NSHomeDirectory() stringByAppendingPathComponent:@"Applications/macshot.app"],
-            [NSHomeDirectory() stringByAppendingPathComponent:@"Applications/Home Manager Apps/macshot.app"]
-        ];
-        for (NSString *p in paths) {
-            if ([fm fileExistsAtPath:p]) return true;
-        }
-        return false;
+    NSString *identifier = @"com.sw33tlie.macshot.macshot";
+    NSURL *registered = [[NSWorkspace sharedWorkspace] URLForApplicationWithBundleIdentifier:identifier];
+    NSArray<NSURL *> *urls = @[
+        registered ?: [NSURL fileURLWithPath:@"/Applications/macshot.app"],
+        [NSURL fileURLWithPath:[NSHomeDirectory() stringByAppendingPathComponent:@"Applications/macshot.app"]],
+        [NSURL fileURLWithPath:[NSHomeDirectory() stringByAppendingPathComponent:@"Applications/Home Manager Apps/macshot.app"]]
+    ];
+    for (NSURL *url in urls) {
+        NSURL *resolved = url.URLByResolvingSymlinksInPath;
+        NSBundle *bundle = [NSBundle bundleWithURL:resolved];
+        if ([bundle.bundleIdentifier isEqualToString:identifier]) return resolved;
     }
+    return nil;
 }
 
 bool isMacshotUrlSchemeEnabled()
@@ -381,24 +387,37 @@ bool openMacUrl(const QString &urlStr)
 {
     @autoreleasepool {
         NSURL *url = [NSURL URLWithString:urlStr.toNSString()];
-        return url && [[NSWorkspace sharedWorkspace] openURL:url];
+        NSURL *application = macshotApplicationUrl();
+        if (!url || !application) return false;
+        NSWorkspaceOpenConfiguration *config = [NSWorkspaceOpenConfiguration configuration];
+        [[NSWorkspace sharedWorkspace] openURLs:@[url] withApplicationAtURL:application
+                                 configuration:config
+                             completionHandler:^(NSRunningApplication *app, NSError *error) {
+            Q_UNUSED(app);
+            if (error) {
+                // AppKit completes on a concurrent queue. Post only to the
+                // application dispatcher, never to an ephemeral UI receiver.
+                dispatch_async(dispatch_get_main_queue(), ^{
+                    showToast(QStringLiteral("Macshot 未能打开捕获请求"));
+                });
+            }
+        }];
+        return true; // Request bound to this bundle; the scheme default is irrelevant.
     }
 }
 } // namespace
 
 Outcome macTriggerNativeScreenshot()
 {
-    if (isMacshotInstalled()) {
+    if (macshotApplicationUrl() != nil) {
         if (isMacshotUrlSchemeEnabled() && openMacUrl(QStringLiteral("macshot://capture"))) {
             return {true, {}};
         }
-        if (QProcess::startDetached(QStringLiteral("/usr/bin/open"),
-                                    {QStringLiteral("-a"), QStringLiteral("Screenshot")})) {
+        if (openNativeApplication([NSURL fileURLWithPath:@"/System/Applications/Utilities/Screenshot.app"])) {
             return {true, QStringLiteral("已打开系统截屏（在 macshot 开启 URL scheme 后可直连）")};
         }
     }
-    if (QProcess::startDetached(QStringLiteral("/usr/bin/open"),
-                                {QStringLiteral("-a"), QStringLiteral("Screenshot")})) {
+    if (openNativeApplication([NSURL fileURLWithPath:@"/System/Applications/Utilities/Screenshot.app"])) {
         return {true, {}};
     }
     return {false, QStringLiteral("无法启动 macOS 截屏工具")};
@@ -406,17 +425,15 @@ Outcome macTriggerNativeScreenshot()
 
 Outcome macTriggerNativeScreenRecord()
 {
-    if (isMacshotInstalled()) {
+    if (macshotApplicationUrl() != nil) {
         if (isMacshotUrlSchemeEnabled() && openMacUrl(QStringLiteral("macshot://record"))) {
             return {true, {}};
         }
-        if (QProcess::startDetached(QStringLiteral("/usr/bin/open"),
-                                    {QStringLiteral("-a"), QStringLiteral("Screenshot")})) {
+        if (openNativeApplication([NSURL fileURLWithPath:@"/System/Applications/Utilities/Screenshot.app"])) {
             return {true, QStringLiteral("已打开系统录屏（在 macshot 开启 URL scheme 后可直连）")};
         }
     }
-    if (QProcess::startDetached(QStringLiteral("/usr/bin/open"),
-                                {QStringLiteral("-a"), QStringLiteral("Screenshot")})) {
+    if (openNativeApplication([NSURL fileURLWithPath:@"/System/Applications/Utilities/Screenshot.app"])) {
         return {true, {}};
     }
     return {false, QStringLiteral("无法启动 macOS 录屏工具")};
@@ -424,7 +441,7 @@ Outcome macTriggerNativeScreenRecord()
 
 Outcome macTriggerNativeScrollCapture()
 {
-    if (isMacshotInstalled() && isMacshotUrlSchemeEnabled() &&
+    if (macshotApplicationUrl() != nil && isMacshotUrlSchemeEnabled() &&
         openMacUrl(QStringLiteral("macshot://scroll-capture"))) {
         return {true, {}};
     }
