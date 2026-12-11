@@ -7,6 +7,7 @@
 
 #ifdef Q_OS_LINUX
 #include <QAction>
+#include "tray_dbus_parser_p.h"
 #include <QDBusArgument>
 #include <QDBusConnection>
 #include <QDBusMessage>
@@ -37,22 +38,12 @@ void sendDBusMenuEvent(const QString &service, const QString &menuPath, int item
     bus.asyncCall(msg, 400);
 }
 
-void parseDBusMenuNode(const QDBusArgument &arg, QMenu *parentMenu,
+void parseDBusMenuNode(const TrayParser::MenuNode &node, QMenu *parentMenu,
                        const QString &service, const QString &menuPath, bool isRoot)
 {
-    int id = 0;
-    QVariantMap props;
-    QList<QDBusVariant> children;
-    arg.beginStructure();
-    arg >> id >> props;
-    arg.beginArray();
-    while (!arg.atEnd()) {
-        QDBusVariant childVar;
-        arg >> childVar;
-        children.append(childVar);
-    }
-    arg.endArray();
-    arg.endStructure();
+    const int id = node.id;
+    const QVariantMap &props = node.props;
+    const auto &children = node.children;
 
     const bool visible = props.value(QStringLiteral("visible"), true).toBool();
     if (!isRoot && !visible) return;
@@ -77,9 +68,8 @@ void parseDBusMenuNode(const QDBusArgument &arg, QMenu *parentMenu,
         if (!children.isEmpty() || props.value(QStringLiteral("children-display")).toString() == QLatin1String("submenu")) {
             QMenu *sub = parentMenu->addMenu(itemIcon, label);
             sub->setEnabled(enabled);
-            for (const QDBusVariant &cv : children) {
-                if (cv.variant().canConvert<QDBusArgument>())
-                    parseDBusMenuNode(cv.variant().value<QDBusArgument>(), sub, service, menuPath, false);
+            for (const auto &cv : children) {
+                parseDBusMenuNode(cv, sub, service, menuPath, false);
             }
         } else {
             QAction *act = parentMenu->addAction(itemIcon, label);
@@ -96,27 +86,16 @@ void parseDBusMenuNode(const QDBusArgument &arg, QMenu *parentMenu,
         return;
     }
 
-    for (const QDBusVariant &cv : children) {
-        if (cv.variant().canConvert<QDBusArgument>())
-            parseDBusMenuNode(cv.variant().value<QDBusArgument>(), parentMenu, service, menuPath, false);
+    for (const auto &cv : children) {
+        parseDBusMenuNode(cv, parentMenu, service, menuPath, false);
     }
 }
 
-void collectDBusMenuEntries(const QDBusArgument &arg, QList<TrayMenuEntry> *out, bool isRoot)
+void collectDBusMenuEntries(const TrayParser::MenuNode &node, QList<TrayMenuEntry> *out, bool isRoot)
 {
-    int id = 0;
-    QVariantMap props;
-    QList<QDBusVariant> children;
-    arg.beginStructure();
-    arg >> id >> props;
-    arg.beginArray();
-    while (!arg.atEnd()) {
-        QDBusVariant childVar;
-        arg >> childVar;
-        children.append(childVar);
-    }
-    arg.endArray();
-    arg.endStructure();
+    const int id = node.id;
+    const QVariantMap &props = node.props;
+    const auto &children = node.children;
 
     const bool visible = props.value(QStringLiteral("visible"), true).toBool();
     if (!isRoot && !visible) return;
@@ -147,9 +126,9 @@ void collectDBusMenuEntries(const QDBusArgument &arg, QList<TrayMenuEntry> *out,
         return;
     }
 
-    for (const QDBusVariant &cv : children) {
-        if (cv.variant().canConvert<QDBusArgument>())
-            collectDBusMenuEntries(cv.variant().value<QDBusArgument>(), out, false);
+    for (const auto &cv : children) {
+        if (out->size() >= 10) break;
+        collectDBusMenuEntries(cv, out, false);
     }
 }
 } // namespace
@@ -364,7 +343,7 @@ void SystemStatusMonitor::openTrayItemMenu(const TrayItemInfo &item, const QPoin
         item.service, item.menuPath,
         QStringLiteral("com.canonical.dbusmenu"),
         QStringLiteral("GetLayout"));
-    msg.setArguments({0, 3, QStringList{}});
+    msg.setArguments({0, 3, TrayParser::menuProperties()});
     auto *w = new QDBusPendingCallWatcher(bus.asyncCall(msg, 600), this);
     QPointer<QWidget> parentPtr(menuParent);
     connect(w, &QDBusPendingCallWatcher::finished, this, [w, item, globalPos, parentPtr, fallbackContextMenu] {
@@ -377,7 +356,10 @@ void SystemStatusMonitor::openTrayItemMenu(const TrayItemInfo &item, const QPoin
         }
         auto *menu = new QMenu(parentPtr);
         menu->setAttribute(Qt::WA_DeleteOnClose);
-        parseDBusMenuNode(reply.arguments().at(1).value<QDBusArgument>(), menu, item.service, item.menuPath, true);
+        TrayParser::MenuNode root;
+        TrayParser::Budget budget;
+        if (TrayParser::readMenu(reply.arguments().at(1).value<QDBusArgument>(), &root, budget))
+            parseDBusMenuNode(root, menu, item.service, item.menuPath, true);
         if (menu->isEmpty()) {
             menu->deleteLater();
             fallbackContextMenu();
@@ -404,7 +386,7 @@ void SystemStatusMonitor::fetchTrayMenuEntries(const TrayItemInfo &item,
         item.service, item.menuPath,
         QStringLiteral("com.canonical.dbusmenu"),
         QStringLiteral("GetLayout"));
-    msg.setArguments({0, 1, QStringList{}});
+    msg.setArguments({0, 1, TrayParser::menuProperties()});
     auto *w = new QDBusPendingCallWatcher(bus.asyncCall(msg, 500), this);
     connect(w, &QDBusPendingCallWatcher::finished, this, [w, callback = std::move(callback)] {
         const QDBusMessage reply = w->reply();
@@ -412,7 +394,10 @@ void SystemStatusMonitor::fetchTrayMenuEntries(const TrayItemInfo &item,
         QList<TrayMenuEntry> entries;
         if (reply.type() == QDBusMessage::ReplyMessage && reply.arguments().size() >= 2 &&
             reply.arguments().at(1).canConvert<QDBusArgument>()) {
-            collectDBusMenuEntries(reply.arguments().at(1).value<QDBusArgument>(), &entries, true);
+            TrayParser::MenuNode root;
+            TrayParser::Budget budget;
+            if (TrayParser::readMenu(reply.arguments().at(1).value<QDBusArgument>(), &root, budget, 0, 10))
+                collectDBusMenuEntries(root, &entries, true);
         }
         callback(entries);
     });

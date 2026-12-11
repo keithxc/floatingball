@@ -3,6 +3,7 @@
 #include "systemtelemetry.h"
 
 #include <QDateTime>
+#include <QByteArray>
 #include <QHash>
 #include <QIcon>
 #include <QList>
@@ -39,7 +40,7 @@ struct NotificationItem {
             if (d.endsWith(QLatin1String(".desktop"), Qt::CaseInsensitive)) d.chop(8);
             const int dot = d.lastIndexOf(QLatin1Char('.'));
             if (dot >= 0 && dot + 1 < d.size()) d = d.mid(dot + 1);
-            return d;
+            if (!d.isEmpty()) return d;
         }
         return QStringLiteral("系统通知");
     }
@@ -184,6 +185,9 @@ public:
                                             NotificationItem *out,
                                             bool *isTransientOut = nullptr);
 
+    static bool parseDbusNotifyMessage(const QByteArray &message, NotificationItem *out,
+                                       bool *isTransientOut = nullptr);
+
     // Activate virtual desktop (0-based index); returns true if request dispatched
     // and sets *alreadyCurrent=true when the target desktop is already active.
     bool switchVirtualDesktop(int index, bool *alreadyCurrent = nullptr, QString *labelOut = nullptr);
@@ -246,7 +250,6 @@ private:
     void pollSlowMetrics();
     void emitIfChanged(const SystemStatusSnapshot &next);
     void syncNotificationSnapshot();
-    void processDbusNotifyBlock(const QString &block);
 
 #ifdef Q_OS_LINUX
     struct LinuxKbdDevice {
@@ -271,8 +274,7 @@ private:
     QList<TrayItemInfo> m_trayItems;
     QList<NotificationItem> m_notifications;
     quint64 m_nextNotifSeqId = 1;
-    QString m_notifBuffer;
-    QTimer *m_notifFlushTimer = nullptr;
+    QByteArray m_notifBuffer;
     QTimer *m_pollTimer = nullptr;
     QTimer *m_telemetryTimer = nullptr;
     QTimer *m_imeFastTimer = nullptr;

@@ -358,7 +358,7 @@ void SystemStatusMonitor::refreshLinuxVirtualDesktops()
 
 void SystemStatusMonitor::refreshLinuxMic()
 {
-    const QString pactl = QStandardPaths::findExecutable(QStringLiteral("pactl"));
+    const QString pactl = SystemStatusInternal::statusExecutable(QStringLiteral("pactl"));
     if (pactl.isEmpty()) return;
 
     auto *proc = new SystemStatusInternal::SafeStatusProcess(this);

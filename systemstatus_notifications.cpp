@@ -1,5 +1,8 @@
 #include "systemstatus.h"
 #include "uiicons.h"
+#include "tray_parser_p.h"
+#include "notification_parser_p.h"
+#include <QDirIterator>
 
 #include <QColor>
 #include <QDir>
@@ -90,7 +93,8 @@ QStringList extractAppMatchTokens(const QString &raw)
 
     const QStringList dotParts = s.split(QLatin1Char('.'), Qt::SkipEmptyParts);
     if (dotParts.size() > 1) {
-        for (const QString &p : dotParts) addTok(p);
+        // Only the application component is useful; publisher tokens are ambiguous.
+        addTok(dotParts.last());
         // Also combine last two meaningful parts (e.g. org.telegram.desktop -> telegram)
         QStringList kept;
         for (const QString &p : dotParts) {
@@ -111,11 +115,7 @@ QIcon lookupDesktopIconByIdOrName(const QString &desktopEntry, const QString &ap
 {
 #ifdef Q_OS_LINUX
     auto tryIconName = [](const QString &iconName) -> QIcon {
-        if (iconName.isEmpty()) return {};
-        if (QFileInfo::exists(iconName)) {
-            QIcon ico(iconName);
-            if (!ico.isNull()) return ico;
-        }
+        if (!TrayParser::desktopBasename(iconName)) return {};
         QIcon themed = QIcon::fromTheme(iconName);
         if (!themed.isNull()) return themed;
         const QString user = qEnvironmentVariable("USER");
@@ -161,7 +161,7 @@ QIcon lookupDesktopIconByIdOrName(const QString &desktopEntry, const QString &ap
     // then fall back to stripping a trailing ".desktop" file suffix if present.
     QStringList deCandidates;
     const QString rawDe = desktopEntry.trimmed();
-    if (!rawDe.isEmpty()) {
+    if (TrayParser::desktopBasename(rawDe)) {
         deCandidates.append(rawDe);
         if (rawDe.endsWith(QLatin1String(".desktop"), Qt::CaseInsensitive) && rawDe.size() > 8) {
             deCandidates.append(rawDe.left(rawDe.size() - 8));
@@ -183,22 +183,8 @@ QIcon lookupDesktopIconByIdOrName(const QString &desktopEntry, const QString &ap
     };
 
     auto readIconFromDesktopFile = [&](const QString &filePath) -> QIcon {
-        QFile f(filePath);
-        if (!f.open(QIODevice::ReadOnly | QIODevice::Text)) return {};
-        bool inEntry = false;
-        while (!f.atEnd()) {
-            const QString line = QString::fromUtf8(f.readLine()).trimmed();
-            if (line.startsWith(QLatin1Char('['))) {
-                if (inEntry) break;
-                inEntry = (line == QLatin1String("[Desktop Entry]"));
-                continue;
-            }
-            if (!inEntry) continue;
-            if (line.startsWith(QLatin1String("Icon="))) {
-                return tryIconName(line.mid(5).trimmed());
-            }
-        }
-        return {};
+        const QString icon = NotificationParser::desktopIconName(filePath);
+        return icon.isEmpty() ? QIcon() : tryIconName(icon);
     };
 
     for (const QString &de : deCandidates) {
@@ -211,13 +197,17 @@ QIcon lookupDesktopIconByIdOrName(const QString &desktopEntry, const QString &ap
         }
     }
     const QString lowerApp = appName.trimmed().toLower();
-    if (!lowerApp.isEmpty()) {
+    if (TrayParser::desktopBasename(lowerApp)) {
         QIcon direct = tryIconName(lowerApp);
         if (!direct.isNull()) return direct;
         for (const QString &dir : appDirs) {
             QDir d(dir);
             if (!d.exists()) continue;
-            for (const QFileInfo &fi : d.entryInfoList({QStringLiteral("*.desktop")}, QDir::Files)) {
+            QDirIterator entries(dir, {QStringLiteral("*.desktop")}, QDir::Files);
+            int scanned = 0;
+            while (entries.hasNext() && scanned++ < 512) {
+                entries.next();
+                const QFileInfo fi = entries.fileInfo();
                 const QString base = fi.completeBaseName().toLower();
                 if (base == lowerApp || base.endsWith(QLatin1Char('.') + lowerApp)) {
                     QIcon ico = readIconFromDesktopFile(fi.absoluteFilePath());
@@ -240,6 +230,13 @@ bool SystemStatusMonitor::notificationMatchesApp(const NotificationItem &item,
                                                  const QString &appName,
                                                  const QString &desktopEntry)
 {
+    auto identity = [](QString id) {
+        id = id.trimmed().toLower();
+        if (id.endsWith(QLatin1String(".desktop"))) id.chop(8);
+        return id;
+    };
+    if (!item.desktopEntry.trimmed().isEmpty() && !desktopEntry.trimmed().isEmpty())
+        return identity(item.desktopEntry) == identity(desktopEntry);
     QStringList itemTokens = extractAppMatchTokens(item.desktopEntry);
     itemTokens.append(extractAppMatchTokens(item.appName));
     itemTokens.append(extractAppMatchTokens(item.appIconName));
@@ -261,90 +258,14 @@ bool SystemStatusMonitor::notificationMatchesApp(const NotificationItem &item,
     return false;
 }
 
-bool SystemStatusMonitor::parseDbusMonitorNotifyBlock(const QString &block,
-                                                      NotificationItem *out,
-                                                      bool *isTransientOut)
+namespace {
+bool notificationFromFields(const NotificationParser::Fields &fields, NotificationItem *out, bool *isTransientOut)
 {
-    if (isTransientOut) *isTransientOut = false;
-    if (!out || !block.contains(QStringLiteral("member=Notify"))) return false;
-
-    const int headerEnd = block.indexOf(QLatin1Char('\n'));
-    if (headerEnd < 0) return false;
-    const QString args = block.mid(headerEnd + 1);
-
-    // dbus-monitor formats Notify(s app_name, u replaces_id, s app_icon, s summary, s body, as actions, a{sv} hints, i timeout)
-    // with 3-space top-level indentation. Parse using structural anchors so multi-line bodies and quotes never truncate!
-    int pos = 0;
-    auto readTopStringUntil = [&](const QString &nextMarker, QString *dest) -> bool {
-        const int startMark = args.indexOf(QStringLiteral("   string \""), pos);
-        if (startMark < 0) return false;
-        const int contentStart = startMark + 11;
-        const int nextPos = args.indexOf(nextMarker, contentStart);
-        if (nextPos < 0) return false;
-        int endQuote = nextPos;
-        while (endQuote > contentStart && args.at(endQuote - 1) != QLatin1Char('"')) {
-            --endQuote;
-        }
-        if (endQuote <= contentStart) {
-            *dest = QString();
-        } else {
-            *dest = args.mid(contentStart, endQuote - 1 - contentStart);
-        }
-        pos = nextPos + 1; // point at leading spaces of nextMarker (skipping '\n')
-        return true;
-    };
-
-    QString appName, appIcon, summary, body;
-    quint32 replacesId = 0;
-
-    if (!readTopStringUntil(QStringLiteral("\n   uint32 "), &appName)) {
-        // Fallback for compact single-line test blocks
-        QRegularExpression strRe(QStringLiteral("string \"([^\"]{0,128})\""));
-        auto it = strRe.globalMatch(args);
-        if (it.hasNext()) appName = it.next().captured(1);
-        if (it.hasNext()) appIcon = it.next().captured(1);
-        if (it.hasNext()) summary = it.next().captured(1);
-        if (it.hasNext()) body = it.next().captured(1);
-    } else {
-        // Read uint32 replaces_id
-        const int uStart = args.indexOf(QStringLiteral("   uint32 "), pos);
-        if (uStart >= 0) {
-            const int uEnd = args.indexOf(QLatin1Char('\n'), uStart);
-            const QString uStr = (uEnd > uStart)
-                ? args.mid(uStart + 10, uEnd - (uStart + 10)).trimmed()
-                : args.mid(uStart + 10).trimmed();
-            replacesId = uStr.toUInt();
-            pos = (uEnd > 0) ? (uEnd + 1) : args.size();
-        }
-        readTopStringUntil(QStringLiteral("\n   string \""), &appIcon);
-        readTopStringUntil(QStringLiteral("\n   string \""), &summary);
-        readTopStringUntil(QStringLiteral("\n   array ["), &body);
-    }
-
-    QString desktopEntry;
-    QRegularExpression deRe(QStringLiteral("string \"desktop-entry\"\\s+variant\\s+string \"([^\"]{1,128})\""));
-    if (const auto m = deRe.match(args); m.hasMatch()) desktopEntry = m.captured(1);
-
-    QString imagePath;
-    QRegularExpression imgRe(QStringLiteral("string \"(?:image-path|image_path)\"\\s+variant\\s+string \"([^\"]{1,256})\""));
-    if (const auto m = imgRe.match(args); m.hasMatch()) imagePath = m.captured(1);
-
-    bool isTransient = false;
-    QRegularExpression trRe(QStringLiteral("string \"transient\"\\s+variant\\s+boolean\\s+true"));
-    if (trRe.match(args).hasMatch()) isTransient = true;
-    if (args.contains(QStringLiteral("string \"x-canonical-private-synchronous\"")) ||
-        args.contains(QStringLiteral("string \"synchronous\""))) {
-        isTransient = true;
-    }
-
-    int urgency = 1;
-    QRegularExpression urgRe(QStringLiteral("string \"urgency\"\\s+variant\\s+byte\\s+(\\d+)"));
-    if (const auto m = urgRe.match(args); m.hasMatch()) urgency = m.captured(1).toInt();
-
-    const QString cleanApp = appName.trimmed();
-    const QString cleanDe = desktopEntry.trimmed();
-    const QString cleanSummary = cleanNotificationText(summary);
-    const QString cleanBody = cleanNotificationText(body);
+    bool isTransient = fields.transient;
+    const QString cleanApp = fields.appName.trimmed();
+    const QString cleanDe = fields.desktopEntry.trimmed();
+    const QString cleanSummary = cleanNotificationText(fields.summary);
+    const QString cleanBody = cleanNotificationText(fields.body);
 
     // Filter pure OSD / non-critical system infrastructure status noise
     // (volume, brightness, floatingball self-notifications, Network Management /
@@ -369,7 +290,7 @@ bool SystemStatusMonitor::parseDbusMonitorNotifyBlock(const QString &block,
     if (lowerApp == QLatin1String("floatingball") || lowerDe == QLatin1String("floatingball") ||
         lowerDe == QLatin1String("org.kde.plasma.volume") ||
         lowerDe == QLatin1String("org.kde.plasma.brightness") ||
-        (urgency < 2 && (isNetworkSystemNotif || isBluetoothSystemNotif ||
+        (fields.urgency < 2 && (isNetworkSystemNotif || isBluetoothSystemNotif ||
                          lowerDe.contains(QLatin1String("powerdevil")) ||
                          lowerApp.contains(QLatin1String("powerdevil"))))) {
         isTransient = true;
@@ -381,16 +302,31 @@ bool SystemStatusMonitor::parseDbusMonitorNotifyBlock(const QString &block,
     if (isTransientOut) *isTransientOut = isTransient;
 
     NotificationItem item;
-    item.replacesId = replacesId;
+    item.replacesId = fields.replacesId;
     item.appName = cleanApp;
     item.desktopEntry = cleanDe;
-    item.appIconName = !appIcon.trimmed().isEmpty() ? appIcon.trimmed() : imagePath.trimmed();
+    item.appIconName = !fields.appIcon.trimmed().isEmpty() ? fields.appIcon.trimmed() : fields.imagePath.trimmed();
     item.summary = cleanSummary;
     item.body = cleanBody;
     item.timestamp = QDateTime::currentDateTime();
     item.unread = true;
     *out = item;
     return true;
+}
+} // namespace
+
+bool SystemStatusMonitor::parseDbusMonitorNotifyBlock(const QString &block, NotificationItem *out, bool *isTransientOut)
+{
+    if (isTransientOut) *isTransientOut = false;
+    NotificationParser::Fields fields;
+    return out && NotificationParser::decodeText(block, &fields) && notificationFromFields(fields, out, isTransientOut);
+}
+
+bool SystemStatusMonitor::parseDbusNotifyMessage(const QByteArray &message, NotificationItem *out, bool *isTransientOut)
+{
+    if (isTransientOut) *isTransientOut = false;
+    NotificationParser::Fields fields;
+    return out && NotificationParser::decode(message, &fields) && notificationFromFields(fields, out, isTransientOut);
 }
 
 QList<NotificationItem> SystemStatusMonitor::unreadNotifications() const
@@ -543,13 +479,4 @@ void SystemStatusMonitor::dismissNotification(quint64 seqId)
     if (!removed) return;
     syncNotificationSnapshot();
     emit notificationsChanged();
-}
-
-void SystemStatusMonitor::processDbusNotifyBlock(const QString &block)
-{
-    NotificationItem item;
-    bool isTransient = false;
-    if (!parseDbusMonitorNotifyBlock(block, &item, &isTransient)) return;
-    if (isTransient) return;
-    pushNotification(item);
 }

@@ -26,6 +26,7 @@
               pkgs.qt6.qtimageformats
             ] ++ pkgs.lib.optionals isLinux [
               pkgs.qt6.qtwayland
+              pkgs.dbus
               pkgs.kdePackages.layer-shell-qt
               pkgs.libxcb
             ];

@@ -92,6 +92,7 @@ target_sources(floatingball-core PRIVATE
     systemstatus_controls.cpp
     systemstatus_keyboard.cpp
     systemstatus_notifications.cpp
+    notification_parser_p.cpp
     systemstatus_tray.cpp
     systemtelemetry.cpp systemtelemetry.h
     statusorbrenderer.cpp statusorbrenderer.h
@@ -146,6 +147,11 @@ if(UNIX AND NOT APPLE)
     )
     find_package(Qt6 REQUIRED COMPONENTS DBus)
     target_link_libraries(floatingball-core PUBLIC Qt6::DBus)
+    if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+        find_package(PkgConfig REQUIRED)
+        pkg_check_modules(DBUS1 REQUIRED IMPORTED_TARGET dbus-1)
+        target_link_libraries(floatingball-core PUBLIC PkgConfig::DBUS1)
+    endif()
     find_package(LayerShellQt 6.6 QUIET)
     if(TARGET LayerShellQt::Interface)
         target_link_libraries(floatingball-core PUBLIC LayerShellQt::Interface)
@@ -215,6 +221,7 @@ if(FLOATINGBALL_BUILD_TESTS)
     floatingball_add_check(helper-security tests/helper-security-test.cpp)
     floatingball_add_check(dock-security tests/dock-security-test.cpp)
     set_property(TEST dock-security APPEND PROPERTY ENVIRONMENT "FLOATINGBALL_TEST_TMPDIR=${CMAKE_CURRENT_BINARY_DIR}")
+    floatingball_add_check(tray-parser tests/tray-parser-test.cpp)
 
     if(UNIX)
         find_package(Python3 REQUIRED COMPONENTS Interpreter)

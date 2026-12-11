@@ -1,4 +1,5 @@
 #include "systemstatus.h"
+#include "systemstatus_process.h"
 #include "desktopactions.h"
 
 #include <QProcess>
@@ -64,7 +65,7 @@ bool SystemStatusMonitor::switchVirtualDesktop(int index, bool *alreadyCurrent, 
 QString SystemStatusMonitor::toggleBluetooth()
 {
 #ifdef Q_OS_LINUX
-    const QString bt = QStandardPaths::findExecutable(QStringLiteral("bluetoothctl"));
+    const QString bt = SystemStatusInternal::statusExecutable(QStringLiteral("bluetoothctl"));
     if (bt.isEmpty()) return QStringLiteral("未找到 bluetoothctl");
     const bool turnOn = !m_snapshot.bluetoothPowered;
     QProcess::startDetached(bt, {QStringLiteral("power"), turnOn ? QStringLiteral("on") : QStringLiteral("off")});
@@ -136,7 +137,7 @@ QString SystemStatusMonitor::toggleNightLight()
 QString SystemStatusMonitor::cyclePowerProfile()
 {
 #ifdef Q_OS_LINUX
-    const QString pp = QStandardPaths::findExecutable(QStringLiteral("powerprofilesctl"));
+    const QString pp = SystemStatusInternal::statusExecutable(QStringLiteral("powerprofilesctl"));
     if (pp.isEmpty()) return QStringLiteral("未找到 powerprofilesctl");
     QString target = QStringLiteral("balanced");
     QString label = QStringLiteral("平衡模式");
@@ -166,7 +167,7 @@ QString SystemStatusMonitor::cyclePowerProfile()
 QString SystemStatusMonitor::toggleWifi()
 {
 #ifdef Q_OS_LINUX
-    const QString nm = QStandardPaths::findExecutable(QStringLiteral("nmcli"));
+    const QString nm = SystemStatusInternal::statusExecutable(QStringLiteral("nmcli"));
     if (nm.isEmpty()) return QStringLiteral("未找到 nmcli");
     bool currentlyEnabled = m_snapshot.networkConnected;
     {
@@ -194,10 +195,10 @@ QString SystemStatusMonitor::toggleWifi()
 bool SystemStatusMonitor::openKdeModule(const QString &moduleName)
 {
 #ifdef Q_OS_LINUX
-    const QString kcm = QStandardPaths::findExecutable(QStringLiteral("kcmshell6"));
+    const QString kcm = SystemStatusInternal::statusExecutable(QStringLiteral("kcmshell6"));
     if (!kcm.isEmpty() && !moduleName.isEmpty())
         return DesktopActions::launchDetachedApp(kcm, {moduleName}, moduleName);
-    const QString sys = QStandardPaths::findExecutable(QStringLiteral("systemsettings"));
+    const QString sys = SystemStatusInternal::statusExecutable(QStringLiteral("systemsettings"));
     if (!sys.isEmpty())
         return DesktopActions::launchDetachedApp(sys, {}, QStringLiteral("systemsettings"));
 #elif defined(Q_OS_MACOS)
@@ -248,7 +249,7 @@ bool SystemStatusMonitor::openKRunner()
 bool SystemStatusMonitor::lockScreen()
 {
 #ifdef Q_OS_LINUX
-    const QString lc = QStandardPaths::findExecutable(QStringLiteral("loginctl"));
+    const QString lc = SystemStatusInternal::statusExecutable(QStringLiteral("loginctl"));
     if (!lc.isEmpty()) return QProcess::startDetached(lc, {QStringLiteral("lock-session")});
     auto bus = QDBusConnection::sessionBus();
     auto msg = QDBusMessage::createMethodCall(

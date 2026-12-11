@@ -1,5 +1,6 @@
 #include "systemstatus.h"
 #include "systemstatus_process.h"
+#include "notification_parser_p.h"
 
 #ifdef Q_OS_LINUX
 #include <QDBusConnection>
@@ -164,7 +165,7 @@ void SystemStatusMonitor::refreshLinuxPowerProfile()
             self->emitIfChanged(next);
             return;
         }
-        const QString pp = QStandardPaths::findExecutable(QStringLiteral("powerprofilesctl"));
+        const QString pp = SystemStatusInternal::statusExecutable(QStringLiteral("powerprofilesctl"));
         if (pp.isEmpty()) return;
         auto *proc = new SystemStatusInternal::SafeStatusProcess(self);
         connect(proc, qOverload<int, QProcess::ExitStatus>(&QProcess::finished), self,
@@ -182,7 +183,7 @@ void SystemStatusMonitor::refreshLinuxPowerProfile()
 
 void SystemStatusMonitor::refreshLinuxBluetooth()
 {
-    const QString bt = QStandardPaths::findExecutable(QStringLiteral("bluetoothctl"));
+    const QString bt = SystemStatusInternal::statusExecutable(QStringLiteral("bluetoothctl"));
     if (bt.isEmpty()) return;
     auto *proc = new SystemStatusInternal::SafeStatusProcess(this);
     QPointer<SystemStatusMonitor> self(this);
@@ -202,63 +203,48 @@ void SystemStatusMonitor::refreshLinuxBluetooth()
 void SystemStatusMonitor::startNotificationMonitor()
 {
     if (m_notifMonitor) return;
-    const QString dbusMonitor = QStandardPaths::findExecutable(QStringLiteral("dbus-monitor"));
+    const QString dbusMonitor = SystemStatusInternal::statusExecutable(QStringLiteral("dbus-monitor"));
     if (dbusMonitor.isEmpty()) return;
-
-    if (!m_notifFlushTimer) {
-        m_notifFlushTimer = new QTimer(this);
-        m_notifFlushTimer->setSingleShot(true);
-        m_notifFlushTimer->setInterval(45);
-        connect(m_notifFlushTimer, &QTimer::timeout, this, [this] {
-            if (!m_notifBuffer.isEmpty()) {
-                const QString pending = m_notifBuffer;
-                m_notifBuffer.clear();
-                processDbusNotifyBlock(pending);
-            }
-        });
-    }
 
     m_notifBuffer.clear();
     m_notifMonitor = new SystemStatusInternal::SafeStatusProcess(this);
+    m_notifMonitor->setProcessChannelMode(QProcess::SeparateChannels);
+    m_notifMonitor->setStandardErrorFile(QProcess::nullDevice());
     connect(m_notifMonitor, &QProcess::readyReadStandardOutput, this, [this] {
-        m_notifBuffer.append(QString::fromUtf8(m_notifMonitor->readAllStandardOutput()));
-
-        // Split complete D-Bus message blocks whenever a new top-level message header arrives
-        static const QRegularExpression kMsgStartRe(
-            QStringLiteral("(?m)^(method call|method return|signal|error) "));
-        int firstIdx = -1;
-        auto it = kMsgStartRe.globalMatch(m_notifBuffer);
-        QList<int> starts;
-        while (it.hasNext()) starts.append(it.next().capturedStart());
-        if (starts.size() >= 2) {
-            for (int i = 0; i + 1 < starts.size(); ++i) {
-                const QString block = m_notifBuffer.mid(starts[i], starts[i + 1] - starts[i]);
-                processDbusNotifyBlock(block);
+        // Read only enough for the current frame, so neither partial messages
+        // nor a burst of complete messages inflate our application buffer.
+        while (m_notifMonitor->bytesAvailable() > 0) {
+            const int size = NotificationParser::frameSize(m_notifBuffer);
+            if (size < 0) {
+                m_notifBuffer.clear();
+                m_notifMonitor->kill(); // Binary framing cannot safely resynchronize.
+                return;
             }
-            m_notifBuffer = m_notifBuffer.mid(starts.last());
-        } else if (starts.size() == 1 && starts.first() > 0) {
-            m_notifBuffer = m_notifBuffer.mid(starts.first());
-        }
-        Q_UNUSED(firstIdx);
-
-        // Guard against unbounded buffer if malformed output ever appears
-        if (m_notifBuffer.size() > 65536) {
-            const QString pending = m_notifBuffer;
-            m_notifBuffer.clear();
-            processDbusNotifyBlock(pending);
-        } else if (!m_notifBuffer.isEmpty()) {
-            m_notifFlushTimer->start();
+            const int needed = size == 0 ? 16 : size;
+            m_notifBuffer.append(m_notifMonitor->read(needed - m_notifBuffer.size()));
+            const int completeSize = NotificationParser::frameSize(m_notifBuffer);
+            if (completeSize > 0 && m_notifBuffer.size() == completeSize) {
+                NotificationItem item;
+                bool transient = false;
+                const bool accepted = parseDbusNotifyMessage(m_notifBuffer, &item, &transient);
+                m_notifBuffer.clear();
+                if (accepted && !transient) {
+                    QPointer<SystemStatusMonitor> self(this);
+                    QPointer<QProcess> process(m_notifMonitor);
+                    pushNotification(item);
+                    if (!self || !process || self->m_notifMonitor != process) return;
+                }
+            }
         }
     });
     m_notifMonitor->start(
         dbusMonitor,
-        {QStringLiteral("--session"),
+        {QStringLiteral("--session"), QStringLiteral("--binary"),
          QStringLiteral("type='method_call',interface='org.freedesktop.Notifications',member='Notify'")});
 }
 
 void SystemStatusMonitor::stopNotificationMonitor()
 {
-    if (m_notifFlushTimer) m_notifFlushTimer->stop();
     m_notifBuffer.clear();
     if (!m_notifMonitor) return;
     m_notifMonitor->kill();
