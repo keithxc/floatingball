@@ -1,5 +1,6 @@
 #include "floatingball.h"
 #include "multiscreen-fixture.h"
+#include "screengeometry_p.h"
 
 #include <QApplication>
 #include <QCloseEvent>
@@ -17,6 +18,8 @@
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
+#include <limits>
+#include <algorithm>
 
 // Only deterministic setup and timer/animation advancement live in the peer.
 // Touch events, monitor registration/removal, docking, recovery and fan layout
@@ -79,6 +82,73 @@ void checkScreen(SimulatedScreen *output, QRect geometry, QRect workArea, qreal 
     check(screen->geometry() == geometry, "QScreen has the exact expected logical geometry");
     check(screen->availableGeometry() == workArea, "QScreen has the exact expected logical work area");
     check(near(screen->devicePixelRatio(), dpr), "QScreen retains the expected backing scale");
+}
+
+// Fixed input matrices and a fixed generator seed make failures reproducible.
+void geometryProperties()
+{
+    const int maximum = std::numeric_limits<int>::max();
+    const int minimum = std::numeric_limits<int>::min();
+    const QList<QRect> boundsList{
+        QRect(-2400, -1568, 1920, 1048), QRect(0, -1576, 1280, 776),
+        QRect(2000, -1376, 1024, 616), QRect(-1, -1, 1, 1), QRect(0, 0, 0, 0),
+        QRect(minimum + 1, minimum + 1, 640, 480),
+        QRect(QPoint(maximum - 639, maximum - 479), QPoint(maximum, maximum))};
+    quint32 seed = 0x6d697865;
+    const auto next = [&seed] { seed = seed * 1664525u + 1013904223u; return seed; };
+    for (const QRect &bounds : boundsList) {
+        for (int extent : {0, 1, 32, 44, 80, 4096, maximum}) {
+            const QSize size(extent, extent);
+            for (int i = 0; i < 24; ++i) {
+                // Map unsigned values through a wide signed type, without an
+                // implementation-defined unsigned-to-signed conversion.
+                const int x = int(qint64(next()) + minimum);
+                const int y = int(qint64(next()) + minimum);
+                const QPoint point(x, y);
+                const QPoint result = ScreenGeometry::clamp(point, size, bounds);
+                const auto expected = [](int p, int start, int length, int extent) {
+                    const qint64 high = std::min<qint64>(std::numeric_limits<int>::max(),
+                        qint64(start) + std::max<qint64>(0, qint64(length) - extent));
+                    return int(std::clamp<qint64>(p, start, high));
+                };
+                check(result == QPoint(expected(point.x(), bounds.x(), bounds.width(), extent),
+                                       expected(point.y(), bounds.y(), bounds.height(), extent)),
+                      "mixed-DPI logical clamps match the wide-integer oracle");
+                check(ScreenGeometry::clamp(result, size, bounds) == result, "clamping is idempotent");
+                if (extent > 0 && extent <= bounds.width() && extent <= bounds.height())
+                    check(bounds.contains(QRect(result, QPoint(int(qint64(result.x()) + extent - 1),
+                        int(qint64(result.y()) + extent - 1)))), "fitting clamped sizes stay inside work area");
+            }
+            const auto span = ScreenGeometry::span(bounds.x(), bounds.width(), extent);
+            check(span.first <= span.second && span.first >= bounds.x(), "docking span is ordered");
+            if (extent <= bounds.width())
+                check(qint64(span.second) + extent <= qint64(bounds.x()) + bounds.width(),
+                      "docking padding never crosses the logical boundary");
+        }
+        int previous = 0;
+        for (qreal preferred : {qreal(0), qreal(1), qreal(44), qreal(80), qreal(1e20),
+                                std::numeric_limits<qreal>::max()}) {
+            for (qreal factor : {qreal(0.6), qreal(1), qreal(1.5), qreal(4)}) {
+                const int value = ScreenGeometry::diameter(preferred, factor, bounds);
+                const int limit = std::max(1, std::min(bounds.width(), bounds.height()));
+                check(value >= std::min(FloatingBall::kMinDiameter, limit) && value <= limit,
+                      "extreme finite diameter and scale stay bounded before rounding");
+            }
+            const int value = ScreenGeometry::diameter(preferred, 1, bounds);
+            check(value >= previous, "diameter is monotone in preferred size");
+            previous = value;
+        }
+    }
+    check(ScreenGeometry::span(maximum - 2, 100, 1) == qMakePair(maximum, maximum),
+          "span endpoints saturate without signed overflow");
+    for (const QSize size : {QSize(0, 0), QSize(1, 1), QSize(768, 480),
+                             QSize(1280, 800), QSize(maximum, maximum)}) {
+        const qreal value = ScreenGeometry::scale(size);
+        check(value >= 0.6 && value <= 1, "logical screen scale stays within its contract");
+    }
+    check(ScreenGeometry::diameter(80, 0.6, QRect(0, 0, 640, 480)) == 48
+              && ScreenGeometry::diameter(80, 1, QRect(0, 0, 1280, 800)) == 80,
+          "ordinary logical diameters preserve existing behavior");
 }
 
 class Finger
@@ -459,6 +529,7 @@ int main(int argc, char **argv)
         settings.setValue("ball/diameter", 80);
         settings.sync();
     }
+    geometryProperties();
     MultiScreenFixture fixture;
     auto *left = fixture.add("DPR-1-left", QRect(-2400, -1600, 1920, 1080), 1, 32);
     auto *retina = fixture.add("DPR-2-retina", QRect(0, -1600, 2560, 1600), 2, 48);

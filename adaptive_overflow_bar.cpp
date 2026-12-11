@@ -8,9 +8,14 @@
 #include <QTimer>
 #include <QToolButton>
 #include <algorithm>
+#include <limits>
 
 namespace AdaptiveUi {
 namespace {
+int dimension(qint64 value)
+{
+    return int(std::clamp<qint64>(value, 0, std::numeric_limits<int>::max()));
+}
 QSize buttonSize(QAbstractButton *button)
 {
     return button->sizeHint().expandedTo(button->minimumSize());
@@ -98,24 +103,25 @@ void AdaptiveOverflowBar::setButtonVisible(QAbstractButton *button, bool visible
 }
 QSize AdaptiveOverflowBar::sizeHint() const
 {
-    QSize result(0, 0);
+    qint64 width = 0;
+    int height = 0;
     int count = 0;
     for (const auto &entry : d->entries) {
         if (!entry.button || !entry.requested) continue;
         const QSize size = buttonSize(entry.button);
-        result.rwidth() += size.width();
-        result.setHeight(std::max(result.height(), size.height()));
+        width += size.width();
+        height = std::max(height, size.height());
         ++count;
     }
-    if (count) result.setHeight(std::max(result.height(), buttonSize(d->more).height()));
+    if (count) height = std::max(height, buttonSize(d->more).height());
     const auto margins = contentsMargins();
-    return result + QSize(std::max(0, count - 1) * 6 + margins.left() + margins.right(),
-                          margins.top() + margins.bottom());
+    return QSize(dimension(width + qint64(std::max(0, count - 1)) * 6 + margins.left() + margins.right()),
+                 dimension(qint64(height) + margins.top() + margins.bottom()));
 }
 QSize AdaptiveOverflowBar::minimumSizeHint() const
 {
     const auto margins = contentsMargins();
-    return QSize(buttonSize(d->more).width() + margins.left() + margins.right(), sizeHint().height());
+    return QSize(dimension(qint64(buttonSize(d->more).width()) + margins.left() + margins.right()), sizeHint().height());
 }
 void AdaptiveOverflowBar::schedule()
 {
@@ -132,25 +138,26 @@ void AdaptiveOverflowBar::refresh()
     }
     const QRect area = contentsRect();
     QList<int> order;
-    int total = 0;
+    qint64 total = 0;
     for (int i = 0; i < d->entries.size(); ++i) {
         auto &entry = d->entries[i];
         fitButton(entry.button);
         entry.overflow = false;
         if (entry.requested) {
             order.append(i);
-            total += buttonSize(entry.button).width() + (order.size() > 1 ? 6 : 0);
+            total += qint64(buttonSize(entry.button).width()) + (order.size() > 1 ? 6 : 0);
         }
     }
-    const bool needsMenu = total > area.width();
+    const bool needsMenu = total > std::max(0, area.width());
     std::stable_sort(order.begin(), order.end(), [this](int a, int b) {
         return d->entries[a].priority > d->entries[b].priority;
     });
-    int remaining = std::max(0, area.width() - (needsMenu ? buttonSize(d->more).width() + 6 : 0));
+    qint64 remaining = std::max<qint64>(0, qint64(area.width())
+        - (needsMenu ? qint64(buttonSize(d->more).width()) + 6 : 0));
     bool first = true;
     for (int index : order) {
         auto &entry = d->entries[index];
-        const int required = buttonSize(entry.button).width() + (first ? 0 : 6);
+        const qint64 required = qint64(buttonSize(entry.button).width()) + (first ? 0 : 6);
         entry.overflow = needsMenu && required > remaining;
         if (!entry.overflow) { remaining -= required; first = false; }
     }

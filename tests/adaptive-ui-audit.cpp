@@ -29,6 +29,7 @@
 #include <QTextLayout>
 #include <QTextStream>
 #include <QToolButton>
+#include <QtMath>
 
 namespace AdaptiveGuard {
 void settle()
@@ -134,37 +135,42 @@ void measure(Audit &a, QWidget *w, QString value, QRectF r, int flags,
         value.replace(QChar::ParagraphSeparator, '\n'); value.replace(QChar::LineSeparator, '\n');
         if (flags & Qt::TextSingleLine) value.replace('\n', ' ');
         const QFontMetricsF fm(font, w);
-        qreal nextLineTop = 0;
+        const qreal leading = fm.leading();
+        qreal layoutHeight = -leading;
         qreal inkTop = 0;
         qreal inkBottom = 0;
-        for (const QString &paragraph : value.split('\n')) {
-            if (paragraph.isEmpty()) {
-                nextLineTop += fm.height();
-                inkBottom = qMax(inkBottom, nextLineTop);
-                ++a.lines;
-                continue;
-            }
-            QTextLayout layout(paragraph, font, w);
-            QTextOption option;
-            option.setWrapMode(flags & Qt::TextWrapAnywhere ? QTextOption::WrapAnywhere
-                : flags & Qt::TextWordWrap ? QTextOption::WordWrap : QTextOption::NoWrap);
-            option.setTextDirection(w->layoutDirection());
-            layout.setTextOption(option);
-            layout.beginLayout();
-            while (true) {
-                QTextLine line = layout.createLine();
-                if (!line.isValid()) break;
-                line.setLineWidth(r.width());
-                ++a.lines;
-                const qreal baseline = nextLineTop + line.ascent();
-                const QString run = paragraph.mid(line.textStart(), line.textLength());
-                const QRectF ink = fm.tightBoundingRect(run);
-                inkTop = qMin(inkTop, baseline + qMin(-line.ascent(), ink.top()));
-                inkBottom = qMax(inkBottom, baseline + qMax(line.descent(), ink.bottom()));
-                nextLineTop += line.height();
-            }
-            layout.endLayout();
+        // qt_format_text (qpainter.cpp) uses one layout with line separators,
+        // including leading/trailing and consecutive blank lines. Splitting
+        // paragraphs would lose their actual fallback-font/empty-line metrics.
+        QString layoutText = value;
+        layoutText.replace('\n', QChar::LineSeparator);
+        QTextLayout layout(layoutText, font, w);
+        QTextOption option;
+        option.setWrapMode(flags & Qt::TextWrapAnywhere ? QTextOption::WrapAnywhere
+            : flags & Qt::TextWordWrap ? QTextOption::WordWrap : QTextOption::NoWrap);
+        option.setTextDirection(w->layoutDirection());
+        layout.setTextOption(option);
+        layout.beginLayout();
+        while (true) {
+            QTextLine line = layout.createLine();
+            if (!line.isValid()) break;
+            line.setLineWidth(r.width());
+            ++a.lines;
+            // Qt adds font leading (even when negative), ceils the next line
+            // top, then advances by QScriptLine's fractional ascent + descent.
+            // QTextLine::height() rounds that height and accumulates false ink
+            // overflow on Linux DPR1. Do not round the natural height here.
+            const qreal lineTop = qCeil(layoutHeight + leading);
+            line.setPosition(QPointF(0, lineTop));
+            const qreal baseline = line.y() + line.ascent();
+            QString run = layoutText.mid(line.textStart(), line.textLength());
+            run.remove(QChar::LineSeparator); // Breaks have no glyph ink.
+            const QRectF ink = fm.tightBoundingRect(run);
+            inkTop = qMin(inkTop, baseline + qMin(-line.ascent(), ink.top()));
+            inkBottom = qMax(inkBottom, baseline + qMax(line.descent(), ink.bottom()));
+            layoutHeight = line.y() + line.ascent() + line.descent();
         }
+        layout.endLayout();
         // Use the same drawText flag semantics as QLabel/QStylePainter. In
         // particular Qt handles trailing spaces and paragraph breaks differently
         // from summing independent QTextLine advances.

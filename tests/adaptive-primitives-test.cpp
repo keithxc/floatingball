@@ -31,6 +31,7 @@
 #include <algorithm>
 #include <cstdio>
 #include <functional>
+#include <limits>
 #include <vector>
 
 // Deliberately exercises only the primitives and Qt Widgets; no application surfaces,
@@ -617,6 +618,113 @@ void testFlowLayout()
           "out-of-range flow item lookup is safe");
 }
 
+// Synthetic items isolate integer boundaries from native style/font limits.
+class BoundaryItem final : public QLayoutItem
+{
+public:
+    explicit BoundaryItem(QSize size) : m_size(size) {}
+    QSize sizeHint() const override { return m_size; }
+    QSize minimumSize() const override { return m_size; }
+    QSize maximumSize() const override { return m_size; }
+    Qt::Orientations expandingDirections() const override { return {}; }
+    bool isEmpty() const override { return false; }
+    QRect geometry() const override { return m_geometry; }
+    void setGeometry(const QRect &rect) override { m_geometry = rect; }
+private:
+    QSize m_size;
+    QRect m_geometry;
+};
+// A controlled legal hint avoids fixed-size sentinel semantics and fitButton adjustments.
+class BoundaryButton final : public QPushButton
+{
+public:
+    BoundaryButton() : QPushButton(QStringLiteral("x")) {}
+    QSize sizeHint() const override { return QSize(QWIDGETSIZE_MAX - 1, QPushButton::sizeHint().height()); }
+};
+void testLayoutBoundaries()
+{
+    const int maximum = std::numeric_limits<int>::max();
+    AdaptiveUi::AdaptiveFlowLayout large;
+    large.setSpacing(maximum);
+    large.setContentsMargins(3, 5, 7, 11);
+    for (int i = 0; i < 3; ++i) large.addItem(new BoundaryItem(QSize(maximum, maximum)));
+    check(large.sizeHint() == QSize(maximum, maximum)
+              && large.minimumSize() == QSize(maximum, maximum), "flow hints saturate instead of wrapping");
+    for (int width : {std::numeric_limits<int>::min(), 0, 1, maximum}) {
+        check(large.heightForWidth(width) == maximum, "flow row sums and extreme spacing saturate");
+        large.setGeometry(QRect(-100, -100, std::max(0, width), 100));
+        for (int i = 0; i < large.count(); ++i)
+            check(large.itemAt(i)->geometry().size() == QSize(maximum, maximum),
+                  "flow retains indivisible sizes at coordinate limits");
+    }
+    QWidget host;
+    AdaptiveUi::AdaptiveOverflowBar huge(&host);
+    for (int i = 0; i < 130; ++i) huge.addButton(new BoundaryButton);
+    check(huge.sizeHint().width() == maximum, "overflow aggregate width saturates");
+    huge.resize(200, huge.sizeHint().height());
+    host.show();
+    huge.show();
+    drain();
+    for (auto *button : huge.findChildren<QPushButton *>())
+        check(button->isHidden(), "oversized actions consistently enter overflow");
+    for (int pixels : {1, 128, 512}) {
+        for (int factor : {1, 2, 4}) {
+            QWidget parent;
+            QFont font = parent.font();
+            font.setPixelSize(pixels);
+            parent.setFont(font);
+            auto *flow = new AdaptiveUi::AdaptiveFlowLayout(&parent, factor * 6);
+            AdaptiveUi::AdaptiveOverflowBar bar(&parent);
+            bar.setFont(font);
+            std::vector<QPushButton *> buttons;
+            for (int i = 0; i < 3; ++i) {
+                auto *item = new QPushButton(QStringLiteral("Action"), &parent);
+                AdaptiveUi::fitButton(item);
+                item->setMinimumWidth(item->minimumWidth() * factor);
+                flow->addWidget(item);
+                item->show();
+                auto *action = new QPushButton(QStringLiteral("Action"));
+                bar.addButton(action, i);
+                action->setMinimumWidth(action->minimumWidth() * factor);
+                buttons.push_back(action);
+            }
+            // A shown child receives real resize events, including width zero on offscreen QPA.
+            parent.show();
+            bar.show();
+            drain();
+            const int wide = flow->sizeHint().width();
+            const int narrow = flow->minimumSize().width();
+            check(flow->heightForWidth(narrow) >= flow->heightForWidth(wide),
+                  "extreme legal font and size factors preserve flow wrap ordering");
+            for (auto direction : {Qt::LeftToRight, Qt::RightToLeft}) {
+                parent.setLayoutDirection(direction);
+                bar.setLayoutDirection(direction);
+                for (int width : {narrow, wide}) {
+                    const QRect area(0, 0, width, flow->heightForWidth(width));
+                    flow->setGeometry(area);
+                    for (int i = 0; i < flow->count(); ++i) {
+                        const QRect geometry = flow->itemAt(i)->geometry();
+                        check(area.contains(geometry), "font/size flow stays inside its required area");
+                        for (int j = 0; j < i; ++j)
+                            check(!geometry.intersects(flow->itemAt(j)->geometry()),
+                                  "font/size flow items stay disjoint in either direction");
+                    }
+                }
+                bar.resize(bar.sizeHint());
+                drain();
+                for (auto *button : buttons)
+                    check(!button->isHidden() && bar.rect().contains(button->geometry()),
+                          "extreme-font overflow expands to restore every action in either direction");
+                bar.resize(0, bar.sizeHint().height());
+                drain();
+                check(bar.width() == 0, "overflow fixture reaches zero width");
+                for (auto *button : buttons)
+                    check(button->isHidden(), "zero-width overflow retains all actions in the menu");
+            }
+        }
+    }
+}
+
 QAbstractButton *overflowTrigger(QWidget &bar, const std::vector<QAbstractButton *> &originals)
 {
     for (auto *button : bar.findChildren<QAbstractButton *>()) {
@@ -884,6 +992,7 @@ int main(int argc, char **argv)
     testSwitchFromWrappedChromeToData();
     testWrapMinimumWidths();
     testFlowLayout();
+    testLayoutBoundaries();
     testOverflowVisibilityAndHeight();
     testOverflowMenu();
     std::printf("adaptive primitives: %d failure(s)\n", failures);
