@@ -124,9 +124,13 @@ void SystemPopover::initializeLayout()
 
     auto *header = new PopoverDragHeader(card);
     header->setCursor(Qt::OpenHandCursor);
-    auto *hdrRow = new QHBoxLayout(header);
+    auto *hdrLayout = new QVBoxLayout(header);
+    hdrLayout->setContentsMargins(0, 0, 0, 0);
+    hdrLayout->setSpacing(4);
+    auto *hdrRow = new QHBoxLayout;
     hdrRow->setContentsMargins(0, 0, 0, 0);
     hdrRow->setSpacing(4);
+    hdrLayout->addLayout(hdrRow);
 
     m_backBtn = new QToolButton(header);
     m_backBtn->setObjectName(QStringLiteral("backPill"));
@@ -138,7 +142,7 @@ void SystemPopover::initializeLayout()
     m_backBtn->setCursor(Qt::PointingHandCursor);
     m_backBtn->hide();
     connect(m_backBtn, &QToolButton::clicked, this, [this] { showPage(PageHome); });
-    hdrRow->addWidget(m_backBtn);
+    hdrRow->addWidget(m_backBtn, 1, Qt::AlignLeft);
 
     m_titleLbl = new QLabel(header);
     m_titleLbl->setObjectName(QStringLiteral("ccTitle"));
@@ -148,7 +152,7 @@ void SystemPopover::initializeLayout()
     m_titleLbl->setSizePolicy(titlePolicy);
     m_titleLbl->setAttribute(Qt::WA_TransparentForMouseEvents);
     m_titleLbl->hide();
-    hdrRow->addWidget(m_titleLbl, 1);
+    hdrLayout->addWidget(m_titleLbl);
 
     initializePowerPill(header);
     hdrRow->addWidget(m_powerPill, 2);
