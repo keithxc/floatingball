@@ -18,4 +18,4 @@ Updated: 2026-12-02. Reason: published standalone Developer ID signed & Apple no
 
 - [ ] Native Windows `WS_EX_NOACTIVATE` touch surface integration, `SendInput` navigation/window chords, and CoreAudio endpoint volume slider.
 - [ ] Live multi-monitor mixed-DPI touchscreen drag acceptance across macOS, KDE Wayland, and Windows 11.
-- [ ] Optional user-configurable external command overrides for screenshot/recording actions in Settings.
+- [x] Settings stores independent executable paths and literal argument lists for screenshots and recordings, with per-action reset and native fallback.

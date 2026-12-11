@@ -1,3 +1,4 @@
+#include "capturecommands.h"
 #include "desktopactions.h"
 #include "desktopactions_helpers.h"
 
@@ -383,7 +384,12 @@ bool isMacshotUrlSchemeEnabled()
     }
 }
 
-bool openMacUrl(const QString &urlStr)
+bool openScreenshotApp()
+{
+    return openNativeApplication([NSURL fileURLWithPath:@"/System/Applications/Utilities/Screenshot.app"]);
+}
+
+bool openMacUrl(const QString &urlStr, bool fallbackToScreenshotApp = false)
 {
     @autoreleasepool {
         NSURL *url = [NSURL URLWithString:urlStr.toNSString()];
@@ -398,6 +404,7 @@ bool openMacUrl(const QString &urlStr)
                 // AppKit completes on a concurrent queue. Post only to the
                 // application dispatcher, never to an ephemeral UI receiver.
                 dispatch_async(dispatch_get_main_queue(), ^{
+                    if (fallbackToScreenshotApp && openScreenshotApp()) return;
                     showToast(QStringLiteral("Macshot 未能打开捕获请求"));
                 });
             }
@@ -407,36 +414,27 @@ bool openMacUrl(const QString &urlStr)
 }
 } // namespace
 
+namespace {
+Outcome macNativeCapture(CaptureCommands::Action action)
+{
+    CaptureCommands::NativeBridge bridge;
+    bridge.platform = CaptureCommands::Platform::MacOS;
+    bridge.macshotAvailable = macshotApplicationUrl() != nil;
+    bridge.macshotSchemeEnabled = bridge.macshotAvailable && isMacshotUrlSchemeEnabled();
+    bridge.openUrl = [](const QString &url) { return openMacUrl(url, true); };
+    bridge.openScreenshotApp = openScreenshotApp;
+    return CaptureCommands::runNative(action, bridge);
+}
+} // namespace
+
 Outcome macTriggerNativeScreenshot()
 {
-    if (macshotApplicationUrl() != nil) {
-        if (isMacshotUrlSchemeEnabled() && openMacUrl(QStringLiteral("macshot://capture"))) {
-            return {true, {}};
-        }
-        if (openNativeApplication([NSURL fileURLWithPath:@"/System/Applications/Utilities/Screenshot.app"])) {
-            return {true, QStringLiteral("已打开系统截屏（在 macshot 开启 URL scheme 后可直连）")};
-        }
-    }
-    if (openNativeApplication([NSURL fileURLWithPath:@"/System/Applications/Utilities/Screenshot.app"])) {
-        return {true, {}};
-    }
-    return {false, QStringLiteral("无法启动 macOS 截屏工具")};
+    return macNativeCapture(CaptureCommands::Action::Screenshot);
 }
 
 Outcome macTriggerNativeScreenRecord()
 {
-    if (macshotApplicationUrl() != nil) {
-        if (isMacshotUrlSchemeEnabled() && openMacUrl(QStringLiteral("macshot://record"))) {
-            return {true, {}};
-        }
-        if (openNativeApplication([NSURL fileURLWithPath:@"/System/Applications/Utilities/Screenshot.app"])) {
-            return {true, QStringLiteral("已打开系统录屏（在 macshot 开启 URL scheme 后可直连）")};
-        }
-    }
-    if (openNativeApplication([NSURL fileURLWithPath:@"/System/Applications/Utilities/Screenshot.app"])) {
-        return {true, {}};
-    }
-    return {false, QStringLiteral("无法启动 macOS 录屏工具")};
+    return macNativeCapture(CaptureCommands::Action::Recording);
 }
 
 Outcome macTriggerNativeScrollCapture()

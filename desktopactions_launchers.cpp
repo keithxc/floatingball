@@ -1,4 +1,5 @@
 #include "desktopactions.h"
+#include "capturecommands.h"
 #include "desktopactions_helpers.h"
 
 #include <QDesktopServices>
@@ -235,54 +236,47 @@ Outcome openTrash()
 #endif
 }
 
-Outcome triggerNativeScreenshot()
+namespace {
+Outcome nativeCaptureDefault(CaptureCommands::Action action)
 {
 #ifdef Q_OS_MACOS
-    return macTriggerNativeScreenshot();
-#elif defined(Q_OS_LINUX)
-    // Match KDE Plasma's native PrtSc (_launch of org.kde.spectacle.desktop)
-    // so users get their exact familiar Spectacle overlay (screenshot + recording).
-    const QString spectacle = QStandardPaths::findExecutable(QStringLiteral("spectacle"));
-    if (!spectacle.isEmpty() && launchDetachedApp(spectacle, {}, QStringLiteral("spectacle"))) {
-        return {true, {}};
-    }
-    const QString flameshot = QStandardPaths::findExecutable(QStringLiteral("flameshot"));
-    if (!flameshot.isEmpty() && launchDetachedApp(flameshot, {QStringLiteral("gui")}, QStringLiteral("flameshot"))) {
-        return {true, {}};
-    }
-    const QString gnomeShot = QStandardPaths::findExecutable(QStringLiteral("gnome-screenshot"));
-    if (!gnomeShot.isEmpty() && launchDetachedApp(gnomeShot, {QStringLiteral("-a")}, QStringLiteral("gnome-screenshot"))) {
-        return {true, {}};
-    }
-    return {false, QStringLiteral("未找到系统截图工具（建议安装 KDE Spectacle 或 Flameshot）")};
-#elif defined(Q_OS_WIN)
-    if (QDesktopServices::openUrl(QUrl(QStringLiteral("ms-screenclip:"))))
-        return {true, {}};
-    return {false, QStringLiteral("无法启动 Windows 截图工具")};
+    return action == CaptureCommands::Action::Recording
+        ? macTriggerNativeScreenRecord() : macTriggerNativeScreenshot();
 #else
-    return {false, QStringLiteral("当前系统暂不支持快捷截图")};
+    CaptureCommands::NativeBridge bridge;
+#ifdef Q_OS_LINUX
+    bridge.platform = CaptureCommands::Platform::Linux;
+#elif defined(Q_OS_WIN)
+    bridge.platform = CaptureCommands::Platform::Windows;
 #endif
+    bridge.findExecutable = [](const QString &name) { return QStandardPaths::findExecutable(name); };
+    bridge.launch = [](const QString &path, const QStringList &args) {
+        return launchDetachedApp(path, args, QFileInfo(path).completeBaseName());
+    };
+    bridge.openUrl = [](const QString &url) { return QDesktopServices::openUrl(QUrl(url)); };
+    return CaptureCommands::runNative(action, bridge);
+#endif
+}
+
+Outcome captureWithOverride(CaptureCommands::Action action)
+{
+    QSettings settings(QSettings::defaultFormat(), QSettings::UserScope, "FloatingBall", "FloatingBall");
+    return CaptureCommands::run(action, settings,
+        [](const QString &program, const QStringList &arguments) {
+            // Direct argv avoids shell and systemd expansion of literal user arguments.
+            return QProcess::startDetached(program, arguments);
+        }, [action] { return nativeCaptureDefault(action); });
+}
+} // namespace
+
+Outcome triggerNativeScreenshot()
+{
+    return captureWithOverride(CaptureCommands::Action::Screenshot);
 }
 
 Outcome triggerNativeScreenRecord()
 {
-#ifdef Q_OS_MACOS
-    return macTriggerNativeScreenRecord();
-#elif defined(Q_OS_LINUX)
-    // Match KDE Plasma's PrtSc Spectacle entry so users can pick full-screen or
-    // region recording directly inside Spectacle's native UI.
-    const QString spectacle = QStandardPaths::findExecutable(QStringLiteral("spectacle"));
-    if (!spectacle.isEmpty() && launchDetachedApp(spectacle, {}, QStringLiteral("spectacle"))) {
-        return {true, {}};
-    }
-    const QString obs = QStandardPaths::findExecutable(QStringLiteral("obs"));
-    if (!obs.isEmpty() && launchDetachedApp(obs, {}, QStringLiteral("obs"))) {
-        return {true, QStringLiteral("✓ 已启动 OBS 录屏")};
-    }
-    return {false, QStringLiteral("未找到系统录屏工具（建议安装 KDE Spectacle）")};
-#else
-    return {false, QStringLiteral("当前系统暂不支持快捷录屏")};
-#endif
+    return captureWithOverride(CaptureCommands::Action::Recording);
 }
 
 Outcome triggerNativeScrollCapture()
@@ -290,7 +284,7 @@ Outcome triggerNativeScrollCapture()
 #ifdef Q_OS_MACOS
     return macTriggerNativeScrollCapture();
 #else
-    return triggerNativeScreenshot();
+    return nativeCaptureDefault(CaptureCommands::Action::Screenshot);
 #endif
 }
 

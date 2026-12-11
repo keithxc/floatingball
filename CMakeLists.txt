@@ -102,6 +102,9 @@ target_sources(floatingball-core PRIVATE
     statusorbconfig.cpp
     orbfacestudio.cpp orbfacestudio.h
     desktopactions.cpp desktopactions.h
+    capturecommands.cpp capturecommands.h
+    capturesettings.cpp capturesettings.h
+    capturetext.cpp
     desktopactions_launchers.cpp
     desktopactions_system.cpp
     desktopactions_toast.cpp
@@ -228,6 +231,8 @@ if(FLOATINGBALL_BUILD_TESTS)
     floatingball_add_check(tray-parser tests/tray-parser-test.cpp)
     floatingball_add_check(ux-security tests/ux-security-test.cpp "${CMAKE_CURRENT_BINARY_DIR}")
     floatingball_add_check(clipboard-reader tests/clipboard-reader-test.cpp)
+    floatingball_add_check(capture-commands tests/capturecommands-test.cpp)
+    floatingball_add_check(capture-settings tests/capturesettings-test.cpp)
     if(UNIX)
         find_package(Python3 REQUIRED COMPONENTS Interpreter)
         add_test(NAME package-security COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_package_security.py")

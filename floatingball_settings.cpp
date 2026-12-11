@@ -1,4 +1,5 @@
 #include "floatingball.h"
+#include "capturesettings.h"
 #include "orbfacestudio.h"
 #include "panelbackdrop.h"
 #include <QCheckBox>
@@ -10,6 +11,7 @@
 #include <QLabel>
 #include <QPushButton>
 #include <QScopedValueRollback>
+#include <QScrollArea>
 #include <QSet>
 #include <QSettings>
 #include <QSpinBox>
@@ -332,7 +334,14 @@ void FloatingBall::showSettings()
     dialog.setWindowTitle(tr("FloatingBall · 悬浮球设置"));
     PanelBackdrop::configureFloatingSurface(&dialog, true);
 
-    auto *layout = new QVBoxLayout(&dialog);
+    auto *outerLayout = new QVBoxLayout(&dialog);
+    auto *scroll = new QScrollArea(&dialog);
+    scroll->setWidgetResizable(true);
+    scroll->setFrameShape(QFrame::NoFrame);
+    auto *content = new QWidget(scroll);
+    auto *layout = new QVBoxLayout(content);
+    scroll->setWidget(content);
+    outerLayout->addWidget(scroll);
     layout->setContentsMargins(14, 12, 14, 12);
     layout->setSpacing(10);
 
@@ -413,12 +422,16 @@ void FloatingBall::showSettings()
     formBox->addLayout(behaviorRow);
     layout->addLayout(formBox);
 
+    QSettings capturePreferences(QSettings::defaultFormat(), QSettings::UserScope, "FloatingBall", "FloatingBall");
+    auto *captureSettings = new CaptureSettings(capturePreferences, content);
+    layout->addWidget(captureSettings);
+
     auto *buttons = new QDialogButtonBox(
         QDialogButtonBox::Save | QDialogButtonBox::Cancel | QDialogButtonBox::RestoreDefaults, &dialog);
     if (auto *b = buttons->button(QDialogButtonBox::Save)) b->setText(tr("保存"));
     if (auto *b = buttons->button(QDialogButtonBox::Cancel)) b->setText(tr("取消"));
     if (auto *b = buttons->button(QDialogButtonBox::RestoreDefaults)) b->setText(tr("恢复默认"));
-    layout->addWidget(buttons);
+    outerLayout->addWidget(buttons);
 
     connect(buttons, &QDialogButtonBox::rejected, &dialog, &QDialog::reject);
     connect(buttons->button(QDialogButtonBox::RestoreDefaults), &QAbstractButton::clicked, &dialog, [&, orbStudio] {
@@ -430,8 +443,10 @@ void FloatingBall::showSettings()
         multiScreen->setChecked(true);
         orbStudio->setStatusOrbEnabled(true);
         orbStudio->resetDefaults();
+        captureSettings->resetDefaults();
     });
     connect(buttons, &QDialogButtonBox::accepted, &dialog, [&, this] {
+        if (!captureSettings->saveTo(capturePreferences)) return;
         if (restoredDefaults) {
             m_dockModeEnabled = true;
             m_autoHideEnabled = false;
@@ -463,7 +478,7 @@ void FloatingBall::showSettings()
         dialog.accept();
     });
 
-    dialog.resize(610, 520);
+    dialog.resize(650, 720);
     if (dialog.exec() != QDialog::Accepted) {
         m_orbFaceConfig = origFace;
         m_preferredDiameter = origDiameter;
