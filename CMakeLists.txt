@@ -40,6 +40,9 @@ set(FLOATINGBALL_CORE_SOURCES
     radialfan_paint.cpp
     radialfan_slots.cpp
     clipboardbubble.cpp
+    clipboardreader.cpp
+    clipboardreader_worker.cpp
+    foregroundaction.cpp
     clipboardbubble.h
     quickdeck.cpp
     quickdeck.h
@@ -118,6 +121,7 @@ if(APPLE AND NOT IOS)
         systemstatus_sensors_mac.mm
         panelbackdrop_mac.mm
         desktopactions_mac.mm
+        foregroundaction_mac.mm
     )
     target_link_libraries(floatingball-core PUBLIC
         "-framework AppKit"
@@ -213,7 +217,7 @@ if(FLOATINGBALL_BUILD_TESTS)
     function(floatingball_add_check name source)
         add_executable(floatingball-${name}-test ${source})
         target_link_libraries(floatingball-${name}-test PRIVATE floatingball-core)
-        add_test(NAME ${name} COMMAND floatingball-${name}-test)
+        add_test(NAME ${name} COMMAND floatingball-${name}-test ${ARGN})
         set_tests_properties(${name} PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen" TIMEOUT 45)
     endfunction()
 
@@ -222,7 +226,8 @@ if(FLOATINGBALL_BUILD_TESTS)
     floatingball_add_check(dock-security tests/dock-security-test.cpp)
     set_property(TEST dock-security APPEND PROPERTY ENVIRONMENT "FLOATINGBALL_TEST_TMPDIR=${CMAKE_CURRENT_BINARY_DIR}")
     floatingball_add_check(tray-parser tests/tray-parser-test.cpp)
-
+    floatingball_add_check(ux-security tests/ux-security-test.cpp "${CMAKE_CURRENT_BINARY_DIR}")
+    floatingball_add_check(clipboard-reader tests/clipboard-reader-test.cpp)
     if(UNIX)
         find_package(Python3 REQUIRED COMPONENTS Interpreter)
         add_test(NAME package-security COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_package_security.py")

@@ -35,7 +35,7 @@ Designed so touching or mousing on a **Touchscreen Mac** or **Touchscreen Linux 
 | --- | --- |
 | **Control Center (`SystemPopover`)** | 2026 Liquid Glass Bento layout with a clickable header pill (Battery + Power Profile on laptops, or compact `C XX% · M XX%` telemetry opening Activity Monitor / System Monitor on desktops), a direct **FloatingBall Settings** orb button, left-orb instant toggles (Wi-Fi, Hotspot, Bluetooth, Proxy/Mihomo), inline drill-down subpages, vertical touch sliders (Volume + Brightness, or desktop quick-tiles when hardware brightness is unavailable), Do Not Disturb, Lock / Power controls, and an auto-hiding media playback bar (`MPRIS` / `MediaRemote`). |
 | **App Launcher (`AppLauncherPopover`)** | Centered 7-column categorized grid with touch-flick inertial scrolling, live search, and native app metadata (`.desktop` categories on Linux, `LSApplicationCategoryType` on macOS). |
-| **Touch Clipboard (`ClipboardBubble`)** | Non-activating floating clipboard history with 1-tap **Paste to Active Window**, pinned snippets (`★`), quick scratchpad notes, and bounded text/image memory history. |
+| **Touch Clipboard (`ClipboardBubble`)** | Non-activating clipboard history with **Paste to Target Window** on macOS and X11. On native Wayland, copy the selected item and paste it in the destination window. Includes pinned snippets (`★`), quick scratchpad notes, and bounded text/image memory history. |
 | **Quick Deck (`QuickDeck`)** | Giant `58pt` touch tiles rescuing tiny window chrome: **Close Tab/Window**, **Minimize**, **Fullscreen**, **Next Tab**, **Back / Forward**, **Copy / Paste**, **Volume & Brightness Sliders**, **Input Method**, and native **Screenshot / Recording**. |
 
 ---

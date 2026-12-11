@@ -1,5 +1,6 @@
 #include "floatingball.h"
 #include "clipboardbubble.h"
+#include "clipboardreader.h"
 #include "panelbackdrop.h"
 #include "quickdeck.h"
 #include "singleinstance.h"
@@ -14,11 +15,14 @@
 
 int main(int argc, char *argv[])
 {
+    if (argc > 1 && qstrcmp(argv[1], "--read-clipboard") == 0)
+        return ClipboardRead::runHelper(argc, argv);
     // Silence benign QtSvg parse warnings from third-party system icon themes
     // (e.g. Breeze camera-photo/cups/printer SVGs rendered in AppLauncher).
     QLoggingCategory::setFilterRules(QStringLiteral("qt.svg.warning=false"));
 
     QApplication a(argc, argv);
+    ClipboardRead::registerHelper(QCoreApplication::applicationFilePath());
     a.setQuitOnLastWindowClosed(false);
     PanelBackdrop::configureAccessoryApp();
 #ifndef Q_OS_MACOS

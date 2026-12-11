@@ -82,7 +82,7 @@ void FloatingBall::toggleClipboardBubble()
     if (m_quickDeck && m_quickDeck->isVisible()) m_quickDeck->hide();
     if (m_systemPopover && m_systemPopover->isVisible()) m_systemPopover->hide();
     if (m_appLauncher && m_appLauncher->isVisible()) m_appLauncher->hide();
-    clipboardBubble()->reveal(anchorCenterGlobal().toPoint(), true);
+    clipboardBubble()->reveal(anchorCenterGlobal().toPoint(), true, ForegroundAction::capture(dockModel()));
 }
 
 void FloatingBall::toggleQuickDeck()
@@ -90,7 +90,7 @@ void FloatingBall::toggleQuickDeck()
     if (m_clipboardBubble && m_clipboardBubble->isVisible()) m_clipboardBubble->hide();
     if (m_systemPopover && m_systemPopover->isVisible()) m_systemPopover->hide();
     if (m_appLauncher && m_appLauncher->isVisible()) m_appLauncher->hide();
-    quickDeck()->reveal(anchorCenterGlobal().toPoint(), true);
+    quickDeck()->reveal(anchorCenterGlobal().toPoint(), true, ForegroundAction::capture(dockModel()));
 }
 
 void FloatingBall::showSlotContextMenu(int slotIndex, const QPoint &globalPos)

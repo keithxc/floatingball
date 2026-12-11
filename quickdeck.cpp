@@ -123,11 +123,12 @@ QuickDeck::QuickDeck(QWidget *parent) : QWidget(parent)
 
     auto runAndFeedback = [this](std::function<DesktopActions::Outcome()> fn, bool autoClose = false) {
         const QPoint center = geometry().center();
-        if (autoClose) hide();
-        QTimer::singleShot(autoClose ? 35 : 0, this, [fn, center] {
-            const auto res = fn();
-            DesktopActions::showToast(res.message, center);
-        });
+        // Dispatch without a stale foreground-action timer. Non-activating deck
+        // actions must be resolved by the backend at this click, before hiding.
+        QPointer<QuickDeck> guard(this);
+        const auto res = fn();
+        if (guard && autoClose) guard->hide();
+        DesktopActions::showToast(res.message, center);
     };
 
     // Row 1: Window Touch Rescue (replaces 12pt traffic lights!)
@@ -137,7 +138,7 @@ QuickDeck::QuickDeck(QWidget *parent) : QWidget(parent)
 
     auto *grid = new QGridLayout();
     grid->setSpacing(8);
-    auto *closeWin = makeTile(QStringLiteral("关闭标签/窗"), FloatingIcons::Close, "deckCloseWindow", true);
+    m_closeWindow = makeTile(QStringLiteral("关闭标签/窗"), FloatingIcons::Close, "deckCloseWindow", true);
     auto *minWin = makeTile(QStringLiteral("最小化"), FloatingIcons::Minimize, "deckMinimizeWindow");
     auto *fullWin = makeTile(QStringLiteral("全屏/最大化"), FloatingIcons::Maximize, "deckFullscreenWindow");
     auto *nextTab = makeTile(QStringLiteral("切标签页"), FloatingIcons::TabNext, "deckNextTab");
@@ -145,26 +146,30 @@ QuickDeck::QuickDeck(QWidget *parent) : QWidget(parent)
     auto *backBtn = makeTile(QStringLiteral("返回"), FloatingIcons::Back, "deckBack");
     auto *fwdBtn = makeTile(QStringLiteral("前进"), FloatingIcons::Forward, "deckForward");
     auto *copyBtn = makeTile(QStringLiteral("复制"), FloatingIcons::Copy, "deckCopy");
-    auto *pasteBtn = makeTile(QStringLiteral("粘贴"), FloatingIcons::Paste, "deckPaste");
+    m_paste = makeTile(QStringLiteral("粘贴"), FloatingIcons::Paste, "deckPaste");
 
-    grid->addWidget(closeWin, 0, 0);
+    grid->addWidget(m_closeWindow, 0, 0);
     grid->addWidget(minWin, 0, 1);
     grid->addWidget(fullWin, 0, 2);
     grid->addWidget(nextTab, 0, 3);
     grid->addWidget(backBtn, 1, 0);
     grid->addWidget(fwdBtn, 1, 1);
     grid->addWidget(copyBtn, 1, 2);
-    grid->addWidget(pasteBtn, 1, 3);
+    grid->addWidget(m_paste, 1, 3);
     layout->addLayout(grid);
 
-    connect(closeWin, &QToolButton::clicked, this, [runAndFeedback] { runAndFeedback(DesktopActions::closeActiveWindow, true); });
+    connect(m_closeWindow, &QToolButton::clicked, this, [this, runAndFeedback] {
+        runAndFeedback([target = m_target] { return ForegroundAction::close(target); }, true);
+    });
+    connect(m_paste, &QToolButton::clicked, this, [this, runAndFeedback] {
+        runAndFeedback([target = m_target] { return ForegroundAction::paste(target); }, true);
+    });
     connect(minWin, &QToolButton::clicked, this, [runAndFeedback] { runAndFeedback(DesktopActions::minimizeActiveWindow, true); });
     connect(fullWin, &QToolButton::clicked, this, [runAndFeedback] { runAndFeedback(DesktopActions::toggleFullscreenActiveWindow, true); });
     connect(nextTab, &QToolButton::clicked, this, [runAndFeedback] { runAndFeedback(DesktopActions::nextTab, false); });
     connect(backBtn, &QToolButton::clicked, this, [runAndFeedback] { runAndFeedback(DesktopActions::navigateBack, false); });
     connect(fwdBtn, &QToolButton::clicked, this, [runAndFeedback] { runAndFeedback(DesktopActions::navigateForward, false); });
     connect(copyBtn, &QToolButton::clicked, this, [runAndFeedback] { runAndFeedback(DesktopActions::copySelection, false); });
-    connect(pasteBtn, &QToolButton::clicked, this, [runAndFeedback] { runAndFeedback(DesktopActions::pasteClipboard, true); });
 
     // Row 3: System Volume Touch Slider
     auto *volRow = new QHBoxLayout();
@@ -194,18 +199,22 @@ QuickDeck::QuickDeck(QWidget *parent) : QWidget(parent)
     m_volumeDebounce->setSingleShot(true);
     m_volumeDebounce->setInterval(90);
     connect(m_volumeSlider, &QSlider::valueChanged, this, [this](int val) {
+        ++m_volumeRevision;
+        m_pendingVolume = val;
         const bool nowMuted = (val <= 0);
         applyAudioVisuals(val, nowMuted, true);
-        emit audioStateChanged(val, nowMuted);
         m_volumeDebounce->start();
+        emit audioStateChanged(val, nowMuted);
     });
     connect(m_volumeDebounce, &QTimer::timeout, this, [this] {
-        DesktopActions::setVolume(m_volumeSlider->value());
+        DesktopActions::setVolume(m_pendingVolume);
     });
     connect(m_muteBtn, &QToolButton::clicked, this, [this] {
         QPointer<QuickDeck> self(this);
-        DesktopActions::toggleMute([self](int vol, bool muted, bool ok) {
-            if (!self || !ok) return;
+        m_volumeDebounce->stop();
+        const auto revision = ++m_volumeRevision;
+        DesktopActions::toggleMute([self, revision](int vol, bool muted, bool ok) {
+            if (!self || !ok || revision != self->m_volumeRevision) return;
             self->applyAudioVisuals(vol, muted, true);
             emit self->audioStateChanged(vol, muted);
         });
@@ -241,12 +250,14 @@ QuickDeck::QuickDeck(QWidget *parent) : QWidget(parent)
     m_brightnessDebounce->setSingleShot(true);
     m_brightnessDebounce->setInterval(80);
     connect(m_brightnessSlider, &QSlider::valueChanged, this, [this](int val) {
+        ++m_brightnessRevision;
+        m_pendingBrightness = val;
         m_brightnessValue->setText(QStringLiteral("%1%").arg(val));
-        emit brightnessStateChanged(val);
         m_brightnessDebounce->start();
+        emit brightnessStateChanged(val);
     });
     connect(m_brightnessDebounce, &QTimer::timeout, this, [this] {
-        DesktopActions::setBrightness(m_brightnessSlider->value());
+        DesktopActions::setBrightness(m_pendingBrightness);
     });
 
     // Row 4: Utilities
@@ -280,13 +291,21 @@ QuickDeck::QuickDeck(QWidget *parent) : QWidget(parent)
     FloatingWindow::prepare(this, false);
 }
 
-void QuickDeck::reveal(const QPoint &anchor, bool toggle)
+void QuickDeck::reveal(const QPoint &anchor, bool toggle, ForegroundAction::Target foreground)
 {
     if (isVisible()) {
         if (toggle) hide();
         else raise();
         return;
     }
+    m_target = std::move(foreground);
+    m_closeWindow->setEnabled(m_target.canClose());
+    m_closeWindow->setToolTip(m_target.canClose() ? QStringLiteral("关闭打开甲板前的目标窗口")
+                                                  : QStringLiteral("无法确认目标窗口"));
+    m_paste->setEnabled(m_target.canPaste());
+    m_paste->setText(m_target.canPaste() ? QStringLiteral("粘贴") : QStringLiteral("请手动粘贴"));
+    m_paste->setAccessibleName(m_paste->text());
+    m_anchor = anchor;
     syncVolume();
     syncBrightness();
 
@@ -295,14 +314,18 @@ void QuickDeck::reveal(const QPoint &anchor, bool toggle)
     if (!screen) screen = QGuiApplication::primaryScreen();
     QPoint target = anchor + QPoint(24, -height() / 2);
     if (screen) {
+        disconnect(m_screenDestroyed);
         setProperty("floatingballAssignedScreen", QVariant::fromValue(screen));
+        m_screenDestroyed = connect(screen, &QObject::destroyed, this, [this] {
+            setProperty("floatingballAssignedScreen", QVariant());
+        });
         const QRect bounds = screen->availableGeometry();
         if (anchor.x() > bounds.center().x())
             target.setX(anchor.x() - width() - 24);
         else
             target.setX(anchor.x() + 28);
-        target.setX(qBound(bounds.left() + 6, target.x(), bounds.right() - width() - 5));
-        target.setY(qBound(bounds.top() + 6, anchor.y() - height() / 2, bounds.bottom() - height() - 5));
+        target.setX(qBound(bounds.left() + 6, target.x(), qMax(bounds.left() + 6, bounds.right() - width() - 5)));
+        target.setY(qBound(bounds.top() + 6, anchor.y() - height() / 2, qMax(bounds.top() + 6, bounds.bottom() - height() - 5)));
     }
     move(target + QPoint(0, 10));
     show();
@@ -348,10 +371,10 @@ void QuickDeck::syncVolume()
 {
     if (QGuiApplication::platformName() == QStringLiteral("offscreen")) return;
     QPointer<QuickDeck> self(this);
-    DesktopActions::queryVolume([self](int vol, bool muted, bool ok) {
-        if (!self) return;
-        self->applyAudioVisuals(vol, muted, ok);
-        if (ok) emit self->audioStateChanged(vol, muted);
+    if (m_volumeDebounce->isActive()) return;
+    const auto revision = ++m_volumeRevision;
+    DesktopActions::queryVolume([self, revision](int vol, bool muted, bool ok) {
+        if (self) self->acceptVolume(revision, vol, muted, ok);
     });
 }
 
@@ -359,17 +382,46 @@ void QuickDeck::syncBrightness()
 {
     if (QGuiApplication::platformName() == QStringLiteral("offscreen")) return;
     QPointer<QuickDeck> self(this);
-    DesktopActions::queryBrightness([self](int pct, bool ok) {
-        if (!self || !self->m_brightnessRow) return;
-        self->m_brightnessRow->setVisible(ok);
-        if (ok) {
-            const QSignalBlocker b(self->m_brightnessSlider);
-            self->m_brightnessSlider->setValue(qBound(1, pct, 100));
-            self->m_brightnessValue->setText(QStringLiteral("%1%").arg(qBound(1, pct, 100)));
-            self->adjustSize();
-            emit self->brightnessStateChanged(pct);
-        }
+    if (m_brightnessDebounce->isActive()) return;
+    const auto revision = ++m_brightnessRevision;
+    DesktopActions::queryBrightness([self, revision](int pct, bool ok) {
+        if (self) self->acceptBrightness(revision, pct, ok);
     });
+}
+
+void QuickDeck::acceptVolume(quint64 revision, int percent, bool muted, bool supported)
+{
+    if (revision != m_volumeRevision || m_volumeDebounce->isActive()) return;
+    applyAudioVisuals(percent, muted, supported);
+    if (supported) emit audioStateChanged(percent, muted);
+}
+
+void QuickDeck::acceptBrightness(quint64 revision, int percent, bool supported)
+{
+    if (revision != m_brightnessRevision || m_brightnessDebounce->isActive()) return;
+    m_brightnessRow->setVisible(supported);
+    if (!supported) return;
+    percent = qBound(1, percent, 100);
+    {
+        const QSignalBlocker blocker(m_brightnessSlider);
+        m_brightnessSlider->setValue(percent);
+    }
+    m_brightnessValue->setText(QStringLiteral("%1%").arg(percent));
+    adjustSize();
+    if (isVisible()) {
+        QScreen *screen = QGuiApplication::screenAt(m_anchor);
+        if (!screen) screen = QGuiApplication::primaryScreen();
+        if (screen) {
+            // A reveal animation must not later restore the old pre-resize position.
+            for (auto *animation : findChildren<QPropertyAnimation *>(QString(), Qt::FindDirectChildrenOnly)) {
+                if (animation->propertyName() == "pos") animation->stop();
+            }
+            const QRect bounds = screen->availableGeometry().adjusted(6, 6, -6, -6);
+            move(qBound(bounds.left(), x(), qMax(bounds.left(), bounds.right() - width() + 1)),
+                 qBound(bounds.top(), y(), qMax(bounds.top(), bounds.bottom() - height() + 1)));
+        }
+    }
+    emit brightnessStateChanged(percent); // Last operation: receiver may delete us.
 }
 
 void QuickDeck::paintEvent(QPaintEvent *)

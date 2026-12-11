@@ -1,19 +1,21 @@
 #pragma once
 
+#include "foregroundaction.h"
+
 #include <QImage>
 #include <QList>
 #include <QPoint>
 #include <QWidget>
 
+class ClipboardReader;
 class QCheckBox;
 class QLabel;
 class QLineEdit;
 class QListWidget;
 class QToolButton;
 
-// Touch-first Clipboard & Quick-Paste Bubble inspired by fooView's pinboard.
-// Non-activating by default so tapping Paste injects directly into the user's
-// frontmost window without stealing focus.
+// Touch-first in-memory clipboard pinboard and scratch notes.
+// Copy-and-dismiss leaves paste to an explicit action in the destination.
 class ClipboardBubble : public QWidget {
     Q_OBJECT
 public:
@@ -21,12 +23,13 @@ public:
         QString text;
         QImage image;
         bool pinned = false;
+        quint64 id = 0;
     };
 
     explicit ClipboardBubble(QWidget *parent = nullptr);
 
-    void reveal(const QPoint &anchor, bool toggle = true);
-    void recordText(const QString &text, bool pinned = false);
+    void reveal(const QPoint &anchor, bool toggle = true, ForegroundAction::Target target = {});
+    bool recordText(const QString &text, bool pinned = false);
     int itemCount() const { return m_items.size(); }
     bool isRecordingEnabled() const;
     void setRecordingEnabled(bool enabled);
@@ -37,7 +40,10 @@ protected:
     bool eventFilter(QObject *watched, QEvent *event) override;
 
 private:
+    friend class UxSecurityTest;
+    ForegroundAction::Target m_target;
     void observeSystemClipboard();
+    bool admitItem(Item item);
     void refreshList();
     void copySelected(bool pasteIntoWindow);
     void togglePinSelected();
@@ -45,7 +51,9 @@ private:
     void clearUnpinned();
     void addQuickScratch();
 
+    ClipboardReader *m_reader;
     QList<Item> m_items;
+    quint64 m_nextItemId = 0;
     bool m_internalCopy = false;
     QCheckBox *m_recordToggle = nullptr;
     QLineEdit *m_filterEdit = nullptr;

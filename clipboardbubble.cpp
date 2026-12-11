@@ -1,4 +1,5 @@
 #include "clipboardbubble.h"
+#include "clipboardreader.h"
 #include "desktopactions.h"
 #include "floatingwindow.h"
 #include "touchscroll.h"
@@ -23,6 +24,7 @@
 #include <QToolButton>
 #include <QVBoxLayout>
 #include <algorithm>
+#include <typeinfo>
 
 namespace {
 QSettings clipSettings()
@@ -47,7 +49,7 @@ private:
 };
 } // namespace
 
-ClipboardBubble::ClipboardBubble(QWidget *parent) : QWidget(parent)
+ClipboardBubble::ClipboardBubble(QWidget *parent) : QWidget(parent), m_reader(new ClipboardReader(this))
 {
     setObjectName(QStringLiteral("clipboardBubble"));
     setProperty("floatingballSurface", true);
@@ -129,8 +131,8 @@ ClipboardBubble::ClipboardBubble(QWidget *parent) : QWidget(parent)
     heroRow->setSpacing(8);
     m_pasteNowBtn = new QToolButton(card);
     m_pasteNowBtn->setObjectName(QStringLiteral("pastePrimary"));
-    m_pasteNowBtn->setText(QStringLiteral("粘贴到当前窗口"));
-    m_pasteNowBtn->setAccessibleName(QStringLiteral("粘贴到当前窗口"));
+    m_pasteNowBtn->setText(QStringLiteral("复制并收起"));
+    m_pasteNowBtn->setAccessibleName(QStringLiteral("复制并收起"));
     m_pasteNowBtn->setIcon(FloatingIcons::make(FloatingIcons::Paste, QColor("#ffffff"), 18));
     m_pasteNowBtn->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
     m_pasteNowBtn->setMinimumHeight(44);
@@ -214,7 +216,7 @@ ClipboardBubble::ClipboardBubble(QWidget *parent) : QWidget(parent)
     for (QToolButton *b : {copyBtn, pinBtn, delBtn, clearBtn}) bottomRow->addWidget(b);
     layout->addLayout(bottomRow);
 
-    m_status = new QLabel(QStringLiteral("上下滑动浏览 · 轻点复制 · 双击粘贴 · 右划置顶 / 左划删除"), card);
+    m_status = new QLabel(QStringLiteral("上下滑动浏览 · 轻点复制 · 双击复制并收起 · 右划置顶 / 左划删除"), card);
     m_status->setObjectName(QStringLiteral("clipStatus"));
     layout->addWidget(m_status);
 
@@ -222,10 +224,7 @@ ClipboardBubble::ClipboardBubble(QWidget *parent) : QWidget(parent)
         if (m_list->currentItem()) {
             copySelected(true);
         } else {
-            const auto out = DesktopActions::pasteClipboard();
-            m_status->setText(out.message);
-            DesktopActions::showToast(out.message, geometry().center());
-            if (out.ok) hide();
+            m_status->setText(QStringLiteral("请先选择历史条目"));
         }
     });
     connect(copyBtn, &QToolButton::clicked, this, [this] { copySelected(false); });
@@ -239,6 +238,7 @@ ClipboardBubble::ClipboardBubble(QWidget *parent) : QWidget(parent)
     connect(m_recordToggle, &QCheckBox::toggled, this, [this](bool enabled) {
         clipSettings().setValue("clipboard/enabled", enabled);
         if (!enabled) {
+            m_reader->cancel();
             m_items.clear();
             refreshList();
             m_status->setText(QStringLiteral("已暂停收录并清空内存历史"));
@@ -268,13 +268,19 @@ void ClipboardBubble::setRecordingEnabled(bool enabled)
     if (m_recordToggle) m_recordToggle->setChecked(enabled);
 }
 
-void ClipboardBubble::reveal(const QPoint &anchor, bool toggle)
+void ClipboardBubble::reveal(const QPoint &anchor, bool toggle, ForegroundAction::Target foreground)
 {
     if (isVisible()) {
         if (toggle) hide();
         else raise();
         return;
     }
+    m_target = std::move(foreground);
+    const QString action = m_target.canPaste() ? QStringLiteral("粘贴到目标窗口") : QStringLiteral("复制并收起");
+    m_pasteNowBtn->setText(action);
+    m_pasteNowBtn->setAccessibleName(action);
+    m_status->setText(m_target.canPaste() ? QStringLiteral("轻点复制 · 双击粘贴到目标窗口")
+                                          : QStringLiteral("轻点复制 · 双击收起后在目标窗口粘贴"));
     if (m_recordToggle->isChecked()) observeSystemClipboard();
     refreshList();
 
@@ -288,8 +294,8 @@ void ClipboardBubble::reveal(const QPoint &anchor, bool toggle)
             target.setX(anchor.x() - width() - 24);
         else
             target.setX(anchor.x() + 28);
-        target.setX(qBound(bounds.left() + 6, target.x(), bounds.right() - width() - 5));
-        target.setY(qBound(bounds.top() + 6, anchor.y() - height() / 2, bounds.bottom() - height() - 5));
+        target.setX(qBound(bounds.left() + 6, target.x(), qMax(bounds.left() + 6, bounds.right() - width() - 5)));
+        target.setY(qBound(bounds.top() + 6, anchor.y() - height() / 2, qMax(bounds.top() + 6, bounds.bottom() - height() - 5)));
     }
     move(target + QPoint(0, 10));
     show();
@@ -302,17 +308,18 @@ void ClipboardBubble::reveal(const QPoint &anchor, bool toggle)
     anim->start(QAbstractAnimation::DeleteWhenStopped);
 }
 
-void ClipboardBubble::recordText(const QString &text, bool pinned)
+bool ClipboardBubble::recordText(const QString &text, bool pinned)
 {
+    if (text.size() > 1024 * 1024) return false;
     const QString cleaned = text.trimmed();
-    if (cleaned.isEmpty() || cleaned.size() > 1024 * 1024) return;
+    if (cleaned.isEmpty()) return false;
     for (int i = 0; i < m_items.size(); ++i) {
         if (m_items[i].image.isNull() && m_items[i].text == cleaned) {
-            const bool keepPin = m_items[i].pinned || pinned;
-            m_items.removeAt(i);
-            m_items.prepend({cleaned, {}, keepPin});
+            Item item = m_items.takeAt(i);
+            item.pinned = item.pinned || pinned;
+            m_items.prepend(item);
             refreshList();
-            return;
+            return true;
         }
     }
     while (m_items.size() >= 50) {
@@ -320,49 +327,86 @@ void ClipboardBubble::recordText(const QString &text, bool pinned)
         for (int i = m_items.size() - 1; i >= 0; --i) {
             if (!m_items[i].pinned) { victim = i; break; }
         }
-        if (victim < 0) return;
+        if (victim < 0) return false;
         m_items.removeAt(victim);
     }
-    m_items.prepend({cleaned, {}, pinned});
+    m_items.prepend({cleaned, {}, pinned, ++m_nextItemId});
     refreshList();
+    return true;
 }
 
 void ClipboardBubble::observeSystemClipboard()
 {
     const QMimeData *mime = QApplication::clipboard()->mimeData();
-    if (!mime) return;
+    if (!mime || !isRecordingEnabled()) {
+        m_reader->cancel();
+        return;
+    }
+    const bool local = QApplication::clipboard()->ownsClipboard() ||
+                       QGuiApplication::platformName() == QStringLiteral("offscreen");
+    if (!local || typeid(*mime) != typeid(QMimeData)) {
+        // Query only the offer's formats here. A native or lazy provider may
+        // materialize an unbounded payload in response to text()/imageData().
+        const QStringList formats = mime->formats();
+        const bool image = formats.contains(QStringLiteral("application/x-qt-image")) ||
+            std::any_of(formats.cbegin(), formats.cend(), [](const QString &f) {
+                return f.startsWith(QLatin1String("image/"));
+            });
+        if (image || mime->hasText()) {
+            m_reader->request(image, [this](ClipboardRead::Item item) {
+                if (isRecordingEnabled()) admitItem({std::move(item.text), std::move(item.image)});
+            });
+        } else {
+            m_reader->cancel();
+        }
+        return;
+    }
+    m_reader->cancel();
     Item item;
     if (mime->hasImage()) {
         item.image = qvariant_cast<QImage>(mime->imageData());
         if (item.image.isNull() || item.image.sizeInBytes() > 8 * 1024 * 1024) return;
     } else if (mime->hasText()) {
         item.text = mime->text();
-        if (item.text.trimmed().isEmpty() || item.text.size() > 1024 * 1024) return;
+        if (item.text.size() > 1024 * 1024 || item.text.trimmed().isEmpty()) return;
     } else {
         return;
     }
-    if (!m_items.isEmpty() && m_items.first().text == item.text && m_items.first().image == item.image)
-        return;
+    admitItem(std::move(item));
+}
 
-    auto totalImageBytes = [this]() {
+bool ClipboardBubble::admitItem(Item item)
+{
+    if (item.image.sizeInBytes() > 8 * 1024 * 1024 || item.text.size() > 1024 * 1024) return false;
+    if (!m_items.isEmpty() && m_items.first().text == item.text && m_items.first().image == item.image)
+        return true;
+
+    // Work on a cheap implicitly-shared copy; rejection leaves rows and history intact.
+    QList<Item> admitted = m_items;
+    auto totalImageBytes = [&admitted]() {
         qint64 sum = 0;
-        for (const auto &c : m_items) sum += c.image.sizeInBytes();
+        for (const auto &c : admitted) sum += c.image.sizeInBytes();
         return sum;
     };
-    while (m_items.size() >= 50 || totalImageBytes() + item.image.sizeInBytes() > 32 * 1024 * 1024) {
+    while (admitted.size() >= 50 || totalImageBytes() + item.image.sizeInBytes() > 32 * 1024 * 1024) {
         int victim = -1;
-        for (int i = m_items.size() - 1; i >= 0; --i) {
-            if (!m_items[i].pinned) { victim = i; break; }
+        for (int i = admitted.size() - 1; i >= 0; --i) {
+            if (!admitted[i].pinned) { victim = i; break; }
         }
-        if (victim < 0) return;
-        m_items.removeAt(victim);
+        if (victim < 0) return false;
+        admitted.removeAt(victim);
     }
-    m_items.prepend(item);
+    item.id = ++m_nextItemId;
+    admitted.prepend(item);
+    m_items = std::move(admitted);
     refreshList();
+    return true;
 }
 
 void ClipboardBubble::refreshList()
 {
+    const auto *selected = m_list->currentItem();
+    const quint64 selectedId = selected ? selected->data(Qt::UserRole + 1).toULongLong() : 0;
     m_list->clear();
     const QString filter = m_filterEdit->text().trimmed();
     for (int pass = 0; pass < 2; ++pass) {
@@ -375,14 +419,15 @@ void ClipboardBubble::refreshList()
                 : QStringLiteral("图片 · %1 × %2 px").arg(c.image.width()).arg(c.image.height());
             auto *row = new QListWidgetItem((c.pinned ? QStringLiteral("★ ") : QString()) + summary, m_list);
             row->setData(Qt::UserRole, i);
+            row->setData(Qt::UserRole + 1, QVariant::fromValue(c.id));
+            if (selectedId != 0 && c.id == selectedId) m_list->setCurrentItem(row);
             if (!c.image.isNull()) {
                 row->setIcon(QPixmap::fromImage(
                     c.image.scaled(112, 80, Qt::KeepAspectRatio, Qt::SmoothTransformation)));
             }
         }
     }
-    if (m_list->count() > 0 && !m_list->currentItem())
-        m_list->setCurrentRow(0);
+    // Never silently choose a replacement for an evicted or filtered selection.
 }
 
 void ClipboardBubble::copySelected(bool pasteIntoWindow)
@@ -393,6 +438,7 @@ void ClipboardBubble::copySelected(bool pasteIntoWindow)
     if (idx < 0 || idx >= m_items.size()) return;
     const Item item = m_items.at(idx);
 
+    m_reader->cancel();
     m_internalCopy = true;
     if (item.image.isNull()) {
         QApplication::clipboard()->setText(item.text);
@@ -402,13 +448,15 @@ void ClipboardBubble::copySelected(bool pasteIntoWindow)
     m_internalCopy = false;
 
     if (pasteIntoWindow) {
+        const auto target = m_target;
+        const QPoint center = geometry().center();
         hide();
-        QTimer::singleShot(45, this, [] {
-            const auto out = DesktopActions::pasteClipboard();
-            DesktopActions::showToast(out.message);
-        });
+        if (target.canPaste()) {
+            const auto result = ForegroundAction::paste(target);
+            if (!result.ok) DesktopActions::showToast(result.message, center);
+        }
     } else {
-        m_status->setText(QStringLiteral("✓ 已写入剪贴板 · 点顶部蓝键可直接贴入窗口"));
+        m_status->setText(QStringLiteral("✓ 已复制，请在目标窗口粘贴"));
     }
 }
 
@@ -445,7 +493,11 @@ void ClipboardBubble::addQuickScratch()
 {
     const QString text = m_scratchEdit->text().trimmed();
     if (text.isEmpty()) return;
-    recordText(text, true);
+    if (!recordText(text, true)) {
+        m_status->setText(QStringLiteral("无法保存速记，请先取消固定部分条目"));
+        return;
+    }
+    m_reader->cancel();
     m_internalCopy = true;
     QApplication::clipboard()->setText(text);
     m_internalCopy = false;

@@ -1,5 +1,7 @@
 #pragma once
 
+#include "foregroundaction.h"
+
 #include <QPoint>
 #include <QWidget>
 
@@ -16,7 +18,7 @@ class QuickDeck : public QWidget {
 public:
     explicit QuickDeck(QWidget *parent = nullptr);
 
-    void reveal(const QPoint &anchor, bool toggle = true);
+    void reveal(const QPoint &anchor, bool toggle = true, ForegroundAction::Target target = {});
 
 signals:
     void captureRequested();
@@ -30,10 +32,16 @@ protected:
     void keyPressEvent(QKeyEvent *event) override;
 
 private:
+    friend class UxSecurityTest;
+    ForegroundAction::Target m_target;
     void syncVolume();
+    void acceptVolume(quint64 revision, int percent, bool muted, bool supported);
+    void acceptBrightness(quint64 revision, int percent, bool supported);
     void syncBrightness();
     void applyAudioVisuals(int percent, bool muted, bool supported);
 
+    QToolButton *m_closeWindow = nullptr;
+    QToolButton *m_paste = nullptr;
     QSlider *m_volumeSlider = nullptr;
     QLabel *m_volumeValue = nullptr;
     QToolButton *m_muteBtn = nullptr;
@@ -42,6 +50,12 @@ private:
     QSlider *m_brightnessSlider = nullptr;
     QLabel *m_brightnessValue = nullptr;
     QTimer *m_brightnessDebounce = nullptr;
+    quint64 m_volumeRevision = 0;
+    quint64 m_brightnessRevision = 0;
+    int m_pendingVolume = 60;
+    int m_pendingBrightness = 70;
+    QMetaObject::Connection m_screenDestroyed;
+    QPoint m_anchor;
     bool m_muted = false;
     int m_lastVolume = 60;
 };
