@@ -1,0 +1,215 @@
+#include "adaptive_ui.h"
+#include <QAbstractButton>
+#include <QAction>
+#include <QEvent>
+#include <QMenu>
+#include <QPointer>
+#include <QStyle>
+#include <QTimer>
+#include <QToolButton>
+#include <QVariant>
+#include <algorithm>
+
+namespace AdaptiveUi {
+namespace {
+QSize buttonSize(QAbstractButton *button)
+{
+    return button->sizeHint().expandedTo(button->minimumSize());
+}
+bool metricEvent(QEvent::Type type)
+{
+    return type == QEvent::FontChange || type == QEvent::ApplicationFontChange
+        || type == QEvent::StyleChange || type == QEvent::LanguageChange
+        || type == QEvent::LayoutDirectionChange || type == QEvent::ScreenChangeInternal
+        || type == QEvent::DevicePixelRatioChange || type == QEvent::PolishRequest;
+}
+}
+
+struct AdaptiveOverflowBar::Private
+{
+    struct Entry {
+        QPointer<QAbstractButton> button;
+        QAction *action = nullptr;
+        int priority = 0;
+        bool requested = true;
+        bool overflow = false;
+    };
+    QList<Entry> entries;
+    QToolButton *more;
+    QMenu *menu;
+    bool pending = false, refreshing = false;
+    QSize lastHint;
+};
+AdaptiveOverflowBar::AdaptiveOverflowBar(QWidget *parent) : QWidget(parent), d(new Private)
+{
+    d->more = new QToolButton(this);
+    d->more->setText(QStringLiteral("⋯"));
+    d->more->setAccessibleName(tr("More actions"));
+    d->menu = new QMenu(d->more);
+    d->more->setMenu(d->menu);
+    d->more->setPopupMode(QToolButton::InstantPopup);
+    fitButton(d->more);
+    d->more->hide();
+    setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+    connect(d->menu, &QMenu::aboutToShow, this, [this] { refresh(); });
+}
+AdaptiveOverflowBar::~AdaptiveOverflowBar()
+{
+    // QWidget destroys its children after our private state has gone away.
+    for (const auto &entry : d->entries) {
+        if (!entry.button) continue;
+        entry.button->removeEventFilter(this);
+        disconnect(entry.button, nullptr, this, nullptr);
+    }
+}
+void AdaptiveOverflowBar::addButton(QAbstractButton *button, int priority)
+{
+    if (!button) return;
+    for (auto &entry : d->entries) {
+        if (entry.button == button) { entry.priority = priority; schedule(); return; }
+    }
+    const bool requested = !(button->testAttribute(Qt::WA_WState_ExplicitShowHide) && button->isHidden());
+    button->setParent(this);
+    fitButton(button);
+    auto *action = new QAction(d->menu);
+    d->menu->addAction(action);
+    d->entries.append({button, action, priority, requested, false});
+    button->installEventFilter(this);
+    connect(button, &QAbstractButton::toggled, this, [this] { schedule(); });
+    connect(button, &QAbstractButton::clicked, this, [this] { schedule(); });
+    connect(button, &QObject::destroyed, this, [this] { schedule(); });
+    connect(action, &QAction::triggered, this, [this, target = QPointer<QAbstractButton>(button)] {
+        const QPointer<AdaptiveOverflowBar> guard(this);
+        if (target && target->isEnabled()) target->click();
+        if (guard) guard->schedule();
+    });
+    schedule();
+}
+void AdaptiveOverflowBar::setButtonVisible(QAbstractButton *button, bool visible)
+{
+    for (auto &entry : d->entries) {
+        if (entry.button != button) continue;
+        entry.requested = visible;
+        button->setProperty("adaptiveUiVisible", visible);
+        schedule();
+        return;
+    }
+}
+QSize AdaptiveOverflowBar::sizeHint() const
+{
+    QSize result(0, 0);
+    int count = 0;
+    for (const auto &entry : d->entries) {
+        if (!entry.button || !entry.requested) continue;
+        const QSize size = buttonSize(entry.button);
+        result.rwidth() += size.width();
+        result.setHeight(std::max(result.height(), size.height()));
+        ++count;
+    }
+    const auto margins = contentsMargins();
+    return result + QSize(std::max(0, count - 1) * 6 + margins.left() + margins.right(),
+                          margins.top() + margins.bottom());
+}
+QSize AdaptiveOverflowBar::minimumSizeHint() const
+{
+    const auto margins = contentsMargins();
+    return buttonSize(d->more) + QSize(margins.left() + margins.right(), margins.top() + margins.bottom());
+}
+void AdaptiveOverflowBar::schedule()
+{
+    if (d->pending || d->refreshing) return;
+    d->pending = true;
+    QTimer::singleShot(0, this, [this] { d->pending = false; refresh(); });
+}
+void AdaptiveOverflowBar::refresh()
+{
+    if (d->refreshing) return;
+    d->refreshing = true;
+    for (qsizetype i = d->entries.size(); i-- > 0;) {
+        if (!d->entries[i].button) { delete d->entries[i].action; d->entries.removeAt(i); }
+    }
+    const QRect area = contentsRect();
+    QList<int> order;
+    int total = 0;
+    for (int i = 0; i < d->entries.size(); ++i) {
+        auto &entry = d->entries[i];
+        fitButton(entry.button);
+        const QVariant visibility = entry.button->property("adaptiveUiVisible");
+        if (visibility.isValid()) entry.requested = visibility.toBool();
+        entry.overflow = false;
+        if (entry.requested) {
+            order.append(i);
+            total += buttonSize(entry.button).width() + (order.size() > 1 ? 6 : 0);
+        }
+    }
+    const bool needsMenu = total > area.width();
+    std::stable_sort(order.begin(), order.end(), [this](int a, int b) {
+        return d->entries[a].priority > d->entries[b].priority;
+    });
+    int remaining = std::max(0, area.width() - (needsMenu ? buttonSize(d->more).width() + 6 : 0));
+    bool first = true;
+    for (int index : order) {
+        auto &entry = d->entries[index];
+        const int required = buttonSize(entry.button).width() + (first ? 0 : 6);
+        entry.overflow = needsMenu && required > remaining;
+        if (!entry.overflow) { remaining -= required; first = false; }
+    }
+    int x = area.left();
+    for (auto &entry : d->entries) {
+        auto *button = entry.button.data();
+        const bool visible = entry.requested && !entry.overflow;
+        button->setVisible(visible);
+        QString actionText = button->text();
+        if (actionText.isEmpty()) actionText = button->accessibleName();
+        if (actionText.isEmpty()) actionText = button->toolTip();
+        entry.action->setText(actionText);
+        entry.action->setIcon(button->icon());
+        entry.action->setEnabled(button->isEnabled());
+        entry.action->setCheckable(button->isCheckable());
+        entry.action->setChecked(button->isChecked());
+        entry.action->setToolTip(button->toolTip());
+        entry.action->setVisible(entry.requested && entry.overflow);
+        if (!visible) continue;
+        const QSize size = buttonSize(button);
+        button->setGeometry(QStyle::visualRect(layoutDirection(), area,
+            QRect(x, area.y(), size.width(), std::max(area.height(), size.height()))));
+        x += size.width() + 6;
+    }
+    d->more->setVisible(needsMenu);
+    if (needsMenu) {
+        const QSize size = buttonSize(d->more);
+        d->more->setGeometry(QStyle::visualRect(layoutDirection(), area,
+            QRect(area.right() - size.width() + 1, area.y(), size.width(), std::max(area.height(), size.height()))));
+    }
+    d->refreshing = false;
+    const QSize hint = sizeHint();
+    if (hint != d->lastHint) {
+        d->lastHint = hint;
+        updateGeometry();
+    }
+}
+bool AdaptiveOverflowBar::event(QEvent *event)
+{
+    if (metricEvent(event->type()) || event->type() == QEvent::Resize
+        || event->type() == QEvent::LayoutRequest || event->type() == QEvent::Show) schedule();
+    return QWidget::event(event);
+}
+bool AdaptiveOverflowBar::eventFilter(QObject *object, QEvent *event)
+{
+    if (!d->refreshing) {
+        for (auto &entry : d->entries) {
+            if (entry.button != object) continue;
+            if (event->type() == QEvent::Hide || event->type() == QEvent::HideToParent)
+                entry.requested = !entry.button->isHidden();
+            if (event->type() == QEvent::Show || event->type() == QEvent::ShowToParent)
+                entry.requested = true;
+        }
+        if (metricEvent(event->type()) || event->type() == QEvent::Hide
+            || event->type() == QEvent::Show || event->type() == QEvent::ShowToParent
+            || event->type() == QEvent::HideToParent || event->type() == QEvent::EnabledChange
+            || event->type() == QEvent::LayoutRequest
+            || event->type() == QEvent::DynamicPropertyChange) schedule();
+    }
+    return QWidget::eventFilter(object, event);
+}
+} // namespace AdaptiveUi

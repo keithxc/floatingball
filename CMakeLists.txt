@@ -6,7 +6,7 @@ set(CMAKE_AUTOUIC ON)
 set(CMAKE_AUTOMOC ON)
 set(CMAKE_AUTORCC ON)
 
-set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
 find_package(Qt6 6.8 REQUIRED COMPONENTS Widgets LinguistTools Network)
@@ -18,6 +18,9 @@ endif()
 set(TS_FILES FloatingBall_zh_CN.ts)
 
 set(FLOATINGBALL_CORE_SOURCES
+    adaptive_ui.cpp adaptive_ui.h
+    adaptive_overflow_bar.cpp
+    adaptive_flow_layout.cpp adaptive_flow_layout.h
     floatingball.cpp
     floatingball.h
     floatingball.ui
@@ -233,6 +236,7 @@ if(FLOATINGBALL_BUILD_TESTS)
         set_tests_properties(${name} PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen" TIMEOUT 45)
     endfunction()
 
+    floatingball_add_check(adaptive-primitives tests/adaptive-primitives-test.cpp)
     floatingball_add_check(panel-security tests/panel-security-test.cpp)
     floatingball_add_check(helper-security tests/helper-security-test.cpp)
     floatingball_add_check(dock-security tests/dock-security-test.cpp)

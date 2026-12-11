@@ -1,0 +1,42 @@
+#pragma once
+
+#include <QWidget>
+#include <memory>
+
+class QAbstractButton;
+class QComboBox;
+class QFont;
+class QLabel;
+
+namespace AdaptiveUi {
+
+int minControlHeight(const QFont &font, int extraPad = 8);
+void fitButton(QAbstractButton *button);
+void fitComboBox(QComboBox *combo);
+void configureWrapLabel(QLabel *label, int maxLines = 2);
+void configureElidedDataLabel(QLabel *label, const QString &fullText);
+
+// Larger priority stays visible first; equal priorities preserve insertion order.
+class AdaptiveOverflowBar final : public QWidget
+{
+public:
+    explicit AdaptiveOverflowBar(QWidget *parent = nullptr);
+    ~AdaptiveOverflowBar() override;
+    void addButton(QAbstractButton *button, int priority = 0);
+    // Reliable even when the original button is already hidden by overflow.
+    void setButtonVisible(QAbstractButton *button, bool visible);
+    QSize sizeHint() const override;
+    QSize minimumSizeHint() const override;
+
+protected:
+    bool event(QEvent *event) override;
+    bool eventFilter(QObject *object, QEvent *event) override;
+
+private:
+    struct Private;
+    std::unique_ptr<Private> d;
+    void schedule();
+    void refresh();
+};
+
+} // namespace AdaptiveUi
