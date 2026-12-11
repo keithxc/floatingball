@@ -15,6 +15,8 @@ import re
 import runpy
 import shlex
 
+from package_security import secure_mkdir, trusted_path
+
 def account_home():
     try:
         import pwd
@@ -34,17 +36,25 @@ class BuildPaths:
         target = target or ("macos" if sys.platform == "darwin" else platform.system().lower()) + "-" + platform.machine()
         if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]*", task) or task in (".", ".."):
             raise ValueError("Task must be one safe directory component")
+        if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]*", target) or target in (".", ".."):
+            raise ValueError("Platform must be one safe directory component")
         self.mm4 = platform.node().split(".")[0].lower() == "mm4"
         canonical = account_home() / "mygit/tools/build-paths.py"
         candidates = [canonical] if self.mm4 else []
         if not self.mm4:
             if os.environ.get("MYGIT_BUILD_PATHS_RESOLVER"):
-                candidates.append(Path(os.environ["MYGIT_BUILD_PATHS_RESOLVER"]))
+                explicit = Path(os.environ["MYGIT_BUILD_PATHS_RESOLVER"])
+                if not explicit.is_absolute() or not explicit.is_file():
+                    raise ValueError("Explicit resolver must be an existing absolute file")
+                candidates.append(explicit)
             if workspace:
                 candidates.append(Path(workspace) / "tools/build-paths.py")
-            candidates.extend(parent / "tools/build-paths.py" for parent in self.checkout.parents)
             candidates.append(canonical)
+        self.verified_mount = None
         resolver = next((p for p in candidates if p.is_file()), None)
+        if resolver is not None:
+            trusted_path(resolver.absolute())
+            resolver = trusted_path(resolver.resolve(strict=True))
         self.shared = runpy.run_path(str(resolver)) if resolver else None
         self.args = argparse.Namespace(project=PROJECT, checkout=self.checkout, task=task,
                                        platform=target, build_root=None)
@@ -52,6 +62,10 @@ class BuildPaths:
             if self.mm4 and (not all(callable(self.shared.get(k)) for k in ('host_policy', 'workspace_root', 'verify_external_root')) or not self.shared['host_policy'](self.shared['workspace_root']()).get('require_external_build_root')):
                 raise ValueError('mm4 shared resolver lacks required external-volume policy; no fallback')
             self.paths = self.shared["paths"](self.args)
+            if self.mm4:
+                policy = self.shared['host_policy'](self.shared['workspace_root']())
+                self.shared['verify_external_root'](self.paths['root'], policy)
+                self.verified_mount = Path(policy['archive_mount'])
         elif self.mm4:
             raise ValueError("mm4 shared build resolver is missing; no internal fallback")
         else:
@@ -59,10 +73,16 @@ class BuildPaths:
             import subprocess
             key = subprocess.check_output(["cksum"], input=str(self.checkout), text=True).split()[0]
             base = Path(os.environ.get("MYGIT_BUILD_ROOT", str(Path(workspace or account_home() / "mygit") / "build")))
+            if not base.is_absolute() or ".." in base.parts:
+                raise ValueError("Build root must be absolute without traversal")
             root = base / PROJECT
             target_dir = root / (self.checkout.name + "-" + key) / task / target
+            if not target_dir.is_relative_to(root):
+                raise ValueError("Portable target escapes project root")
             self.paths = {p: target_dir / p for p in PURPOSES}
             self.paths.update(root=root, platform=target_dir)
+        for path in self.paths.values():
+            self.validate(path)
         self.env = {"MYGIT_" + k.upper() + "_DIR": str(v) for k, v in self.paths.items()}
         self.env["MYGIT_BUILD_ROOT"] = str(self.paths["root"].parent)
         self.env["MYGIT_MM4_BUILD_GUARD"] = "1" if self.mm4 else "0"
@@ -97,13 +117,19 @@ class BuildPaths:
             # Validate its volume directly, rather than treating it as a NEW
             # shared root (which rejects valid other-host mygit/build children).
             verifier = self.shared.get('verify_external_root')
-            if verifier is not None: verifier(path, policy)
+            if self.verified_mount is not None and path.is_relative_to(self.paths['root']):
+                pass  # The resolver just verified this project tree on this physical volume.
+            elif verifier is not None: verifier(path, policy)
             elif self.mm4: raise ValueError('mm4 shared external verifier is missing; no fallback')
             if path.is_relative_to(workspace) and not path.is_relative_to(workspace / 'build'):
                 raise ValueError('Output within mygit must use its shared build tree: ' + str(path))
         if path in (Path('/'), Path.home()) or path.is_relative_to(Path('/nix/store')) or '.git' in path.parts:
             raise ValueError('Protected output path: ' + str(path))
+        trusted_path(path, self.verified_mount)
         return path
+
+    def mkdir(self, path):
+        return secure_mkdir(self.validate(path), self.verified_mount)
 
     def prepare(self, *outputs):
         # Complete preflight before mkdir or the caller's tool/temp/cache use.
@@ -115,7 +141,7 @@ class BuildPaths:
         for path in [*directories, *tool_paths, Path(self.env["XCODEGEN_CACHE_PATH"]), *outputs]:
             self.validate(path)
         for path in directories:
-            path.mkdir(parents=True, exist_ok=True)
+            secure_mkdir(path, self.verified_mount)
         os.environ.update(self.env)
         sys.pycache_prefix = self.env["PYTHONPYCACHEPREFIX"]
         import tempfile

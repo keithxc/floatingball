@@ -10,7 +10,15 @@ eval "$exports"
 binary="${FLOATINGBALL_BINARY_DIR:-$MYGIT_WORK_DIR/cmake.noindex}"
 exports="$(python3 -B "$repo/scripts/build_output_paths.py" --task "${FLOATINGBALL_BUILD_TASK:-dev}" --app-output "$binary" --validate "$MYGIT_TESTS_DIR/results.xml" --validate "$MYGIT_TESTS_DIR/ctest.log")"
 eval "$exports"
-mkdir -p "$MYGIT_TESTS_DIR"
+python3 -B - "$repo/scripts" "$MYGIT_TESTS_DIR" "$binary" <<'PY'
+import sys
+sys.path.insert(0, sys.argv[1])
+import os
+from build_output_paths import BuildPaths
+paths = BuildPaths(os.environ.get('FLOATINGBALL_BUILD_TASK', 'dev'))
+for path in sys.argv[2:]:
+    paths.mkdir(path)
+PY
 cmake -S "$repo" -B "$binary" -DFLOATINGBALL_BUILD_TESTS=ON
 cmake --build "$binary"
 case "$mode" in
