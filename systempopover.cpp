@@ -58,6 +58,10 @@ SystemPopover::SystemPopover(SystemStatusMonitor *monitor, QWidget *parent)
     });
 
     if (m_monitor) {
+        connect(m_monitor, &QObject::destroyed, this, [this] {
+            setEnabled(false);
+            hide();
+        });
         connect(m_monitor, &SystemStatusMonitor::statusChanged, this, [this](const SystemStatusSnapshot &st) {
             syncHomeFromSnapshot();
             const QString netKey = QStringLiteral("%1|%2").arg(st.networkConnected ? 1 : 0).arg(st.networkText);
@@ -239,6 +243,7 @@ void SystemPopover::revealHome(const QPoint &anchorGlobal, bool toggle)
 
 void SystemPopover::revealTab(Tab tab, const QPoint &anchorGlobal, bool toggle)
 {
+    if (!m_monitor) return;
     const Page target = static_cast<Page>(qBound(0, static_cast<int>(tab), static_cast<int>(PageNotifications)));
     if (isVisible() && toggle && m_currentPage == target) {
         hide();

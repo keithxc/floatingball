@@ -4,6 +4,8 @@
 #include <QElapsedTimer>
 #include <QList>
 #include <QPoint>
+#include <QPointer>
+#include "systemstatus.h"
 #include <QString>
 #include <QStringList>
 #include <QWidget>
@@ -83,6 +85,7 @@ protected:
     void changeEvent(QEvent *event) override;
 
 private:
+    friend class UxSecurityTest;
     struct WifiEntry {
         QString ssid;
         int signal = 0;
@@ -197,7 +200,7 @@ private:
     void selectMihomoNode(const QString &group, const QString &node);
     void testMihomoGroupDelay(const QString &group);
 
-    SystemStatusMonitor *m_monitor = nullptr;
+    QPointer<SystemStatusMonitor> m_monitor;
     QNetworkAccessManager *m_net = nullptr;
     Page m_currentPage = PageHome;
     bool m_autoDismissEnabled = true;

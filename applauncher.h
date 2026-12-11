@@ -5,6 +5,7 @@
 #include <QHash>
 #include <QList>
 #include <QPoint>
+#include <QPointer>
 #include <QString>
 #include <QWidget>
 
@@ -41,13 +42,14 @@ protected:
     bool eventFilter(QObject *watched, QEvent *event) override;
 
 private:
+    friend class UxSecurityTest;
     void positionCenteredOnScreen(const QPoint &anchorGlobal);
     void reloadCatalog();
     void rebuildCategoryBar();
     void stepCategory(int delta);
     void applyFilter();
     void rebuildGrid();
-    void activateApp(const DockAppEntry &entry, bool forceNewWindow = false);
+    void activateApp(DockAppEntry entry, bool forceNewWindow = false);
     void showTileContextMenu(const DockAppEntry &entry, const QPoint &globalPos);
 
     void loadLaunchCounts();
@@ -55,7 +57,7 @@ private:
     int launchCountFor(const DockAppEntry &entry) const;
     static QString categoryBucketFor(const DockAppEntry &entry);
 
-    AppDockModel *m_dockModel = nullptr;
+    QPointer<AppDockModel> m_dockModel;
     bool m_autoDismissEnabled = true;
     bool m_menuOpen = false;
     QElapsedTimer m_openedTimer;

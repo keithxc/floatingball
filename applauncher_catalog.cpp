@@ -3,6 +3,7 @@
 #include <QLineEdit>
 #include <QSettings>
 #include <algorithm>
+#include <limits>
 
 QStringList AppLauncherPopover::visibleAppIds() const
 {
@@ -18,7 +19,7 @@ void AppLauncherPopover::loadLaunchCounts()
     QSettings s(QSettings::defaultFormat(), QSettings::UserScope, "FloatingBall", "FloatingBall");
     s.beginGroup(QStringLiteral("launcher/counts"));
     for (const QString &k : s.childKeys()) {
-        m_launchCounts.insert(k, s.value(k).toInt());
+        m_launchCounts.insert(k, qMax(0, s.value(k).toInt()));
     }
     s.endGroup();
 }
@@ -26,7 +27,8 @@ void AppLauncherPopover::loadLaunchCounts()
 void AppLauncherPopover::bumpLaunchCount(const QString &key)
 {
     if (key.isEmpty()) return;
-    const int next = m_launchCounts.value(key, 0) + 1;
+    const int next = static_cast<int>(qMin<qint64>(std::numeric_limits<int>::max(),
+        static_cast<qint64>(m_launchCounts.value(key, 0)) + 1));
     m_launchCounts.insert(key, next);
     QSettings s(QSettings::defaultFormat(), QSettings::UserScope, "FloatingBall", "FloatingBall");
     s.setValue(QStringLiteral("launcher/counts/") + key, next);
@@ -131,7 +133,7 @@ void AppLauncherPopover::applyFilter()
             else if (idLo.contains(qLo)) score = 50;
             else if (kwLo.contains(qLo)) score = 35;
             if (score > 0) {
-                score += qMin(15, launchCountFor(e) * 2) + (e.running ? 6 : 0) + (e.pinned ? 5 : 0);
+                score += qMin(15, qMin(8, launchCountFor(e)) * 2) + (e.running ? 6 : 0) + (e.pinned ? 5 : 0);
                 matches.append({e, score});
             }
         }

@@ -269,6 +269,11 @@ AppLauncherPopover::AppLauncherPopover(AppDockModel *dockModel, QWidget *parent)
         }
     });
     if (m_dockModel) {
+        connect(m_dockModel, &QObject::destroyed, this, [this] {
+            m_liveRefreshTimer->stop();
+            setEnabled(false);
+            hide();
+        });
         connect(m_dockModel, &AppDockModel::catalogChanged, this, [this] {
             if (isVisible()) reloadCatalog();
         });
@@ -297,6 +302,7 @@ void AppLauncherPopover::hideEvent(QHideEvent *event)
 
 void AppLauncherPopover::reveal(const QPoint &anchorGlobal, bool toggle)
 {
+    if (!m_dockModel) return;
     if (isVisible() && toggle) {
         hide();
         return;
@@ -523,14 +529,16 @@ void AppLauncherPopover::rebuildGrid()
     m_footerLbl->setText(hint);
 }
 
-void AppLauncherPopover::activateApp(const DockAppEntry &entry, bool forceNewWindow)
+void AppLauncherPopover::activateApp(DockAppEntry entry, bool forceNewWindow)
 {
     if (!m_dockModel) return;
     bumpLaunchCount(entry.id);
     const QPoint toastPos = geometry().center();
+    QPointer<AppDockModel> model = m_dockModel;
     hide();
-    const auto out = forceNewWindow ? m_dockModel->launchFresh(entry)
-                                    : m_dockModel->activateOrLaunch(entry);
+    if (!model) return;
+    const auto out = forceNewWindow ? model->launchFresh(entry)
+                                    : model->activateOrLaunch(entry);
     if (!out.message.isEmpty()) DesktopActions::showToast(out.message, toastPos);
 }
 
@@ -538,28 +546,39 @@ void AppLauncherPopover::showTileContextMenu(const DockAppEntry &entry, const QP
 {
     if (!m_dockModel) return;
     m_menuOpen = true;
-    QMenu menu(this);
-    menu.addAction(entry.running ? tr("切换到 %1").arg(entry.name) : tr("打开 %1").arg(entry.name),
+    auto *menu = new QMenu(this);
+    connect(menu, &QMenu::aboutToHide, this, [this, menu] {
+        m_menuOpen = false;
+        menu->deleteLater();
+    });
+    menu->addAction(entry.running ? tr("切换到 %1").arg(entry.name) : tr("打开 %1").arg(entry.name),
                    this, [this, entry] { activateApp(entry, false); });
     if (entry.running) {
-        menu.addAction(tr("新建 %1 窗口").arg(entry.name),
+        menu->addAction(tr("新建 %1 窗口").arg(entry.name),
                        this, [this, entry] { activateApp(entry, true); });
     }
     if (!entry.launchTarget.isEmpty()) {
         const bool pinned = m_dockModel->isPinned(entry.launchTarget);
-        menu.addAction(pinned ? tr("取消置顶") : tr("置顶到「常用」"), this, [this, entry] {
+        menu->addAction(pinned ? tr("取消置顶") : tr("置顶到「常用」"), this, [this, entry, pinned] {
+            if (!m_dockModel) return;
+            // A label from an old menu must not invert a newer pin decision.
+            if (m_dockModel->isPinned(entry.launchTarget) != pinned) return;
+            QPointer<AppLauncherPopover> guard(this);
             m_dockModel->togglePin(entry.launchTarget);
-            reloadCatalog();
+            if (guard) reloadCatalog();
         });
     }
     if (entry.running) {
-        menu.addSeparator();
-        menu.addAction(tr("退出 %1").arg(entry.name), this, [this, entry] {
+        menu->addSeparator();
+        menu->addAction(tr("退出 %1").arg(entry.name), this, [this, entry] {
+            if (!m_dockModel) return;
+            const QPoint center = geometry().center();
+            QPointer<AppLauncherPopover> guard(this);
             const auto out = m_dockModel->quitApp(entry);
-            DesktopActions::showToast(out.message, geometry().center());
+            if (!guard) return;
+            DesktopActions::showToast(out.message, center);
             QTimer::singleShot(350, this, [this] { if (isVisible()) reloadCatalog(); });
         });
     }
-    FloatingWindow::execPopupMenu(&menu, globalPos);
-    m_menuOpen = false;
+    FloatingWindow::popupMenu(menu, globalPos);
 }

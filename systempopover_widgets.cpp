@@ -203,6 +203,10 @@ void CapsuleSlider::mouseReleaseEvent(QMouseEvent *e)
 void CapsuleSlider::wheelEvent(QWheelEvent *e)
 {
     if (!isEnabled()) return;
+    if (e->angleDelta().y() == 0) {
+        e->ignore();
+        return;
+    }
     const int step = (e->angleDelta().y() > 0) ? 4 : -4;
     const int next = qBound(m_min, m_value + step, m_max);
     if (next != m_value) {
