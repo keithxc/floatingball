@@ -75,8 +75,11 @@ int main(int argc, char **argv)
                        "INSERT INTO record VALUES(5,1,2000,zeroblob(262144));"
                        "INSERT INTO record VALUES(6,1,2000,zeroblob(262144));"));
     const auto bounded = readDbPage(path, 0, seed.identity);
-    CHECK(bounded.ok && bounded.cursor == 6 && bounded.records.size() == 6);
-    CHECK(bounded.records.first().plistBytes.isEmpty() && bounded.records.last().plistBytes.isEmpty());
+    CHECK(bounded.ok && bounded.more && bounded.cursor == 5 && bounded.records.size() == 5);
+    CHECK(bounded.records.first().plistBytes.isEmpty() && bounded.records.last().plistBytes.size() == 262144);
+    const auto deferred = readDbPage(path, bounded.cursor, bounded.identity);
+    CHECK(deferred.ok && !deferred.more && deferred.cursor == 6 && deferred.records.size() == 1);
+    CHECK(deferred.records.first().recId == 6 && deferred.records.first().plistBytes.size() == 262144);
     qsizetype bytes = 0;
     for (const auto &r : bounded.records) bytes += r.plistBytes.size();
     CHECK(bytes == 1048576);

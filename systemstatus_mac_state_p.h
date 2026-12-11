@@ -109,18 +109,26 @@ inline DbPage readDbPage(const QString &path, qint64 cursor, DbIdentity previous
         success = success && sqlite3_bind_int(stmt, binding, limit) == SQLITE_OK;
     }
     int totalBytes = 0, count = 0;
+    bool pageFull = false;
     page.cursor = page.seed ? maximum : cursor;
     if (success) {
         int rc;
         while ((rc = sqlite3_step(stmt)) == SQLITE_ROW) {
+            // Drain the limited statement to verify SQLITE_DONE without moving
+            // the live cursor past the first valid blob deferred to the next page.
+            if (pageFull) continue;
+            const int bytes = sqlite3_column_bytes(stmt, 3);
+            if (totalBytes + bytes > 1048576) {
+                pageFull = true;
+                continue;
+            }
             RawRecord row;
             row.recId = sqlite3_column_int64(stmt, 0);
             if (!page.seed) page.cursor = row.recId;
             if (const unsigned char *text = sqlite3_column_text(stmt, 1))
                 row.bundleId = QString::fromUtf8(reinterpret_cast<const char *>(text));
             row.deliveredDate = sqlite3_column_double(stmt, 2);
-            const int bytes = sqlite3_column_bytes(stmt, 3);
-            if (bytes > 0 && bytes <= 262144 && totalBytes + bytes <= 1048576) {
+            if (bytes > 0 && bytes <= 262144) {
                 const void *blob = sqlite3_column_blob(stmt, 3);
                 if (blob) { row.plistBytes = QByteArray(static_cast<const char *>(blob), bytes); totalBytes += bytes; }
             }
@@ -133,7 +141,7 @@ inline DbPage readDbPage(const QString &path, qint64 cursor, DbIdentity previous
     success = (sqlite3_exec(db, "ROLLBACK", nullptr, nullptr, nullptr) == SQLITE_OK) && success;
     sqlite3_close(db);
     page.ok = success && page.identity == dbIdentity(path);
-    page.more = !page.seed && count == limit;
+    page.more = !page.seed && (pageFull || count == limit);
     if (!page.ok) page.records.clear();
     return page;
 }
