@@ -1,0 +1,133 @@
+name: Release candidate packages
+
+# Candidate artifacts only. No tags, releases, remote signing, or publication.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  PYTHONDONTWRITEBYTECODE: '1'
+  QT_QPA_PLATFORM: offscreen
+  QT_VERSION: '6.11.2'
+
+jobs:
+  linux:
+    name: Linux x86_64 (Nix closure)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      # Version references correspond to the upstream release pages.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: cachix/install-nix-action@382a9ed9481c7c1f94f68b72ef105b3417c73877 # v32.1.0
+        with:
+          extra_nix_config: |
+            experimental-features = nix-command flakes
+      - name: Build and run complete CTest suite using flake.lock
+        shell: bash
+        run: |
+          set -euo pipefail
+          # The clipboard-parent and nmcli fixtures execute /bin/sh inside the sandbox.
+          shell_pkg="$(nix build --impure --no-link --print-out-paths --expr \
+            '(builtins.getFlake (toString ./.)).inputs.nixpkgs.legacyPackages.x86_64-linux.bash')"
+          test -x "$shell_pkg/bin/bash"
+          nix build --option sandbox-paths "/bin/sh=$shell_pkg/bin/bash" \
+            --impure --no-write-lock-file --no-link --json \
+            --expr \
+            'let p = import ./scripts/ci/linux.nix; in [ p.out p.checks ]' \
+            > "$RUNNER_TEMP/linux-outputs.json"
+          python3 -B - <<'PYTHON'
+          import json, os
+          from pathlib import Path
+          records = json.loads((Path(os.environ["RUNNER_TEMP"]) / "linux-outputs.json").read_text())
+          outputs = {key: value for record in records for key, value in record["outputs"].items()}
+          assert {"out", "checks"} <= outputs.keys(), "Nix outputs missing"
+          for name in ("out", "checks"):
+              (Path(os.environ["RUNNER_TEMP"]) / f"linux-{name}.txt").write_text(outputs[name])
+          PYTHON
+          output="$(cat "$RUNNER_TEMP/linux-out.txt")"
+          checks="$(cat "$RUNNER_TEMP/linux-checks.txt")"
+          test -x "$output/bin/FloatingBall"
+          test -s "$checks/share/floatingball-ci/ctest.xml"
+          QT_QPA_PLATFORM=offscreen "$output/bin/FloatingBall" --help
+      - name: Export runtime closure and package verified candidate
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -B scripts/ci/release.py linux --root "$RUNNER_TEMP/rc.noindex" \
+            --nix-output "$(cat "$RUNNER_TEMP/linux-out.txt")" \
+            --nix-checks "$(cat "$RUNNER_TEMP/linux-checks.txt")"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: candidate-linux-x86_64
+          path: ${{ runner.temp }}/rc.noindex/dist/*
+          if-no-files-found: error
+          retention-days: 14
+          compression-level: 0
+
+  desktop:
+    name: ${{ matrix.platform }} native candidate
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: macos-arm64
+            os: macos-15
+            qt-host: mac
+            qt-arch: clang_64
+          - platform: windows-x86_64
+            os: windows-2022
+            qt-host: windows
+            qt-arch: win64_msvc2022_64
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # Default archive set includes Qt base private headers and tools; qttools
+      # is a base archive (not an aqt addon). Do not trim the base archives.
+      - uses: jurplel/install-qt-action@b344308e4483fc892e0d27b3cd1b173ebdd95f06 # v4.5.0
+        with:
+          version: ${{ env.QT_VERSION }}
+          host: ${{ matrix.qt-host }}
+          arch: ${{ matrix.qt-arch }}
+          modules: qtimageformats
+          dir: ${{ runner.temp }}/qt
+          cache: false
+      - name: Configure macOS arm64 (ICNS fallback, no Xcode 26 dependency)
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(uname -m)" = arm64
+          cmake -S . -B "$RUNNER_TEMP/rc.noindex/build" -G Ninja \
+            -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH="$QT_ROOT_DIR" \
+            -DCMAKE_OSX_ARCHITECTURES=arm64 -DCMAKE_OSX_DEPLOYMENT_TARGET=14.0 \
+            -DFLOATINGBALL_BUILD_TESTS=ON -DFLOATINGBALL_NATIVE_APP_ICON=OFF
+      - name: Configure Windows MSVC x64
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          cmake -S . -B "$env:RUNNER_TEMP/rc.noindex/build" -G 'Visual Studio 17 2022' -A x64 `
+            "-DCMAKE_PREFIX_PATH=$env:QT_ROOT_DIR" -DFLOATINGBALL_BUILD_TESTS=ON `
+            '-DCMAKE_CXX_FLAGS=/utf-8 /D_USE_MATH_DEFINES /DNOMINMAX'
+          if ($LASTEXITCODE -ne 0) { throw 'CMake configure failed' }
+      - name: Build all native targets, test, deploy and package
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ '${{ runner.os }}' = macOS ]; then python_cmd=python3; else python_cmd=python; fi
+          "$python_cmd" -B scripts/ci/release.py desktop --root "$RUNNER_TEMP/rc.noindex" \
+            --platform '${{ matrix.platform }}'
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: candidate-${{ matrix.platform }}
+          path: ${{ runner.temp }}/rc.noindex/dist/*
+          if-no-files-found: error
+          retention-days: 14
+          compression-level: 0
