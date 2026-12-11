@@ -20,8 +20,9 @@
 #include <QWidget>
 
 namespace {
-void refreshPanelStyle(QWidget *widget)
+void refreshPanelStyle(QPointer<QWidget> widget)
 {
+    if (!widget) return;
     const auto source = widget->property("panelStyleTemplate").toString();
     if (source.isEmpty()) return;
     const bool reduced = widget->window()->property("panelBackdropReduceTransparency").toBool();
@@ -29,9 +30,16 @@ void refreshPanelStyle(QWidget *widget)
     QString style = source;
     style.replace(QStringLiteral("@panelTint@"), QStringLiteral("rgba(14,16,22,%1)").arg(alpha));
     widget->setStyleSheet(style);
-    widget->ensurePolished();
-    widget->setAttribute(Qt::WA_StyledBackground, true);
-    widget->update();
+    if (widget) widget->ensurePolished();
+    if (widget) widget->setAttribute(Qt::WA_StyledBackground, true);
+    if (widget) widget->update();
+}
+
+QList<QPointer<QWidget>> guardedWidgets(const QList<QWidget *> &widgets)
+{
+    QList<QPointer<QWidget>> live;
+    for (auto *w : widgets) live.append(w);
+    return live;
 }
 
 class PanelAppearanceFilter final : public QObject {
@@ -42,9 +50,11 @@ protected:
     {
         if (event->type() == QEvent::DynamicPropertyChange &&
             static_cast<QDynamicPropertyChangeEvent *>(event)->propertyName() == "panelBackdropReduceTransparency") {
-            auto widget = static_cast<QWidget *>(watched);
+            QPointer<QWidget> widget = static_cast<QWidget *>(watched);
+            const auto children = guardedWidgets(widget->findChildren<QWidget *>());
             refreshPanelStyle(widget);
-            for (auto child : widget->findChildren<QWidget *>()) refreshPanelStyle(child);
+            for (const auto &child : children) refreshPanelStyle(child);
+            return widget.isNull();
         }
         return false;
     }
@@ -57,7 +67,7 @@ protected:
 #include <QPlatformSurfaceEvent>
 #include <QPointer>
 #include <QScreen>
-#include <QScopedValueRollback>
+#include <QScopeGuard>
 #include <QTimer>
 #include <QWindow>
 #include <climits>
@@ -91,7 +101,9 @@ public:
 protected:
     bool eventFilter(QObject *watched, QEvent *event) override
     {
-        if (watched && watched == widget->windowHandle()) {
+        const QPointer<QObject> live(watched);
+        if (!widget || !surface) return false;
+        if (watched == widget->windowHandle()) {
             if (event->type() == QEvent::Show) {
                 sync(true, false);
             } else if (event->type() == QEvent::PlatformSurface) {
@@ -102,7 +114,7 @@ protected:
             } else if (event->type() == QEvent::Move || event->type() == QEvent::Resize) {
                 sync(false, widget->isVisible());
             }
-            return false;
+            return live.isNull();
         }
         const bool isBall = (QByteArray(widget->metaObject()->className()) == "FloatingBall");
         if (!isBall && event->type() == QEvent::WindowBlocked) {
@@ -132,13 +144,15 @@ protected:
         else if (event->type() == QEvent::DynamicPropertyChange &&
                  static_cast<QDynamicPropertyChangeEvent *>(event)->propertyName() == "floatingballAssignedScreen")
             sync(true);
-        return false;
+        return live.isNull();
     }
 private:
     void sync(bool force = false, bool allowRemap = true)
     {
-        if (syncing) return;
-        QScopedValueRollback<bool> guard(syncing, true);
+        if (syncing || !widget || !surface) return;
+        const QPointer<WaylandFloatingSurface> self(this);
+        syncing = true;
+        const auto guard = qScopeGuard([self] { if (self) self->syncing = false; });
         QScreen *screen = nullptr;
         const QVariant pinnedVar = widget->property("floatingballAssignedScreen");
         if (pinnedVar.isValid()) {
@@ -168,12 +182,17 @@ private:
         lastOffset = offset;
         lastSize = currentSize;
         surface->setScreen(screen);
+        if (!self || !widget || !widget->windowHandle()) return;
         if (widget->windowHandle()->screen() != screen)
             widget->windowHandle()->setScreen(screen);
+        if (!self || !widget || !widget->windowHandle()) return;
         if (!widget->isVisible() && widget->windowHandle()->size() != currentSize)
             widget->windowHandle()->resize(currentSize);
+        if (!self || !surface) return;
         surface->setDesiredSize(currentSize);
+        if (!self || !surface) return;
         surface->setMargins(QMargins(offset.x(), offset.y(), 0, 0));
+        if (!self || !widget) return;
         if (allowRemap && outputChanged && widget->isVisible() && !remapping) {
             // zwlr_layer_surface_v1 binds wl_output immutably at map time and dies permanently
             // on output removal (clamshell lid-close); hide+show recreates a live layer surface!
@@ -181,15 +200,21 @@ private:
             remapping = true;
             QPointer<QWidget> wPtr(widget);
             QPointer<QScreen> sPtr(screen);
-            QTimer::singleShot(0, widget, [this, wPtr, sPtr] {
+            QTimer::singleShot(0, this, [this, wPtr, sPtr] {
                 remapping = false;
                 if (!wPtr || !sPtr || !QGuiApplication::screens().contains(sPtr) ||
                     !FloatingWindow::isValidScreen(sPtr)) return;
                 if (!wPtr->isVisible()) return;
+                if (auto *menu = qobject_cast<QMenu *>(wPtr.data())) {
+                    menu->close();
+                    return;
+                }
+                const QPointer<WaylandFloatingSurface> self(this);
                 wPtr->hide();
+                if (!self || !wPtr || !sPtr || !surface) return;
                 surface->setScreen(sPtr);
-                if (wPtr->windowHandle()) wPtr->windowHandle()->setScreen(sPtr);
-                wPtr->show();
+                if (wPtr && wPtr->windowHandle()) wPtr->windowHandle()->setScreen(sPtr);
+                if (wPtr) wPtr->show();
             });
             return;
         }
@@ -199,8 +224,8 @@ private:
             widget->windowHandle()->requestUpdate();
         }
     }
-    QWidget *widget;
-    LayerShellQt::Window *surface;
+    QPointer<QWidget> widget;
+    QPointer<LayerShellQt::Window> surface;
     QPointer<QScreen> lastScreen;
     QString lastScreenName;
     QPoint lastOffset{INT_MIN, INT_MIN};
@@ -353,101 +378,6 @@ void ensureWaylandTooltipInterceptor()
     qApp->installEventFilter(new WaylandTooltipInterceptor(qApp));
 }
 
-class WaylandMenuFilter final : public QObject {
-public:
-    explicit WaylandMenuFilter(QMenu *menu) : QObject(menu), m_menu(menu)
-    {
-        m_opened = false;
-        QPointer<WaylandMenuFilter> self(this);
-        QTimer::singleShot(140, menu, [self] {
-            if (self) self->m_opened = true;
-        });
-        menu->installEventFilter(this);
-    }
-
-protected:
-    bool eventFilter(QObject *, QEvent *event) override
-    {
-        if (!m_menu) return false;
-        if (event->type() == QEvent::WindowDeactivate && m_opened) {
-            // Keep open while a child submenu has focus
-            for (QMenu *sub : m_menu->findChildren<QMenu *>()) {
-                if (sub && sub->isVisible()) return false;
-            }
-            m_menu->close();
-        } else if (event->type() == QEvent::KeyPress) {
-            auto *ke = static_cast<QKeyEvent *>(event);
-            if (ke->key() == Qt::Key_Escape) {
-                m_menu->close();
-                return true;
-            }
-        }
-        return false;
-    }
-
-private:
-    QPointer<QMenu> m_menu;
-    bool m_opened = false;
-};
-
-void prepareWaylandMenu(QMenu *menu, const QPoint &globalPos)
-{
-    if (!menu) return;
-    if (menu->styleSheet().isEmpty()) {
-        menu->setStyleSheet(QStringLiteral(
-            "QMenu { background:rgba(20,24,34,242); color:#f1f5f9;"
-            "        border:1px solid rgba(255,255,255,44); border-radius:14px; padding:6px 4px;"
-            "        font-size:13px; }"
-            "QMenu::item { padding:8px 16px; border-radius:9px; margin:1px 4px; }"
-            "QMenu::item:selected { background:rgba(59,130,246,165); color:#ffffff; }"
-            "QMenu::item:disabled { color:rgba(148,163,184,135); }"
-            "QMenu::separator { height:1px; background:rgba(255,255,255,26); margin:5px 12px; }"
-            "QMenu::indicator { width:14px; height:14px; margin-left:6px; }"));
-    }
-    menu->setParent(nullptr, Qt::Tool | Qt::FramelessWindowHint | Qt::WindowStaysOnTopHint);
-    menu->setAttribute(Qt::WA_TranslucentBackground, true);
-    menu->setProperty("floatingballSurface", true);
-    menu->setProperty("panelBlurInset", 2);
-    menu->setProperty("panelBlurRadius", 14);
-    FloatingWindow::prepare(menu, true);
-
-    // Flatten nested submenus gently or prepare them as LayerShellQt overlays too
-    for (QMenu *sub : menu->findChildren<QMenu *>()) {
-        if (sub && !sub->property("floatingballLayerShell").toBool()) {
-            sub->setStyleSheet(menu->styleSheet());
-            sub->setAttribute(Qt::WA_TranslucentBackground, true);
-            sub->setWindowFlags(Qt::Tool | Qt::FramelessWindowHint | Qt::WindowStaysOnTopHint);
-            FloatingWindow::prepare(sub, true);
-        }
-    }
-
-    QScreen *scr = QGuiApplication::screenAt(globalPos);
-    if (!FloatingWindow::isValidScreen(scr)) {
-        for (QScreen *cand : QGuiApplication::screens()) {
-            if (FloatingWindow::isValidScreen(cand)) { scr = cand; break; }
-        }
-    }
-    if (FloatingWindow::isValidScreen(scr)) {
-        menu->setProperty("floatingballAssignedScreen", QVariant::fromValue(scr));
-    }
-
-    menu->adjustSize();
-    const QSize sz = menu->sizeHint().expandedTo(menu->size());
-    menu->resize(sz);
-    if (FloatingWindow::isValidScreen(scr)) {
-        const QRect b = scr->availableGeometry();
-        const int x = qBound(b.left() + 6, globalPos.x(), qMax(b.left() + 6, b.right() - sz.width() - 6));
-        const int y = qBound(b.top() + 6, globalPos.y(), qMax(b.top() + 6, b.bottom() - sz.height() - 6));
-        menu->move(x, y);
-    } else {
-        menu->move(globalPos);
-    }
-
-    if (!menu->property("floatingballWaylandMenuFilter").toBool()) {
-        new WaylandMenuFilter(menu);
-        menu->setProperty("floatingballWaylandMenuFilter", true);
-    }
-}
 } // namespace
 #endif
 
@@ -464,7 +394,9 @@ bool FloatingWindow::isValidScreen(const QScreen *screen)
 void FloatingWindow::prepare(QWidget *widget, bool activateOnShow)
 {
     if (!widget) return;
+    const QPointer<QWidget> live(widget);
     PanelBackdrop::configureFloatingSurface(widget, activateOnShow);
+    if (!live) return;
 
     // Painted circular/overlay surfaces handle their own per-pixel alpha.
     const QByteArray cls(widget->metaObject()->className());
@@ -474,67 +406,27 @@ void FloatingWindow::prepare(QWidget *widget, bool activateOnShow)
                          widget->objectName() == QLatin1String("floatingballToast");
     if (!painted) {
         widget->setProperty("panelOpacityManaged", true);
+        if (!live) return;
         if (!widget->property("panelAppearanceFilterInstalled").toBool()) {
             new PanelAppearanceFilter(widget);
             widget->setProperty("panelAppearanceFilterInstalled", true);
+            if (!live) return;
         }
         if (!QGuiApplication::platformName().startsWith(QStringLiteral("wayland")))
             widget->setWindowOpacity(1.0);
-        PanelBackdrop::setEnabled(widget, panelBlurEnabled());
+        if (live) PanelBackdrop::setEnabled(live, panelBlurEnabled());
+        if (!live) return;
     }
 #ifdef FLOATINGBALL_LAYER_SHELL
     if (QGuiApplication::platformName().startsWith(QStringLiteral("wayland"))) {
         if (!widget->property("floatingballLayerShell").toBool()) {
             widget->setProperty("floatingballLayerShell", true);
+            if (!live) return;
             new WaylandFloatingSurface(widget, activateOnShow);
         }
         ensureWaylandTooltipInterceptor();
     }
 #endif
-}
-
-QAction *FloatingWindow::execPopupMenu(QMenu *menu, const QPoint &globalPos)
-{
-    if (!menu) return nullptr;
-#ifdef FLOATINGBALL_LAYER_SHELL
-    if (QGuiApplication::platformName().startsWith(QStringLiteral("wayland"))) {
-        prepareWaylandMenu(menu, globalPos);
-        QPointer<QAction> chosen;
-        QEventLoop loop;
-        auto c1 = QObject::connect(menu, &QMenu::triggered, &loop, [&chosen, &loop, menu](QAction *act) {
-            chosen = act;
-            menu->close();
-            loop.quit();
-        });
-        auto c2 = QObject::connect(menu, &QMenu::aboutToHide, &loop, &QEventLoop::quit);
-        auto c3 = QObject::connect(menu, &QObject::destroyed, &loop, &QEventLoop::quit);
-        menu->show();
-        menu->raise();
-        menu->activateWindow();
-        loop.exec();
-        QObject::disconnect(c1);
-        QObject::disconnect(c2);
-        QObject::disconnect(c3);
-        return chosen.data();
-    }
-#endif
-    return menu->exec(globalPos);
-}
-
-void FloatingWindow::popupMenu(QMenu *menu, const QPoint &globalPos)
-{
-    if (!menu) return;
-#ifdef FLOATINGBALL_LAYER_SHELL
-    if (QGuiApplication::platformName().startsWith(QStringLiteral("wayland"))) {
-        prepareWaylandMenu(menu, globalPos);
-        QObject::connect(menu, &QMenu::triggered, menu, [menu](QAction *) { menu->close(); });
-        menu->show();
-        menu->raise();
-        menu->activateWindow();
-        return;
-    }
-#endif
-    menu->popup(globalPos);
 }
 
 double FloatingWindow::panelOpacity()
@@ -548,20 +440,24 @@ void FloatingWindow::setPanelOpacity(double opacity)
     opacity = qBound(0.10, opacity, 0.88);
     QSettings s(QSettings::defaultFormat(), QSettings::UserScope, "FloatingBall", "FloatingBall");
     s.setValue("appearance/panelTintOpacity", opacity);
-    for (QWidget *w : QApplication::topLevelWidgets()) {
+    for (const auto &w : guardedWidgets(QApplication::topLevelWidgets())) {
+        if (!w) continue;
         if (w->property("panelOpacityManaged").toBool() &&
             !QGuiApplication::platformName().startsWith(QStringLiteral("wayland")))
             w->setWindowOpacity(1.0);
         refreshPanelStyle(w);
-        for (QWidget *child : w->findChildren<QWidget *>()) refreshPanelStyle(child);
+        if (w) {
+            for (const auto &child : guardedWidgets(w->findChildren<QWidget *>())) refreshPanelStyle(child);
+        }
     }
 }
 
 void FloatingWindow::setPanelStyleSheet(QWidget *widget, const QString &styleTemplate)
 {
     if (!widget) return;
+    const QPointer<QWidget> live(widget);
     widget->setProperty("panelStyleTemplate", styleTemplate);
-    refreshPanelStyle(widget);
+    refreshPanelStyle(live);
 }
 
 bool FloatingWindow::panelBlurEnabled()
@@ -576,7 +472,8 @@ void FloatingWindow::setPanelBlurEnabled(bool enabled)
 {
     QSettings s(QSettings::defaultFormat(), QSettings::UserScope, "FloatingBall", "FloatingBall");
     s.setValue("appearance/panelBlurEnabled", enabled);
-    for (QWidget *w : QApplication::topLevelWidgets()) {
+    for (const auto &w : guardedWidgets(QApplication::topLevelWidgets())) {
+        if (!w) continue;
         if (w->property("panelOpacityManaged").toBool())
             PanelBackdrop::setEnabled(w, enabled);
     }

@@ -67,6 +67,7 @@ set(FLOATINGBALL_CORE_SOURCES
     floatingwindow.cpp
     floatingwindow.h
     floatingwindow_paint.cpp
+    floatingwindow_menu.cpp
     touchscroll.h
     uiicons.h
 )
@@ -205,6 +206,8 @@ if(FLOATINGBALL_BUILD_TESTS)
         add_test(NAME ${name} COMMAND floatingball-${name}-test)
         set_tests_properties(${name} PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen" TIMEOUT 45)
     endfunction()
+
+    floatingball_add_check(panel-security tests/panel-security-test.cpp)
 
     add_executable(floatingball-touch-ux-test
         tests/touch-ux-test.cpp

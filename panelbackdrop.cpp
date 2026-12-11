@@ -1,4 +1,6 @@
 #include "panelbackdrop.h"
+#include <QPointer>
+#include <QThread>
 #include <QVariant>
 #include <QWidget>
 
@@ -7,8 +9,9 @@
 #if defined(Q_OS_LINUX) && defined(FLOATINGBALL_WAYLAND_CLIENT) && defined(FLOATINGBALL_QT_GUI_PRIVATE)
 #include <QEvent>
 #include <QGuiApplication>
-#include <QPointer>
+#include <QPlatformSurfaceEvent>
 #include <QTimer>
+#include <atomic>
 #include <QWindow>
 #include <cmath>
 #include <cstring>
@@ -65,12 +68,16 @@ static const wl_interface kKwinBlurManagerInterface = {
     "org_kde_kwin_blur_manager", 1, 2, kKwinBlurManagerRequests, 0, nullptr
 };
 
-struct BlurGlobalState {
+struct BlurGlobalState : public QObject {
+    Q_OBJECT
+public:
     wl_display *display = nullptr;
     wl_proxy *extManager = nullptr;
     wl_proxy *kwinManager = nullptr;
-    uint32_t extCapabilities = 1; // assume blur capable until server says otherwise
+    std::atomic<uint32_t> extCapabilities{0};
     bool probed = false;
+signals:
+    void capabilitiesChanged();
 };
 
 BlurGlobalState &blurGlobal()
@@ -85,7 +92,9 @@ struct ExtBgManagerListener {
 
 static const ExtBgManagerListener kExtBgListener = {
     [](void *data, wl_proxy *, uint32_t flags) {
-        static_cast<BlurGlobalState *>(data)->extCapabilities = flags;
+        auto *state = static_cast<BlurGlobalState *>(data);
+        if (state->extCapabilities.exchange(flags) != flags)
+            emit state->capabilitiesChanged();
     }
 };
 
@@ -100,7 +109,7 @@ bool ensureBlurBackend(wl_display *display)
     st.extManager = nullptr;
     st.kwinManager = nullptr;
     st.extCapabilities = 0;
-    st.probed = true;
+    st.probed = false;
 
     wl_event_queue *queue = wl_display_create_queue(display);
     if (!queue) return false;
@@ -111,6 +120,11 @@ bool ensureBlurBackend(wl_display *display)
     }
     wl_proxy_set_queue(reinterpret_cast<wl_proxy *>(wrapper), queue);
     wl_registry *registry = wl_display_get_registry(wrapper);
+    if (!registry) {
+        wl_proxy_wrapper_destroy(wrapper);
+        wl_event_queue_destroy(queue);
+        return false;
+    }
     static const wl_registry_listener kRegListener = {
         [](void *data, wl_registry *reg, uint32_t name, const char *iface, uint32_t ver) {
             auto *g = static_cast<BlurGlobalState *>(data);
@@ -131,10 +145,10 @@ bool ensureBlurBackend(wl_display *display)
         [](void *, wl_registry *, uint32_t) {}
     };
     wl_registry_add_listener(registry, &kRegListener, &st);
-    wl_display_roundtrip_queue(display, queue);
+    bool ready = wl_display_roundtrip_queue(display, queue) >= 0;
     // Second roundtrip delivers initial ext_background_effect_manager_v1.capabilities event
     if (st.extManager) {
-        wl_display_roundtrip_queue(display, queue);
+        ready = ready && wl_display_roundtrip_queue(display, queue) >= 0;
         // Move manager back to default queue so future capability updates are harmlessly dispatched
         wl_proxy_set_queue(st.extManager, nullptr);
     }
@@ -144,6 +158,13 @@ bool ensureBlurBackend(wl_display *display)
     wl_registry_destroy(registry);
     wl_proxy_wrapper_destroy(wrapper);
     wl_event_queue_destroy(queue);
+    if (!ready) {
+        if (st.extManager) wl_proxy_destroy(st.extManager);
+        if (st.kwinManager) wl_proxy_destroy(st.kwinManager);
+        st.extManager = st.kwinManager = nullptr;
+        return false;
+    }
+    st.probed = true;
     return (st.extManager && (st.extCapabilities & 1u)) || st.kwinManager != nullptr;
 }
 
@@ -154,6 +175,9 @@ public:
         : QObject(w), m_widget(w)
     {
         w->installEventFilter(this);
+        watchWindow();
+        connect(&blurGlobal(), &BlurGlobalState::capabilitiesChanged, this,
+                &WaylandBlurFilter::scheduleApply, Qt::QueuedConnection);
     }
 
     ~WaylandBlurFilter() override
@@ -166,38 +190,74 @@ public:
         m_enabled = enabled;
         if (!m_enabled) {
             releaseBlur(true);
-            if (m_widget) {
-                m_widget->setProperty("panelBackdropBlurActive", false);
-                m_widget->setProperty("panelBackdropBlurStatus", QStringLiteral("disabled"));
-            }
+            publish(false, QStringLiteral("disabled"));
             return;
         }
         scheduleApply();
     }
 
 protected:
-    bool eventFilter(QObject *, QEvent *ev) override
+    bool eventFilter(QObject *watched, QEvent *ev) override
     {
-        if (!m_enabled) return false;
-        switch (ev->type()) {
-        case QEvent::Show:
-        case QEvent::Resize:
-        case QEvent::PlatformSurface:
+        if (watched == m_window && ev->type() == QEvent::PlatformSurface) {
+            if (static_cast<QPlatformSurfaceEvent *>(ev)->surfaceEventType() ==
+                QPlatformSurfaceEvent::SurfaceAboutToBeDestroyed) {
+                releaseBlur(false);
+                return false;
+            }
             scheduleApply();
-            break;
-        case QEvent::Hide:
-            releaseBlur(false);
-            break;
-        default:
-            break;
+        } else if (watched == m_widget) {
+            switch (ev->type()) {
+            case QEvent::WinIdChange:
+            case QEvent::Show:
+            case QEvent::Resize:
+                watchWindow();
+                scheduleApply();
+                break;
+            case QEvent::Hide: {
+                const QPointer<QWidget> live = m_widget;
+                releaseBlur(false);
+                if (m_enabled) publish(false, QStringLiteral("hidden"));
+                return live.isNull();
+            }
+            default:
+                break;
+            }
         }
         return false;
     }
 
 private:
+    void watchWindow()
+    {
+        auto *window = m_widget->windowHandle();
+        if (window == m_window) return;
+        releaseBlur(false);
+        if (m_window) m_window->removeEventFilter(this);
+        m_window = window;
+        if (m_window) m_window->installEventFilter(this);
+    }
+
+    wl_surface *currentSurface() const
+    {
+        if (!m_window || !m_window->handle() || !QGuiApplication::platformNativeInterface())
+            return nullptr;
+        return static_cast<wl_surface *>(
+            QGuiApplication::platformNativeInterface()->nativeResourceForWindow(
+                QByteArrayLiteral("surface"), m_window));
+    }
+
+    void publish(bool active, const QString &status)
+    {
+        const QPointer<QWidget> widget = m_widget;
+        if (!widget) return;
+        widget->setProperty("panelBackdropBlurActive", active);
+        if (widget) widget->setProperty("panelBackdropBlurStatus", status);
+    }
+
     void scheduleApply()
     {
-        if (m_pending || !m_widget) return;
+        if (m_pending || !m_enabled || !m_widget) return;
         m_pending = true;
         QPointer<WaylandBlurFilter> self(this);
         QTimer::singleShot(0, this, [self] {
@@ -209,10 +269,10 @@ private:
 
     void releaseBlur(bool clearOnSurface)
     {
+        const bool clear = clearOnSurface && m_lastSurface && m_lastSurface == currentSurface();
         if (m_extSurface) {
-            if (clearOnSurface && m_lastSurface) {
+            if (clear) {
                 wl_proxy_marshal_flags(m_extSurface, 1 /*set_blur_region*/, nullptr, 1, 0, nullptr);
-                wl_surface_commit(m_lastSurface);
             }
             wl_proxy_marshal_flags(m_extSurface, 0 /*destroy*/, nullptr, 1, WL_MARSHAL_FLAG_DESTROY);
             m_extSurface = nullptr;
@@ -220,31 +280,29 @@ private:
         if (m_kwinBlur) {
             wl_proxy_marshal_flags(m_kwinBlur, 2 /*release*/, nullptr, 1, WL_MARSHAL_FLAG_DESTROY);
             m_kwinBlur = nullptr;
-            if (clearOnSurface && m_lastSurface && blurGlobal().kwinManager) {
+            if (clear && blurGlobal().kwinManager) {
                 wl_proxy_marshal_flags(blurGlobal().kwinManager, 1 /*unset*/, nullptr, 1, 0, m_lastSurface);
-                wl_surface_commit(m_lastSurface);
             }
         }
-        if (clearOnSurface && blurGlobal().display) {
-            wl_display_flush(blurGlobal().display);
-        }
         m_lastSurface = nullptr;
+        if (clear && m_widget) m_widget->update();
     }
 
     wl_region *buildRoundedRegion(wl_compositor *compositor) const
     {
-        const int inset = m_widget->property("panelBlurInset").isValid()
+        const int requestedInset = m_widget->property("panelBlurInset").isValid()
             ? m_widget->property("panelBlurInset").toInt()
             : 6;
         const int radius = m_widget->property("panelBlurRadius").isValid()
             ? m_widget->property("panelBlurRadius").toInt()
             : 22;
+        const int inset = qBound(0, requestedInset, qMin(m_widget->width(), m_widget->height()) / 2);
         const QRect box = m_widget->rect().adjusted(inset, inset, -inset, -inset);
         if (box.width() <= 2 || box.height() <= 2) return nullptr;
 
         wl_region *region = wl_compositor_create_region(compositor);
         if (!region) return nullptr;
-        const int r = qBound(0, radius, qMin(box.width(), box.height()) / 2);
+        const int r = qBound(0, radius, qMin(256, qMin(box.width(), box.height()) / 2));
         if (r <= 1) {
             wl_region_add(region, box.x(), box.y(), box.width(), box.height());
         } else {
@@ -253,7 +311,7 @@ private:
             }
             for (int dy = 0; dy < r; ++dy) {
                 const double cy = double(r - dy) - 0.5;
-                const int dx = static_cast<int>(std::ceil(double(r) - std::sqrt(qMax(0.0, double(r * r) - cy * cy))));
+                const int dx = static_cast<int>(std::ceil(double(r) - std::sqrt(qMax(0.0, (double(r) * r) - cy * cy))));
                 const int rowW = box.width() - 2 * dx;
                 if (rowW > 0) {
                     wl_region_add(region, box.x() + dx, box.y() + dy, rowW, 1);
@@ -270,58 +328,53 @@ private:
         if (!QGuiApplication::platformName().startsWith(QLatin1String("wayland"))) return;
         auto *wlApp = qGuiApp ? qGuiApp->nativeInterface<QNativeInterface::QWaylandApplication>() : nullptr;
         if (!wlApp || !wlApp->display() || !wlApp->compositor()) return;
-        if (!m_widget->windowHandle() || !QGuiApplication::platformNativeInterface()) return;
-
-        auto *surface = static_cast<wl_surface *>(
-            QGuiApplication::platformNativeInterface()->nativeResourceForWindow(
-                QByteArrayLiteral("surface"), m_widget->windowHandle()));
-        if (!surface) return;
+        watchWindow();
+        auto *surface = currentSurface();
+        if (!surface) {
+            releaseBlur(false);
+            return;
+        }
 
         if (!ensureBlurBackend(wlApp->display())) {
-            m_widget->setProperty("panelBackdropBlurActive", false);
-            m_widget->setProperty("panelBackdropBlurStatus", QStringLiteral("no-wayland-blur-protocol"));
+            releaseBlur(true);
+            publish(false, QStringLiteral("no-wayland-blur-protocol"));
             return;
         }
 
         auto &st = blurGlobal();
+        const bool useExt = st.extManager && (st.extCapabilities & 1u);
         wl_region *region = buildRoundedRegion(wlApp->compositor());
-        if (!region) return;
-
-        if (st.extManager && (st.extCapabilities & 1u)) {
-            if (m_lastSurface != surface) {
-                releaseBlur(false);
-                m_extSurface = wl_proxy_marshal_flags(
-                    st.extManager, 1 /*get_background_effect*/,
+        if (!region) {
+            releaseBlur(true);
+            publish(false, QStringLiteral("no-blur-region"));
+            return;
+        }
+        if (m_lastSurface != surface || (useExt ? !m_extSurface : !m_kwinBlur)) {
+            releaseBlur(m_lastSurface == surface);
+            if (useExt) {
+                m_extSurface = wl_proxy_marshal_flags(st.extManager, 1 /* get_background_effect */,
                     &kExtBgSurfaceInterface, 1, 0, nullptr, surface);
-                m_lastSurface = surface;
-            }
-            if (m_extSurface) {
-                wl_proxy_marshal_flags(m_extSurface, 1 /*set_blur_region*/, nullptr, 1, 0, region);
-                wl_surface_commit(surface);
-                wl_display_flush(wlApp->display());
-                m_widget->setProperty("panelBackdropBlurActive", true);
-                m_widget->setProperty("panelBackdropBlurStatus", QStringLiteral("wayland-ext-background-effect-v1"));
-            }
-        } else if (st.kwinManager) {
-            if (m_lastSurface != surface) {
-                releaseBlur(false);
-                m_kwinBlur = wl_proxy_marshal_flags(
-                    st.kwinManager, 0 /*create*/,
+            } else {
+                m_kwinBlur = wl_proxy_marshal_flags(st.kwinManager, 0 /* create */,
                     &kKwinBlurInterface, 1, 0, nullptr, surface);
-                m_lastSurface = surface;
             }
-            if (m_kwinBlur) {
-                wl_proxy_marshal_flags(m_kwinBlur, 1 /*set_region*/, nullptr, 1, 0, region);
-                wl_proxy_marshal_flags(m_kwinBlur, 0 /*commit*/, nullptr, 1, 0);
-                wl_surface_commit(surface);
-                wl_display_flush(wlApp->display());
-                m_widget->setProperty("panelBackdropBlurActive", true);
-                m_widget->setProperty("panelBackdropBlurStatus", QStringLiteral("wayland-kwin-blur"));
-            }
+            if (m_extSurface || m_kwinBlur) m_lastSurface = surface;
+        }
+        if (m_extSurface) {
+            wl_proxy_marshal_flags(m_extSurface, 1 /* set_blur_region */, nullptr, 1, 0, region);
+        } else if (m_kwinBlur) {
+            wl_proxy_marshal_flags(m_kwinBlur, 1 /* set_region */, nullptr, 1, 0, region);
+            wl_proxy_marshal_flags(m_kwinBlur, 0 /* commit blur */, nullptr, 1, 0);
         }
         wl_region_destroy(region);
+        // Qt owns the wl_surface commit, including all other pending surface state.
+        m_widget->update();
+        if (!m_lastSurface) publish(false, QStringLiteral("effect-unavailable"));
+        else publish(true, useExt ? QStringLiteral("wayland-ext-background-effect-v1")
+                                  : QStringLiteral("wayland-kwin-blur"));
     }
 
+    QPointer<QWindow> m_window;
     QPointer<QWidget> m_widget;
     wl_proxy *m_extSurface = nullptr;
     wl_proxy *m_kwinBlur = nullptr;
@@ -331,10 +384,12 @@ private:
 };
 
 } // namespace
+#include "panelbackdrop.moc"
 #endif // Q_OS_LINUX && FLOATINGBALL_WAYLAND_CLIENT && FLOATINGBALL_QT_GUI_PRIVATE
 
 bool PanelBackdrop::supported()
 {
+    if (!QThread::isMainThread()) return false;
 #if defined(Q_OS_LINUX) && defined(FLOATINGBALL_WAYLAND_CLIENT) && defined(FLOATINGBALL_QT_GUI_PRIVATE)
     if (QGuiApplication::platformName().startsWith(QLatin1String("wayland"))) {
         if (auto *wlApp = qGuiApp ? qGuiApp->nativeInterface<QNativeInterface::QWaylandApplication>() : nullptr) {
@@ -347,15 +402,19 @@ bool PanelBackdrop::supported()
 
 bool PanelBackdrop::setEnabled(QWidget *widget, bool enabled)
 {
-    if (!widget) return false;
+    if (!QThread::isMainThread() || !widget) return false;
+    const QPointer<QWidget> live(widget);
     widget->setProperty("panelBackdropBlurEnabled", enabled);
+    if (!live) return false;
 #if defined(Q_OS_LINUX) && defined(FLOATINGBALL_WAYLAND_CLIENT) && defined(FLOATINGBALL_QT_GUI_PRIVATE)
     if (QGuiApplication::platformName().startsWith(QLatin1String("wayland"))) {
-        auto *filter = static_cast<WaylandBlurFilter *>(
-            widget->findChild<QObject *>(QStringLiteral("waylandBlurFilter")));
+        WaylandBlurFilter *filter = nullptr;
+        for (QObject *child : widget->children()) {
+            filter = dynamic_cast<WaylandBlurFilter *>(child);
+            if (filter) break;
+        }
         if (!filter && enabled) {
             filter = new WaylandBlurFilter(widget);
-            filter->setObjectName(QStringLiteral("waylandBlurFilter"));
         }
         if (filter) {
             filter->setBlurEnabled(enabled);
@@ -364,7 +423,7 @@ bool PanelBackdrop::setEnabled(QWidget *widget, bool enabled)
     }
 #endif
     widget->setProperty("panelBackdropBlurActive", false);
-    widget->setProperty("panelBackdropBlurStatus", QStringLiteral("unsupported-platform"));
+    if (live) widget->setProperty("panelBackdropBlurStatus", QStringLiteral("unsupported-platform"));
     return false;
 }
 
