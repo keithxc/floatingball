@@ -16,6 +16,7 @@ Updated: 2026-12-02. Reason: published standalone Developer ID signed & Apple no
 
 ## Phase 2: Windows Touch Parity & Extended Polish
 
-- [ ] Native Windows `WS_EX_NOACTIVATE` touch surface integration, `SendInput` navigation/window chords, and CoreAudio endpoint volume slider.
+- [x] Windows backend for non-activating HWNDs, navigation and window chords through `SendInput`, and volume and mute on the default Core Audio endpoint.
+- [ ] Verify non-activation, shortcut delivery and endpoint changes in an interactive Windows 11 session.
 - [ ] Live multi-monitor mixed-DPI touchscreen drag acceptance across macOS, KDE Wayland, and Windows 11.
 - [x] Settings stores independent executable paths and literal argument lists for screenshots and recordings, with per-action reset and native fallback.

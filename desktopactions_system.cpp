@@ -1,5 +1,8 @@
 #include "desktopactions.h"
 #include "desktopactions_helpers.h"
+#ifdef Q_OS_WIN
+#include "windowsnative.h"
+#endif
 
 #include <QRegularExpression>
 #include <QStandardPaths>
@@ -77,6 +80,9 @@ void queryVolume(std::function<void(int, bool, bool)> callback)
     if (!callback) return;
 #ifdef Q_OS_MACOS
     macQueryVolume(std::move(callback));
+#elif defined(Q_OS_WIN)
+    const auto state = WindowsNative::queryVolume();
+    callback(state.percent, state.muted, state.available);
 #elif defined(Q_OS_LINUX)
     const QString wpctl = QStandardPaths::findExecutable(QStringLiteral("wpctl"));
     if (!wpctl.isEmpty()) {
@@ -121,6 +127,8 @@ void setVolume(int percent)
     percent = qBound(0, percent, 100);
 #ifdef Q_OS_MACOS
     macSetVolume(percent);
+#elif defined(Q_OS_WIN)
+    WindowsNative::setVolume(percent);
 #elif defined(Q_OS_LINUX)
     if (auto queue = Detail::audioQueue())
         queue->append([percent](Detail::MutationQueue::Done done) { linuxWriteVolume(percent, done); }, true);
@@ -131,6 +139,9 @@ void toggleMute(std::function<void(int, bool, bool)> callback)
 {
 #ifdef Q_OS_MACOS
     macToggleMute(std::move(callback));
+#elif defined(Q_OS_WIN)
+    const auto state = WindowsNative::toggleMute();
+    if (callback) callback(state.percent, state.muted, state.available);
 #elif defined(Q_OS_LINUX)
     auto queue = Detail::audioQueue();
     if (!queue) { if (callback) callback(50, false, false); return; }

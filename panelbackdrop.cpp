@@ -1,4 +1,7 @@
 #include "panelbackdrop.h"
+#ifdef Q_OS_WIN
+#include "windowssurface_qt.h"
+#endif
 #include <QPointer>
 #include <QThread>
 #include <QVariant>
@@ -432,9 +435,13 @@ void PanelBackdrop::configureAccessoryApp() {}
 void PanelBackdrop::configureFloatingSurface(QWidget *widget, bool activateOnShow)
 {
     if (!widget) return;
+#ifdef Q_OS_WIN
+    WindowsNative::configureSurface(widget, activateOnShow);
+#else
     if (!activateOnShow) {
         widget->setAttribute(Qt::WA_ShowWithoutActivating, true);
     }
+#endif
 }
 
 void *PanelBackdrop::installGlobalPointerDownMonitor(QObject *, std::function<void(const QPoint &)>)

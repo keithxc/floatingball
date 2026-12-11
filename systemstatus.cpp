@@ -166,6 +166,13 @@ void SystemStatusMonitor::pollSlowMetrics()
     refreshLinuxDnd();
     refreshLinuxPowerProfile();
     refreshLinuxBluetooth();
+#elif defined(Q_OS_WIN)
+    // Reopen the current default endpoint on each poll so device switches and
+    // disconnects cannot leave stale volume or availability in the control UI.
+    QPointer<SystemStatusMonitor> self(this);
+    DesktopActions::queryVolume([self](int pct, bool muted, bool ok) {
+        if (self) self->updateAudio(pct, muted, ok);
+    });
 #elif defined(Q_OS_MACOS)
     SystemStatusSnapshot next = m_snapshot;
     SystemStatusMac::populateSnapshot(&next);

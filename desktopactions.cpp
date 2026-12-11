@@ -1,5 +1,8 @@
 #include "desktopactions.h"
 #include "desktopactions_helpers.h"
+#ifdef Q_OS_WIN
+#include "windowsnative.h"
+#endif
 
 #include <QGuiApplication>
 #include <QProcess>
@@ -12,6 +15,24 @@
 #endif
 
 namespace DesktopActions {
+
+#ifdef Q_OS_WIN
+namespace {
+Outcome windowsAction(WindowsNative::Action action, const QString &label)
+{
+    const auto result = WindowsNative::sendAction(action);
+    switch (result) {
+    case WindowsNative::InputResult::Sent: return {true, label + QStringLiteral("：已请求")};
+    case WindowsNative::InputResult::InvalidTarget: return {false, QStringLiteral("请先选择目标窗口")};
+    case WindowsNative::InputResult::KeysHeld: return {false, QStringLiteral("请松开快捷键后重试")};
+    case WindowsNative::InputResult::Partial: return {false, label + QStringLiteral("：按键未完整发送")};
+    case WindowsNative::InputResult::Rejected:
+        return {false, label + QStringLiteral("：系统拒绝发送按键（目标可能以管理员运行）")};
+    }
+    return {false, label};
+}
+}
+#endif
 
 #ifdef Q_OS_MACOS
 Outcome macSendKeyChord(int virtualKey, bool cmd, bool ctrl, bool alt, bool shift, const QString &label);
@@ -105,6 +126,8 @@ Outcome navigateBack()
 #ifdef Q_OS_MACOS
     // kVK_ANSI_LeftBracket = 0x21 -> Cmd + [
     return macSendKeyChord(0x21, true, false, false, false, QStringLiteral("返回上一页"));
+#elif defined(Q_OS_WIN)
+    return windowsAction(WindowsNative::Action::Back, QStringLiteral("返回上一页"));
 #elif defined(Q_OS_LINUX)
     return linuxSendShortcut(QStringLiteral("alt"), QStringLiteral("Left"),
                              QStringLiteral("Alt+Left"), QStringLiteral("返回上一页"));
@@ -118,6 +141,8 @@ Outcome navigateForward()
 #ifdef Q_OS_MACOS
     // kVK_ANSI_RightBracket = 0x1E -> Cmd + ]
     return macSendKeyChord(0x1E, true, false, false, false, QStringLiteral("前进下一页"));
+#elif defined(Q_OS_WIN)
+    return windowsAction(WindowsNative::Action::Forward, QStringLiteral("前进下一页"));
 #elif defined(Q_OS_LINUX)
     return linuxSendShortcut(QStringLiteral("alt"), QStringLiteral("Right"),
                              QStringLiteral("Alt+Right"), QStringLiteral("前进下一页"));
@@ -130,6 +155,8 @@ Outcome showOverview()
 {
 #ifdef Q_OS_MACOS
     return macShowOverview();
+#elif defined(Q_OS_WIN)
+    return windowsAction(WindowsNative::Action::Overview, QStringLiteral("展开任务视图"));
 #elif defined(Q_OS_LINUX)
     if (invokeKWinShortcut({QStringLiteral("Overview"),
                             QStringLiteral("ExposeAll"),
@@ -146,6 +173,8 @@ Outcome showDesktop()
 {
 #ifdef Q_OS_MACOS
     return macShowDesktop();
+#elif defined(Q_OS_WIN)
+    return windowsAction(WindowsNative::Action::Desktop, QStringLiteral("显示桌面"));
 #elif defined(Q_OS_LINUX)
     if (invokeKWinShortcut({QStringLiteral("Show Desktop")})) {
         return {true, QStringLiteral("已请求显示桌面")};
@@ -161,6 +190,8 @@ Outcome nextTab()
 #ifdef Q_OS_MACOS
     // kVK_Tab = 0x30 -> Ctrl + Tab
     return macSendKeyChord(0x30, false, true, false, false, QStringLiteral("切换下一个标签"));
+#elif defined(Q_OS_WIN)
+    return windowsAction(WindowsNative::Action::NextTab, QStringLiteral("切换下一个标签"));
 #elif defined(Q_OS_LINUX)
     return linuxSendShortcut(QStringLiteral("ctrl"), QStringLiteral("Tab"),
                              QStringLiteral("ctrl+Tab"), QStringLiteral("切换下一个标签"));
@@ -174,6 +205,8 @@ Outcome closeActiveWindow()
 #ifdef Q_OS_MACOS
     // kVK_ANSI_W = 0x0D -> Cmd + W
     return macSendKeyChord(0x0D, true, false, false, false, QStringLiteral("关闭当前标签 / 窗口"));
+#elif defined(Q_OS_WIN)
+    return windowsAction(WindowsNative::Action::Close, QStringLiteral("关闭当前窗口"));
 #elif defined(Q_OS_LINUX)
     if (invokeKWinShortcut({QStringLiteral("Window Close")}, [] {
             const auto outcome = linuxSendShortcut(QStringLiteral("ctrl"), QStringLiteral("w"),
@@ -194,6 +227,8 @@ Outcome minimizeActiveWindow()
 #ifdef Q_OS_MACOS
     // kVK_ANSI_M = 0x2E -> Cmd + M
     return macSendKeyChord(0x2E, true, false, false, false, QStringLiteral("最小化当前窗口"));
+#elif defined(Q_OS_WIN)
+    return windowsAction(WindowsNative::Action::Minimize, QStringLiteral("最小化当前窗口"));
 #elif defined(Q_OS_LINUX)
     if (invokeKWinShortcut({QStringLiteral("Window Minimize")})) {
         return {true, QStringLiteral("已请求最小化当前窗口")};
@@ -209,6 +244,8 @@ Outcome toggleFullscreenActiveWindow()
 #ifdef Q_OS_MACOS
     // kVK_ANSI_F = 0x03 -> Ctrl + Cmd + F
     return macSendKeyChord(0x03, true, true, false, false, QStringLiteral("切换全屏窗口"));
+#elif defined(Q_OS_WIN)
+    return windowsAction(WindowsNative::Action::ToggleMaximize, QStringLiteral("切换窗口最大化"));
 #elif defined(Q_OS_LINUX)
     if (invokeKWinShortcut({QStringLiteral("Window Maximize"), QStringLiteral("Window Fullscreen")})) {
         return {true, QStringLiteral("已请求切换窗口最大化")};
@@ -224,6 +261,8 @@ Outcome copySelection()
 #ifdef Q_OS_MACOS
     // kVK_ANSI_C = 0x08 -> Cmd + C
     return macSendKeyChord(0x08, true, false, false, false, QStringLiteral("复制所选内容"));
+#elif defined(Q_OS_WIN)
+    return windowsAction(WindowsNative::Action::Copy, QStringLiteral("复制所选内容"));
 #elif defined(Q_OS_LINUX)
     return linuxSendShortcut(QStringLiteral("ctrl"), QStringLiteral("c"),
                              QStringLiteral("ctrl+c"), QStringLiteral("复制所选内容"));
@@ -237,6 +276,8 @@ Outcome pasteClipboard()
 #ifdef Q_OS_MACOS
     // kVK_ANSI_V = 0x09 -> Cmd + V
     return macSendKeyChord(0x09, true, false, false, false, QStringLiteral("已粘贴到当前窗口"));
+#elif defined(Q_OS_WIN)
+    return windowsAction(WindowsNative::Action::Paste, QStringLiteral("粘贴到当前窗口"));
 #elif defined(Q_OS_LINUX)
     return linuxSendShortcut(QStringLiteral("ctrl"), QStringLiteral("v"),
                              QStringLiteral("ctrl+v"), QStringLiteral("已粘贴到当前窗口"));
@@ -249,6 +290,8 @@ Outcome switchInputMethod()
 {
 #ifdef Q_OS_MACOS
     return macSwitchInputMethod();
+#elif defined(Q_OS_WIN)
+    return windowsAction(WindowsNative::Action::SwitchInput, QStringLiteral("切换输入法"));
 #elif defined(Q_OS_LINUX)
     const QString fcitx = QStandardPaths::findExecutable(QStringLiteral("fcitx5-remote"));
     if (!fcitx.isEmpty() && QProcess::startDetached(fcitx, {QStringLiteral("-t")})) {
@@ -265,6 +308,8 @@ Outcome toggleVirtualKeyboard()
 {
 #ifdef Q_OS_MACOS
     return macToggleVirtualKeyboard();
+#elif defined(Q_OS_WIN)
+    return windowsAction(WindowsNative::Action::VirtualKeyboard, QStringLiteral("切换屏幕键盘"));
 #elif defined(Q_OS_LINUX)
     for (const QString &candidate : {QStringLiteral("qtvirtualkeyboard"), QStringLiteral("onboard"), QStringLiteral("maliit-keyboard")}) {
         const QString exe = QStandardPaths::findExecutable(candidate);

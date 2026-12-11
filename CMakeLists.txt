@@ -186,7 +186,11 @@ if(UNIX AND NOT APPLE)
 endif()
 
 if(WIN32)
-    target_link_libraries(floatingball-core PUBLIC shell32 ole32 uuid user32 gdi32)
+    target_sources(floatingball-core PRIVATE
+        windowsaudio.cpp windowsinput.cpp
+        windowssurface.cpp windowssurface_qt.cpp
+    )
+    target_link_libraries(floatingball-core PUBLIC shell32 ole32 uuid user32 gdi32 comctl32)
 endif()
 target_link_libraries(FloatingBall PRIVATE floatingball-core)
 
@@ -211,6 +215,11 @@ qt_finalize_executable(FloatingBall)
 option(FLOATINGBALL_BUILD_TESTS "Build touch radial, control center, launcher and platform checks" OFF)
 if(FLOATINGBALL_BUILD_TESTS)
     enable_testing()
+
+    add_executable(floatingball-windows-logic-test tests/windows/chord-volume-test.cpp)
+    set_target_properties(floatingball-windows-logic-test PROPERTIES AUTOMOC OFF AUTOUIC OFF AUTORCC OFF)
+    target_include_directories(floatingball-windows-logic-test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+    add_test(NAME windows-chords-and-volume COMMAND floatingball-windows-logic-test)
 
     add_executable(floatingball-instance-test tests/instance-test.cpp singleinstance.cpp)
     target_include_directories(floatingball-instance-test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
