@@ -20,7 +20,10 @@ Updated 2026-12-11. [Version history](CHANGELOG.md)
 - [x] Implement Win32 non-activation, navigation and window shortcuts, and volume and mute on the default audio endpoint.
 - [x] Run the macOS arm64 Release suite. All 21 CTest entries passed.
 - [x] Cross-compile a clean Windows x86_64 Release bundle with LLVM-MinGW. Verify imports for all 35 AMD64 PE files.
-- [ ] Run the candidate Release suite on Linux x86_64 (20 CTest entries) and check its staged install layout on pk4.
+- [x] Run the Linux x86_64 Release suite on pk4. All 20 CTest entries passed, including the offscreen layout checks at 1×, 1.5× and 2×.
+- [x] Verify the staged Linux desktop entry, eight icons and GPL license. Run the extracted portable tarball on pk4 and in an isolated filesystem with host glibc 2.44. The bundle requires glibc 2.43 or newer.
+- [x] Run all 20 Linux tests under AddressSanitizer and UndefinedBehaviorSanitizer with leak detection enabled. The suite passed after fixing scroll-area teardown. It exercises malformed IPC frames, capture argv round trips and extreme layout sizes.
+- [x] Add a manual candidate workflow that runs native CTest on each platform and records archive checksums and build provenance. [Release workflow](.github/workflows/release.yml)
 - [ ] Check non-activation, shortcut delivery, endpoint changes and custom recording commands on a physical Windows 11 system.
 - [ ] Exercise mixed-DPI drag handoff, edge docking and unplug/reconnect with physical touchscreens on macOS, KDE Wayland and Windows.
 - [ ] Sign, notarize and publish the macOS candidate for distribution.
