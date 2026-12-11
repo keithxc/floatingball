@@ -1,8 +1,12 @@
 #include "appdock.h"
 #include "appdock_kwin_p.h"
+#include "appdock_security_p.h"
+#include "appdock_kwin_script_p.h"
 
 #ifdef Q_OS_LINUX
 #include <QDBusConnection>
+#include <QDBusContext>
+#include <QDBusServiceWatcher>
 #include <QDBusMessage>
 #include <QDBusPendingCall>
 #include <QDBusPendingCallWatcher>
@@ -16,59 +20,17 @@
 namespace AppDockKWin {
 QString sanitizeKWinId(const QString &raw)
 {
-    QString out;
-    for (QChar ch : raw) {
-        if (ch.isLetterOrNumber() || ch == QLatin1Char('-') || ch == QLatin1Char('{') ||
-            ch == QLatin1Char('}') || ch == QLatin1Char('_'))
-            out.append(ch);
-    }
-    return out;
+    return AppDockInternal::validatedKWinId(raw);
 }
 
-void runOneShotKWinScript(const QString &pluginName, const QString &jsBody)
+bool runOneShotKWinScript(const QString &jsBody)
 {
-    const QString runtimeDir = QStandardPaths::writableLocation(QStandardPaths::RuntimeLocation);
-    const QString base = runtimeDir.isEmpty() ? QDir::tempPath() : runtimeDir;
-    const QString scriptPath = base + QLatin1Char('/') + pluginName + QStringLiteral(".js");
-    QFile f(scriptPath);
-    if (!f.open(QIODevice::WriteOnly | QIODevice::Truncate | QIODevice::Text)) return;
-    f.write(jsBody.toUtf8());
-    f.close();
-
-    auto bus = QDBusConnection::sessionBus();
-    auto unload = QDBusMessage::createMethodCall(
-        QStringLiteral("org.kde.KWin"), QStringLiteral("/Scripting"),
-        QStringLiteral("org.kde.kwin.Scripting"), QStringLiteral("unloadScript"));
-    unload.setArguments({pluginName});
-    auto *uw = new QDBusPendingCallWatcher(bus.asyncCall(unload, 400));
-    QObject::connect(uw, &QDBusPendingCallWatcher::finished, uw, [uw, scriptPath, pluginName] {
-        uw->deleteLater();
-        auto b = QDBusConnection::sessionBus();
-        auto load = QDBusMessage::createMethodCall(
-            QStringLiteral("org.kde.KWin"), QStringLiteral("/Scripting"),
-            QStringLiteral("org.kde.kwin.Scripting"), QStringLiteral("loadScript"));
-        load.setArguments({scriptPath, pluginName});
-        auto *w = new QDBusPendingCallWatcher(b.asyncCall(load, 500));
-        QObject::connect(w, &QDBusPendingCallWatcher::finished, w, [w, pluginName] {
-            w->deleteLater();
-            auto b2 = QDBusConnection::sessionBus();
-            auto startMsg = QDBusMessage::createMethodCall(
-                QStringLiteral("org.kde.KWin"), QStringLiteral("/Scripting"),
-                QStringLiteral("org.kde.kwin.Scripting"), QStringLiteral("start"));
-            b2.asyncCall(startMsg, 400);
-            QTimer::singleShot(350, [pluginName] {
-                auto ul = QDBusMessage::createMethodCall(
-                    QStringLiteral("org.kde.KWin"), QStringLiteral("/Scripting"),
-                    QStringLiteral("org.kde.kwin.Scripting"), QStringLiteral("unloadScript"));
-                ul.setArguments({pluginName});
-                QDBusConnection::sessionBus().asyncCall(ul, 400);
-            });
-        });
-    });
+    return ScriptRegistration::start(compositorOwner(), jsBody, QCoreApplication::instance(), true) != nullptr;
 }
+
 } // namespace AppDockKWin
 
-class KWinBridgeReceiver final : public QObject {
+class KWinBridgeReceiver final : public QObject, protected QDBusContext {
     Q_OBJECT
     Q_CLASSINFO("D-Bus Interface", "dev.floatingball.KWinBridge")
 public:
@@ -78,16 +40,37 @@ public:
         : QObject(parent), m_cb(std::move(cb)), m_summaryCb(std::move(summaryCb))
     {
     }
+    void watchCompositor(const QString &body)
+    {
+        auto *watcher = new QDBusServiceWatcher(QStringLiteral("org.kde.KWin"),
+            QDBusConnection::sessionBus(), QDBusServiceWatcher::WatchForOwnerChange, this);
+        const auto bind = [this, body](const QString &peer) {
+            if (m_owner == peer) return;
+            delete m_script.data();
+            m_owner = peer;
+            m_script = AppDockKWin::ScriptRegistration::start(peer, body, this, false);
+            if (peer.isEmpty() && m_cb) m_cb(QStringLiteral("[]"));
+        };
+        connect(watcher, &QDBusServiceWatcher::serviceOwnerChanged, this,
+                [bind](const QString &, const QString &, const QString &peer) { bind(peer); });
+        bind(AppDockKWin::compositorOwner());
+    }
 public slots:
     Q_SCRIPTABLE void publishWindows(const QString &json)
     {
+        if (!calledFromDBus() || !AppDockKWin::authenticatedPublisher(m_owner, message().service())) return;
         if (m_cb) m_cb(json);
     }
     Q_SCRIPTABLE QString liveWindowSummary() const
     {
+        // Window titles belong to the compositor session. Export them only when
+        // the user explicitly enables this diagnostic for a support session.
+        if (qgetenv("FLOATINGBALL_KWIN_DIAGNOSTICS") != "1") return {};
         return m_summaryCb ? m_summaryCb() : QString();
     }
 private:
+    QString m_owner;
+    QPointer<AppDockKWin::ScriptRegistration> m_script;
     std::function<void(const QString &)> m_cb;
     std::function<QString()> m_summaryCb;
 };
@@ -99,7 +82,7 @@ void AppDockModel::initKWinBridge()
     if (!bus.isConnected()) return;
 
     QPointer<AppDockModel> self(this);
-    m_kwinAdaptor = new KWinBridgeReceiver([self](const QString &json) {
+    auto *receiver = new KWinBridgeReceiver([self](const QString &json) {
         if (!self) return;
         self->processKWinWindowPayload(json);
     }, [self]() -> QString {
@@ -118,13 +101,19 @@ void AppDockModel::initKWinBridge()
             .arg(lines.join(QLatin1Char('\n')));
     }, this);
 
-    bus.registerService(QStringLiteral("dev.floatingball.KWinBridge"));
-    bus.registerObject(QStringLiteral("/Windows"), QStringLiteral("dev.floatingball.KWinBridge"),
-                       m_kwinAdaptor, QDBusConnection::ExportScriptableSlots);
-
-    const QString runtimeDir = QStandardPaths::writableLocation(QStandardPaths::RuntimeLocation);
-    const QString base = runtimeDir.isEmpty() ? QDir::tempPath() : runtimeDir;
-    m_kwinBridgeScriptPath = base + QStringLiteral("/floatingball-kwin-bridge.js");
+    m_kwinAdaptor = receiver;
+    if (!bus.registerService(QStringLiteral("dev.floatingball.KWinBridge"))) {
+        delete m_kwinAdaptor;
+        m_kwinAdaptor = nullptr;
+        return;
+    }
+    if (!bus.registerObject(QStringLiteral("/Windows"), QStringLiteral("dev.floatingball.KWinBridge"),
+                       m_kwinAdaptor, QDBusConnection::ExportScriptableSlots)) {
+        bus.unregisterService(QStringLiteral("dev.floatingball.KWinBridge"));
+        delete m_kwinAdaptor;
+        m_kwinAdaptor = nullptr;
+        return;
+    }
 
     static const char *kBridgeScript = R"JS(
 function fbHookWindow(w) {
@@ -146,19 +135,19 @@ function fbPublishWindows() {
     var wins = workspace.windowList();
     var active = workspace.activeWindow;
     var activeFs = !!(active && active.normalWindow && !active.skipTaskbar && active.fullScreen);
-    for (var i = 0; i < wins.length; ++i) {
+    for (var i = 0; i < wins.length && out.length < 256; ++i) {
         var w = wins[i];
         if (!w || !w.normalWindow || w.skipTaskbar || w.specialWindow) continue;
         fbHookWindow(w);
-        var cls = String(w.resourceClass || "");
+        var cls = String(w.resourceClass || "").slice(0, 1024);
         if (cls.toLowerCase().indexOf("floatingball") !== -1) continue;
         out.push({
             id: String(w.internalId),
             pid: Number(w.pid || 0),
             iconRev: Number(w.__fbIconRev || 0),
-            desktopFile: String(w.desktopFileName || ""),
+            desktopFile: String(w.desktopFileName || "").slice(0, 1024),
             resourceClass: cls,
-            caption: String(w.caption || ""),
+            caption: String(w.caption || "").slice(0, 1024),
             active: (w === active),
             minimized: !!w.minimized,
             demandsAttention: !!w.demandsAttention
@@ -177,33 +166,7 @@ workspace.windowActivated.connect(fbPublishWindows);
 fbPublishWindows();
 )JS";
 
-    QFile f(m_kwinBridgeScriptPath);
-    if (!f.open(QIODevice::WriteOnly | QIODevice::Truncate | QIODevice::Text)) return;
-    f.write(kBridgeScript);
-    f.close();
-
-    const QString pluginName = QStringLiteral("floatingball_window_bridge");
-    auto unload = QDBusMessage::createMethodCall(
-        QStringLiteral("org.kde.KWin"), QStringLiteral("/Scripting"),
-        QStringLiteral("org.kde.kwin.Scripting"), QStringLiteral("unloadScript"));
-    unload.setArguments({pluginName});
-    auto *uw = new QDBusPendingCallWatcher(bus.asyncCall(unload, 500), this);
-    connect(uw, &QDBusPendingCallWatcher::finished, this, [this, uw, pluginName] {
-        uw->deleteLater();
-        auto b = QDBusConnection::sessionBus();
-        auto load = QDBusMessage::createMethodCall(
-            QStringLiteral("org.kde.KWin"), QStringLiteral("/Scripting"),
-            QStringLiteral("org.kde.kwin.Scripting"), QStringLiteral("loadScript"));
-        load.setArguments({m_kwinBridgeScriptPath, pluginName});
-        auto *w = new QDBusPendingCallWatcher(b.asyncCall(load, 600), this);
-        connect(w, &QDBusPendingCallWatcher::finished, this, [w] {
-            w->deleteLater();
-            auto startMsg = QDBusMessage::createMethodCall(
-                QStringLiteral("org.kde.KWin"), QStringLiteral("/Scripting"),
-                QStringLiteral("org.kde.kwin.Scripting"), QStringLiteral("start"));
-            QDBusConnection::sessionBus().asyncCall(startMsg, 400);
-        });
-    });
+    receiver->watchCompositor(QString::fromUtf8(kBridgeScript));
 }
 
 void AppDockModel::teardownKWinBridge()
@@ -211,14 +174,10 @@ void AppDockModel::teardownKWinBridge()
     if (!m_kwinAdaptor) return;
     auto bus = QDBusConnection::sessionBus();
     if (bus.isConnected()) {
-        auto unload = QDBusMessage::createMethodCall(
-            QStringLiteral("org.kde.KWin"), QStringLiteral("/Scripting"),
-            QStringLiteral("org.kde.kwin.Scripting"), QStringLiteral("unloadScript"));
-        unload.setArguments({QStringLiteral("floatingball_window_bridge")});
-        bus.asyncCall(unload, 300);
         bus.unregisterObject(QStringLiteral("/Windows"));
         bus.unregisterService(QStringLiteral("dev.floatingball.KWinBridge"));
     }
+    delete m_kwinAdaptor;
     m_kwinAdaptor = nullptr;
 }
 

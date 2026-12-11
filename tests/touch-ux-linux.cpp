@@ -2,6 +2,7 @@
 
 #ifdef Q_OS_LINUX
 
+#include "appdock_kwin_script_p.h"
 #include "desktopactions.h"
 #include "floatingball.h"
 
@@ -15,6 +16,11 @@
 namespace TouchUxTest {
 void runLinuxIntegrationSuite(FloatingBall &ball, const QTemporaryDir &temp)
 {
+    check(AppDockKWin::authenticatedPublisher(QStringLiteral(":1.12"), QStringLiteral(":1.12")) &&
+              !AppDockKWin::authenticatedPublisher(QStringLiteral(":1.12"), QStringLiteral(":1.45")) &&
+              !AppDockKWin::authenticatedPublisher(QString(), QString()),
+          "window bridge accepts only the compositor's bound unique bus identity");
+
     // ------------------------------------------------------------------------
     // 12. Linux Detached App Launch cgroup Isolation (systemd-run app.slice)
     // ------------------------------------------------------------------------
@@ -200,6 +206,25 @@ void runLinuxIntegrationSuite(FloatingBall &ball, const QTemporaryDir &temp)
               "VirtualBoxVM Windows VM receives its live X11 _NET_WM_ICON while clustering with VirtualBox");
         check(notepad.id == QLatin1String("notepad") && notepad.name == QLatin1String("Scratchpad"),
               "unrelated desktopFile 'notepad' does not false-match short 'note.desktop'");
+
+        check(notepad.launchTarget.isEmpty() && !ball.dockModel()->launchFresh(notepad).ok,
+              "a window without a catalog match cannot launch its desktop metadata");
+        DockAppEntry unresolved = mgr;
+        unresolved.windowId = QStringLiteral("invalid window");
+        // A benign target that would launch successfully if treated as a command.
+        unresolved.launchTarget = QStringLiteral("/bin/sh -c true");
+        check(!ball.dockModel()->activateOrLaunch(unresolved).ok,
+              "a malformed window identity ends an activation request");
+        unresolved.windowId.clear();
+        check(!ball.dockModel()->activateOrLaunch(unresolved).ok,
+              "a missing identity on a running window cannot fall through to launch");
+        for (const QString &invalid : {QString(1024 * 1024 + 1, QLatin1Char(' ')),
+                                       QStringLiteral("{\"windows\":{}}"),
+                                       QStringLiteral("[") + QStringLiteral("{},").repeated(256) + QStringLiteral("{}]")}) {
+            ball.dockModel()->applyKWinWindowPayloadForTest(invalid);
+            check(ball.dockModel()->openWindows().size() == 3,
+                  "an invalid or over-budget window snapshot preserves previous state");
+        }
 
         const int callsAfterFirst = x11Calls;
         ball.dockModel()->applyKWinWindowPayloadForTest(payload);

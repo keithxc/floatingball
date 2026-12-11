@@ -8,9 +8,17 @@
 #include <QElapsedTimer>
 #include <QFile>
 #include <QFileInfo>
+#include <QHash>
+#include <QLocale>
 #include <QSet>
 #include <QStandardPaths>
-#include <QTextStream>
+#include <QDirIterator>
+#include <QCryptographicHash>
+#ifdef Q_OS_UNIX
+#include <fcntl.h>
+#include <sys/stat.h>
+#include <unistd.h>
+#endif
 
 namespace AppDockDesktop {
 using AppDockIcons::clearLinuxIconCache;
@@ -28,30 +36,68 @@ static QString stripExecFieldCodes(QString exec)
     return exec.simplified();
 }
 
+// Desktop Entry Specification: the message locale is lang_COUNTRY.ENCODING@modifier.
+// Encoding is ignored. A country-only match takes precedence over a modifier-only one.
+static QString desktopMessageLocale()
+{
+    for (const char *variable : {"LC_ALL", "LC_MESSAGES", "LANG"}) {
+        const QString value = qEnvironmentVariable(variable);
+        if (!value.isEmpty()) return value;
+    }
+    return QLocale().name();
+}
+
+static QStringList desktopLocaleKeys()
+{
+    const QString locale = desktopMessageLocale();
+    const QString region = locale.section(QLatin1Char('@'), 0, 0).section(QLatin1Char('.'), 0, 0);
+    const QString language = region.section(QLatin1Char('_'), 0, 0);
+    if (language.isEmpty() || language == QLatin1String("C") || language == QLatin1String("POSIX"))
+        return {};
+    const QString modifier = locale.section(QLatin1Char('@'), 1);
+    QStringList keys;
+    if (!modifier.isEmpty()) keys.append(region + QLatin1Char('@') + modifier);
+    keys.append(region);
+    if (!modifier.isEmpty()) keys.append(language + QLatin1Char('@') + modifier);
+    keys.append(language);
+    keys.removeDuplicates();
+    return keys;
+}
+
 bool parseDesktopFile(const QString &path, DesktopFileInfo *out, bool *explicitlyHiddenOut)
 {
     if (explicitlyHiddenOut) *explicitlyHiddenOut = false;
+    if (!out) return false;
     QFile f(path);
-    if (!f.open(QIODevice::ReadOnly | QIODevice::Text)) return false;
-    QTextStream in(&f);
+#ifdef Q_OS_UNIX
+    const int fd = ::open(QFile::encodeName(path).constData(), O_RDONLY | O_NONBLOCK | O_CLOEXEC);
+    if (fd < 0) return false;
+    struct stat st{};
+    if (::fstat(fd, &st) != 0 || !S_ISREG(st.st_mode)) { ::close(fd); return false; }
+    if (!f.open(fd, QIODevice::ReadOnly, QFileDevice::AutoCloseHandle)) { ::close(fd); return false; }
+#else
+    if (!QFileInfo(path).isFile() || !f.open(QIODevice::ReadOnly)) return false;
+#endif
+    constexpr qint64 maxBytes = 256 * 1024;
+    constexpr qint64 maxLine = 16 * 1024;
+    if (f.size() > maxBytes) return false;
+    qint64 consumed = 0;
     bool inDesktopEntry = false;
     bool noDisplay = false;
     bool hidden = false;
     QString type;
-    QString name;
-    QString zhName;
-    QString genericName;
-    QString zhGenericName;
-    QString keywords;
-    QString zhKeywords;
+    QHash<QString, QString> labels;
     QString categoriesRaw;
     QString exec;
     QString workingDir;
     QString icon;
     QString wmClass;
 
-    while (!in.atEnd()) {
-        const QString line = in.readLine().trimmed();
+    while (!f.atEnd()) {
+        const QByteArray raw = f.readLine(maxLine + 2);
+        consumed += raw.size();
+        if (raw.isEmpty() || raw.size() > maxLine || consumed > maxBytes || f.error() != QFileDevice::NoError) return false;
+        const QString line = QString::fromUtf8(raw).trimmed();
         if (line.isEmpty() || line.startsWith(QLatin1Char('#'))) continue;
         if (line.startsWith(QLatin1Char('['))) {
             inDesktopEntry = (line == QLatin1String("[Desktop Entry]"));
@@ -65,12 +111,10 @@ bool parseDesktopFile(const QString &path, DesktopFileInfo *out, bool *explicitl
         if (key == QLatin1String("Type")) type = val;
         else if (key == QLatin1String("NoDisplay")) noDisplay = (val == QLatin1String("true"));
         else if (key == QLatin1String("Hidden")) hidden = (val == QLatin1String("true"));
-        else if (key == QLatin1String("Name")) name = val;
-        else if (key == QLatin1String("Name[zh_CN]")) zhName = val;
-        else if (key == QLatin1String("GenericName")) genericName = val;
-        else if (key == QLatin1String("GenericName[zh_CN]")) zhGenericName = val;
-        else if (key == QLatin1String("Keywords")) keywords = val;
-        else if (key == QLatin1String("Keywords[zh_CN]")) zhKeywords = val;
+        else if (key == QLatin1String("Name") || key.startsWith(QLatin1String("Name[")) ||
+                 key == QLatin1String("GenericName") || key.startsWith(QLatin1String("GenericName[")) ||
+                 key == QLatin1String("Keywords") || key.startsWith(QLatin1String("Keywords[")))
+            labels.insert(key, val);
         else if (key == QLatin1String("Categories")) categoriesRaw = val;
         else if (key == QLatin1String("Exec")) exec = val;
         else if (key == QLatin1String("Path")) workingDir = val;
@@ -84,20 +128,27 @@ bool parseDesktopFile(const QString &path, DesktopFileInfo *out, bool *explicitl
     }
     if (type != QLatin1String("Application") || exec.isEmpty())
         return false;
-    const QString displayName = !zhName.isEmpty() ? zhName : name;
+    const QStringList locales = desktopLocaleKeys();
+    const auto localized = [&](const QString &key) {
+        for (const QString &locale : locales) {
+            const auto found = labels.constFind(key + QLatin1Char('[') + locale + QLatin1Char(']'));
+            if (found != labels.cend() && !found.value().isEmpty()) return found.value();
+        }
+        return labels.value(key);
+    };
+    const QString displayName = localized(QStringLiteral("Name"));
     if (displayName.isEmpty()) return false;
     if (displayName.compare(QStringLiteral("FloatingBall"), Qt::CaseInsensitive) == 0)
         return false;
 
     out->id = QFileInfo(path).completeBaseName();
     out->name = displayName;
-    out->genericName = !zhGenericName.isEmpty() ? zhGenericName : genericName;
-    QStringList kwParts;
-    if (!name.isEmpty() && name != displayName) kwParts.append(name);
-    if (!genericName.isEmpty()) kwParts.append(genericName);
-    if (!zhGenericName.isEmpty()) kwParts.append(zhGenericName);
-    if (!keywords.isEmpty()) kwParts.append(keywords);
-    if (!zhKeywords.isEmpty()) kwParts.append(zhKeywords);
+    out->genericName = localized(QStringLiteral("GenericName"));
+    QStringList kwParts{labels.value(QStringLiteral("Name")), labels.value(QStringLiteral("GenericName")),
+                        out->genericName, labels.value(QStringLiteral("Keywords")), localized(QStringLiteral("Keywords"))};
+    kwParts.removeAll(displayName);
+    kwParts.removeAll(QString());
+    kwParts.removeDuplicates();
     out->keywords = kwParts.join(QLatin1Char(' '));
     out->categories = categoriesRaw.split(QLatin1Char(';'), Qt::SkipEmptyParts);
     out->execCmd = stripExecFieldCodes(exec);
@@ -147,44 +198,54 @@ QStringList linuxDesktopDirs()
 //   even though /nix/store directory mtimes are fixed at 1970-01-01.
 // - Mutable directories (e.g. ~/.local/share/applications, Flatpak exports)
 //   also fingerprint their *.desktop filenames, resolved targets, sizes, and mtimes.
-static QString linuxDesktopCatalogFingerprint()
+static QString linuxDesktopCatalogFingerprint(bool *complete)
 {
-    QStringList parts;
+    *complete = true;
+    QCryptographicHash hash(QCryptographicHash::Sha256);
+    hash.addData(desktopMessageLocale().toUtf8());
+    QElapsedTimer deadline;
+    deadline.start();
+    int visited = 0;
     for (const QString &dirPath : linuxDesktopDirs()) {
         QFileInfo di(dirPath);
-        if (!di.exists() || !di.isDir()) {
-            parts.append(dirPath + QStringLiteral("|0"));
-            continue;
-        }
-        const QString canonical = di.canonicalFilePath();
-        const qint64 dirMtime = di.lastModified().toMSecsSinceEpoch();
-        parts.append(QStringLiteral("%1|1|%2|%3").arg(dirPath, canonical).arg(dirMtime));
-
-        if (!canonical.startsWith(QLatin1String("/nix/store/"))) {
-            QDir dir(dirPath);
-            const QFileInfoList files = dir.entryInfoList(
-                {QStringLiteral("*.desktop")}, QDir::Files | QDir::NoDotAndDotDot, QDir::Name);
-            for (const QFileInfo &fi : files) {
-                parts.append(QStringLiteral("%1=%2:%3:%4")
-                                 .arg(fi.fileName(), fi.canonicalFilePath())
-                                 .arg(fi.size())
-                                 .arg(fi.lastModified().toMSecsSinceEpoch()));
-            }
+        hash.addData((dirPath + QLatin1Char('|') + di.canonicalFilePath() +
+                      QString::number(di.lastModified().toMSecsSinceEpoch())).toUtf8());
+        if (di.canonicalFilePath().startsWith(QLatin1String("/nix/store/"))) continue;
+        QDirIterator it(dirPath, QDir::AllEntries | QDir::NoDotAndDotDot);
+        while (it.hasNext()) {
+            if (++visited > 4096 || deadline.elapsed() > 300) { *complete = false; return {}; }
+            it.next();
+            if (!it.fileName().endsWith(QLatin1String(".desktop"))) continue;
+            const QFileInfo fi = it.fileInfo();
+            hash.addData((fi.fileName() + QLatin1Char('|') + fi.canonicalFilePath() +
+                          QStringLiteral("|%1|%2\n").arg(fi.size()).arg(fi.lastModified().toMSecsSinceEpoch())).toUtf8());
         }
     }
-    return parts.join(QLatin1Char('\n'));
+    return QString::fromLatin1(hash.result().toHex());
 }
 
-static QList<DesktopFileInfo> scanLinuxDesktopFiles(int maxCount)
+static QList<DesktopFileInfo> scanLinuxDesktopFiles(int maxCount, bool *complete)
 {
+    *complete = true;
     QList<DesktopFileInfo> results;
     QSet<QString> seenNames;
+    QElapsedTimer deadline;
+    deadline.start();
+    int visited = 0;
+    qint64 bytes = 0;
     for (const QString &dirPath : linuxDesktopDirs()) {
-        QDir dir(dirPath);
-        if (!dir.exists()) continue;
-        const QFileInfoList files = dir.entryInfoList({QStringLiteral("*.desktop")}, QDir::Files, QDir::Name);
-        for (const QFileInfo &fi : files) {
-            if (results.size() >= maxCount) return results;
+        QDirIterator it(dirPath, QDir::AllEntries | QDir::NoDotAndDotDot);
+        while (it.hasNext()) {
+            if (++visited > 4096 || results.size() >= maxCount || deadline.elapsed() > 300) {
+                *complete = false;
+                return results;
+            }
+            it.next();
+            if (!it.fileName().endsWith(QLatin1String(".desktop"))) continue;
+            const QFileInfo fi = it.fileInfo();
+            if (!fi.isFile()) continue;
+            bytes += qMin<qint64>(qMax<qint64>(0, fi.size()), 256 * 1024);
+            if (bytes > 16 * 1024 * 1024) { *complete = false; return results; }
             const QString dedupKey = fi.completeBaseName().toLower();
             if (seenNames.contains(dedupKey)) continue;
             DesktopFileInfo info;
@@ -216,17 +277,19 @@ static LinuxDesktopCatalogState &linuxDesktopCatalogState()
 bool refreshLinuxDesktopCatalog(bool forceCheck)
 {
     LinuxDesktopCatalogState &st = linuxDesktopCatalogState();
-    if (!forceCheck && st.initialized && st.lastCheck.isValid() && st.lastCheck.elapsed() < 1500) {
+    if (!forceCheck && st.lastCheck.isValid() && st.lastCheck.elapsed() < 1500) {
         return false;
     }
-    const QString fp = linuxDesktopCatalogFingerprint();
+    bool fingerprintComplete = false;
+    const QString fp = linuxDesktopCatalogFingerprint(&fingerprintComplete);
     st.lastCheck.restart();
-    if (st.initialized && fp == st.fingerprint) {
+    if (fingerprintComplete && st.initialized && fp == st.fingerprint) {
         return false;
     }
-    st.catalog = scanLinuxDesktopFiles(1024);
+    bool scanComplete = false;
+    st.catalog = scanLinuxDesktopFiles(1024, &scanComplete);
     st.fingerprint = fp;
-    st.initialized = true;
+    st.initialized = fingerprintComplete && scanComplete;
     clearLinuxIconCache();
     ensureLinuxIconThemeConfigured(true);
     return true;
@@ -374,6 +437,7 @@ void setSearchDirsForTest(const QStringList &dirs)
 {
     hasTestDesktopSearchDirs() = true;
     testDesktopSearchDirs() = dirs;
+    linuxDesktopCatalogState().lastCheck.invalidate();
     linuxDesktopCatalogState().initialized = false;
     linuxDesktopCatalogState().fingerprint.clear();
 }
@@ -382,6 +446,7 @@ void clearSearchDirsForTest()
 {
     hasTestDesktopSearchDirs() = false;
     testDesktopSearchDirs().clear();
+    linuxDesktopCatalogState().lastCheck.invalidate();
     linuxDesktopCatalogState().initialized = false;
     linuxDesktopCatalogState().fingerprint.clear();
 }

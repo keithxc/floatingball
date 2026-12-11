@@ -2,6 +2,7 @@
 #include "systemstatus.h"
 
 #include <QGuiApplication>
+#include <QElapsedTimer>
 #include <QHash>
 #include <QMetaObject>
 #include <QPointer>
@@ -62,11 +63,20 @@ bool boolFromCF(CFTypeRef ref)
     return false;
 }
 
-bool axWindowIsFullscreen(AXUIElementRef win)
+AXError boundedAttribute(QElapsedTimer &budget, AXUIElementRef element,
+                         CFStringRef attribute, CFTypeRef *out)
+{
+    if (budget.elapsed() >= 350 || !element || CFGetTypeID(element) != AXUIElementGetTypeID())
+        return kAXErrorCannotComplete;
+    AXUIElementSetMessagingTimeout(element, 0.04f);
+    return AXUIElementCopyAttributeValue(element, attribute, out);
+}
+
+bool axWindowIsFullscreen(QElapsedTimer &budget, AXUIElementRef win)
 {
     if (!win) return false;
     CFTypeRef fsVal = nullptr;
-    if (AXUIElementCopyAttributeValue(win, CFSTR("AXFullScreen"), &fsVal) == kAXErrorSuccess && fsVal) {
+    if (boundedAttribute(budget, win, CFSTR("AXFullScreen"), &fsVal) == kAXErrorSuccess && fsVal) {
         const bool isFs = boolFromCF(fsVal);
         CFRelease(fsVal);
         return isFs;
@@ -80,11 +90,12 @@ bool cgRectCoversAnyScreen(const CGRect &bounds)
     uint32_t displayCount = 0;
     CGDirectDisplayID displays[16];
     if (CGGetOnlineDisplayList(16, displays, &displayCount) != kCGErrorSuccess) return false;
-    const CGPoint center = CGPointMake(CGRectGetMidX(bounds), CGRectGetMidY(bounds));
     for (uint32_t i = 0; i < displayCount; ++i) {
         const CGRect db = CGDisplayBounds(displays[i]);
-        if (!CGRectContainsPoint(db, center)) continue;
-        if (bounds.size.width >= db.size.width - 2.0 && bounds.size.height >= db.size.height - 2.0)
+        if (CGRectGetMinX(bounds) <= CGRectGetMinX(db) + 2.0 &&
+            CGRectGetMinY(bounds) <= CGRectGetMinY(db) + 2.0 &&
+            CGRectGetMaxX(bounds) >= CGRectGetMaxX(db) - 2.0 &&
+            CGRectGetMaxY(bounds) >= CGRectGetMaxY(db) - 2.0)
             return true;
     }
     return false;
@@ -169,9 +180,13 @@ RawScanResult scanLiveWindowsBlocking(bool useAccessibility)
             }
         }
 
+        const bool cgFullscreen = result.activeFullscreen;
+        QElapsedTimer budget;
+        budget.start();
         QSet<CGWindowID> seenWids;
         if (useAccessibility && AXIsProcessTrusted()) {
             for (pid_t pid : regularPids) {
+                if (budget.elapsed() >= 350) break;
                 const AppMeta &meta = appByPid[pid];
                 AXUIElementRef appEl = AXUIElementCreateApplication(pid);
                 if (!appEl) continue;
@@ -180,34 +195,38 @@ RawScanResult scanLiveWindowsBlocking(bool useAccessibility)
                 CGWindowID focusedWid = 0;
                 if (meta.isActive) {
                     CFTypeRef focRef = nullptr;
-                    if (AXUIElementCopyAttributeValue(appEl, kAXFocusedWindowAttribute, &focRef) != kAXErrorSuccess || !focRef)
-                        AXUIElementCopyAttributeValue(appEl, kAXMainWindowAttribute, &focRef);
+                    if (boundedAttribute(budget, appEl, kAXFocusedWindowAttribute, &focRef) != kAXErrorSuccess || !focRef)
+                        boundedAttribute(budget, appEl, kAXMainWindowAttribute, &focRef);
                     if (focRef) {
-                        if (axWindowIsFullscreen((AXUIElementRef)focRef)) result.activeFullscreen = true;
-                        if (_AXUIElementGetWindow) _AXUIElementGetWindow((AXUIElementRef)focRef, &focusedWid);
+                        if (axWindowIsFullscreen(budget, (AXUIElementRef)focRef)) result.activeFullscreen = true;
+                        if (budget.elapsed() < 350 && CFGetTypeID(focRef) == AXUIElementGetTypeID() &&
+                            _AXUIElementGetWindow)
+                            _AXUIElementGetWindow((AXUIElementRef)focRef, &focusedWid);
                         CFRelease(focRef);
                     }
                 }
 
                 CFTypeRef winsRef = nullptr;
-                if (AXUIElementCopyAttributeValue(appEl, kAXWindowsAttribute, &winsRef) == kAXErrorSuccess && winsRef) {
+                if (boundedAttribute(budget, appEl, kAXWindowsAttribute, &winsRef) == kAXErrorSuccess && winsRef) {
                     if (CFGetTypeID(winsRef) == CFArrayGetTypeID()) {
                         const CFIndex count = CFArrayGetCount((CFArrayRef)winsRef);
-                        for (CFIndex i = 0; i < count; ++i) {
+                        for (CFIndex i = 0; i < qMin<CFIndex>(count, 512) && budget.elapsed() < 350; ++i) {
                             AXUIElementRef w = (AXUIElementRef)CFArrayGetValueAtIndex((CFArrayRef)winsRef, i);
+                            if (!w || CFGetTypeID(w) != AXUIElementGetTypeID()) continue;
+                            AXUIElementSetMessagingTimeout(w, 0.04f);
                             CGWindowID wid = 0;
                             if (!w || !_AXUIElementGetWindow || _AXUIElementGetWindow(w, &wid) != kAXErrorSuccess ||
                                 wid == 0 || seenWids.contains(wid))
                                 continue;
 
                             CFTypeRef roleRef = nullptr;
-                            if (AXUIElementCopyAttributeValue(w, kAXRoleAttribute, &roleRef) == kAXErrorSuccess && roleRef) {
+                            if (boundedAttribute(budget, w, kAXRoleAttribute, &roleRef) == kAXErrorSuccess && roleRef) {
                                 const QString role = qStringFromCF(roleRef);
                                 CFRelease(roleRef);
                                 if (!role.isEmpty() && role != QLatin1String("AXWindow")) continue;
                             }
                             CFTypeRef subRef = nullptr;
-                            if (AXUIElementCopyAttributeValue(w, kAXSubroleAttribute, &subRef) == kAXErrorSuccess && subRef) {
+                            if (boundedAttribute(budget, w, kAXSubroleAttribute, &subRef) == kAXErrorSuccess && subRef) {
                                 const QString sub = qStringFromCF(subRef);
                                 CFRelease(subRef);
                                 if (!sub.isEmpty() && sub != QLatin1String("AXStandardWindow") &&
@@ -217,7 +236,7 @@ RawScanResult scanLiveWindowsBlocking(bool useAccessibility)
 
                             QString title;
                             CFTypeRef titleRef = nullptr;
-                            if (AXUIElementCopyAttributeValue(w, kAXTitleAttribute, &titleRef) == kAXErrorSuccess && titleRef) {
+                            if (boundedAttribute(budget, w, kAXTitleAttribute, &titleRef) == kAXErrorSuccess && titleRef) {
                                 title = qStringFromCF(titleRef).trimmed();
                                 CFRelease(titleRef);
                             }
@@ -225,7 +244,7 @@ RawScanResult scanLiveWindowsBlocking(bool useAccessibility)
 
                             bool minimized = meta.isHidden;
                             CFTypeRef minRef = nullptr;
-                            if (AXUIElementCopyAttributeValue(w, kAXMinimizedAttribute, &minRef) == kAXErrorSuccess && minRef) {
+                            if (boundedAttribute(budget, w, kAXMinimizedAttribute, &minRef) == kAXErrorSuccess && minRef) {
                                 minimized = minimized || boolFromCF(minRef);
                                 CFRelease(minRef);
                             }
@@ -244,6 +263,11 @@ RawScanResult scanLiveWindowsBlocking(bool useAccessibility)
             }
         }
 
+        if (budget.elapsed() >= 350) {
+            result.windows.clear();
+            seenWids.clear();
+            result.activeFullscreen = cgFullscreen;
+        }
         bool frontAssigned = std::any_of(result.windows.begin(), result.windows.end(),
                                          [](const RawMacWindow &w) { return w.active; });
         for (const CgWinInfo &cw : cgWindows) {
@@ -294,27 +318,34 @@ struct WindowObserverPack {
     NSMutableArray *tokens = nil;
     QPointer<QTimer> pollTimer;
     std::atomic<bool> alive{true};
-    std::atomic<bool> scanInFlight{false};
+    bool scanInFlight = false; // Main queue only.
+    bool pending = false;
+    quint64 generation = 0;
 };
 
 void dispatchAsyncWindowScan(AppDockModel *model, const std::shared_ptr<WindowObserverPack> &pack)
 {
     if (!model || !pack || !pack->alive.load()) return;
-    bool expected = false;
-    if (!pack->scanInFlight.compare_exchange_strong(expected, true)) return;
+    if (pack->scanInFlight) { pack->pending = true; return; }
+    pack->scanInFlight = true;
+    const quint64 generation = pack->generation;
     QPointer<AppDockModel> guard(model);
     std::shared_ptr<WindowObserverPack> ref = pack;
     dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
         const RawScanResult scan = scanLiveWindowsBlocking(true);
-        if (guard && ref->alive.load()) {
-            QMetaObject::invokeMethod(guard, [guard, ref, scan]() {
-                ref->scanInFlight.store(false);
-                if (!guard || !ref->alive.load()) return;
+        // The main dispatch queue outlives all workers. Never dereference QPointer
+        // or obtain a receiver pointer on a worker during model teardown.
+        dispatch_async(dispatch_get_main_queue(), ^{
+            ref->scanInFlight = false;
+            if (!ref->alive.load() || !guard) return;
+            if (generation == ref->generation)
                 guard->applyMacWindowSnapshot(materializeEntriesOnGuiThread(scan.windows), scan.activeFullscreen);
-            }, Qt::QueuedConnection);
-        } else {
-            ref->scanInFlight.store(false);
-        }
+            if (!ref->alive.load() || !guard) return;
+            if (ref->pending || generation != ref->generation) {
+                ref->pending = false;
+                dispatchAsyncWindowScan(guard, ref);
+            }
+        });
     });
 }
 
@@ -353,6 +384,8 @@ void *installWorkspaceObservers(AppDockModel *model)
             id token = [nc addObserverForName:n object:nil queue:[NSOperationQueue mainQueue]
                                    usingBlock:^(NSNotification *note) {
                 if (!guard || !pack->alive.load()) return;
+                ++pack->generation;
+                pack->pending = pack->scanInFlight;
                 if ([note.name isEqualToString:NSWorkspaceDidActivateApplicationNotification]) {
                     NSRunningApplication *app = note.userInfo[NSWorkspaceApplicationKey];
                     if (app && app.activationPolicy == NSApplicationActivationPolicyRegular) {
@@ -404,10 +437,8 @@ void removeWorkspaceObservers(void *raw)
 
 void AppDockModel::applyMacWindowSnapshot(const QList<DockAppEntry> &windows, bool activeFullscreen)
 {
-    if (m_activeFullscreen != activeFullscreen) {
-        m_activeFullscreen = activeFullscreen;
-        emit activeFullscreenChanged(activeFullscreen);
-    }
+    const bool fullscreenChanged = m_activeFullscreen != activeFullscreen;
+    m_activeFullscreen = activeFullscreen;
 
     QSet<QString> pinnedSet;
     for (const QString &t : m_pinnedTargets) {
@@ -418,6 +449,9 @@ void AppDockModel::applyMacWindowSnapshot(const QList<DockAppEntry> &windows, bo
 
     QList<DockAppEntry> next = windows;
     QString activatedKey, activatedName, activatedId;
+    for (const DockAppEntry &e : next) {
+        if (e.active && !e.appKey.isEmpty()) m_notifiedAppKeys.remove(e.appKey);
+    }
     for (DockAppEntry &e : next) {
         QString norm = e.launchTarget.trimmed();
         while (norm.size() > 1 && norm.endsWith(QLatin1Char('/'))) norm.chop(1);
@@ -447,8 +481,15 @@ void AppDockModel::applyMacWindowSnapshot(const QList<DockAppEntry> &windows, bo
     const bool changed = !sameSnapshot();
     m_macRunningWindows = next;
     m_macWindowCacheReady = true;
-    if (!activatedKey.isEmpty() || !activatedName.isEmpty())
+    const QString identity = activatedKey;
+    const bool activationChanged = identity != m_macLastActivatedKey;
+    m_macLastActivatedKey = identity;
+    QPointer<AppDockModel> guard(this);
+    if (fullscreenChanged) emit activeFullscreenChanged(activeFullscreen);
+    if (!guard) return;
+    if (activationChanged && !identity.isEmpty())
         emit windowActivated(activatedKey, activatedName, activatedId);
+    if (!guard) return;
     if (changed) emit appsChanged();
 }
 
@@ -485,6 +526,10 @@ void AppDockModel::handleMacAppActivated(const QString &appKey, const QString &a
     clearIn(m_macRunningWindows);
     if (m_hasTestWindows) clearIn(m_testWindows);
 
-    emit windowActivated(key, appName, bundleId);
+    const bool activationChanged = key != m_macLastActivatedKey;
+    m_macLastActivatedKey = key;
+    QPointer<AppDockModel> guard(this);
+    if (activationChanged) emit windowActivated(key, appName, bundleId);
+    if (!guard) return;
     if (cleared) emit appsChanged();
 }

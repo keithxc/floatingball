@@ -45,8 +45,8 @@ DesktopActions::Outcome AppDockModel::toggleOrActivate(const DockAppEntry &entry
                 "  }"
                 "}"
                 "})();").arg(safeId);
-            runOneShotKWinScript(QStringLiteral("floatingball_min_win"), js);
-            return {true, QStringLiteral("✓ 已最小化 ") + entry.name};
+            if (!runOneShotKWinScript(js)) return {false, QStringLiteral("无法向 KWin 发送请求")};
+            return {true, QStringLiteral("已请求最小化 ") + entry.name};
         }
     }
     return activateOrLaunch(entry);
@@ -72,8 +72,8 @@ DesktopActions::Outcome AppDockModel::minimizeAllWindows() const
         "  }"
         "}"
         "})();");
-    runOneShotKWinScript(QStringLiteral("floatingball_min_all"), js);
-    return {true, QStringLiteral("✓ 已隐藏全部窗口，仅显示桌面")};
+    if (!runOneShotKWinScript(js)) return {false, QStringLiteral("无法向 KWin 发送请求")};
+    return {true, QStringLiteral("已请求显示桌面")};
 #else
     return DesktopActions::showDesktop();
 #endif
@@ -89,25 +89,24 @@ DesktopActions::Outcome AppDockModel::activateOrLaunch(const DockAppEntry &entry
     return AppDockMac::activateOrLaunch(entry);
 #else
 #ifdef Q_OS_LINUX
-    if (entry.running && !entry.windowId.isEmpty()) {
+    if (entry.running) {
         const QString safeId = sanitizeKWinId(entry.windowId);
-        if (!safeId.isEmpty()) {
-            const QString js = QStringLiteral(
-                "(function(){"
-                "var wins=workspace.windowList();"
-                "for(var i=0;i<wins.length;++i){"
-                "  var w=wins[i];"
-                "  if(w && String(w.internalId)==='%1'){"
-                "    if(w.desktops && w.desktops.length>0 && !w.onAllDesktops){workspace.currentDesktop=w.desktops[0];}"
-                "    w.minimized=false;"
-                "    workspace.activeWindow=w;"
-                "    break;"
-                "  }"
-                "}"
-                "})();").arg(safeId);
-            runOneShotKWinScript(QStringLiteral("floatingball_activate_win"), js);
-            return {true, QStringLiteral("✓ 已切换到 ") + entry.name};
-        }
+        if (safeId.isEmpty()) return {false, QStringLiteral("无法识别窗口")};
+        const QString js = QStringLiteral(
+            "(function(){"
+            "var wins=workspace.windowList();"
+            "for(var i=0;i<wins.length;++i){"
+            "  var w=wins[i];"
+            "  if(w && String(w.internalId)==='%1'){"
+            "    if(w.desktops && w.desktops.length>0 && !w.onAllDesktops){workspace.currentDesktop=w.desktops[0];}"
+            "    w.minimized=false;"
+            "    workspace.activeWindow=w;"
+            "    break;"
+            "  }"
+            "}"
+            "})();").arg(safeId);
+        if (!runOneShotKWinScript(js)) return {false, QStringLiteral("无法向 KWin 发送请求")};
+        return {true, QStringLiteral("已请求切换到 ") + entry.name};
     }
 #endif
     if (entry.launchTarget.endsWith(QLatin1String(".desktop"))) {
@@ -123,6 +122,7 @@ DesktopActions::Outcome AppDockModel::activateOrLaunch(const DockAppEntry &entry
                 return {true, QStringLiteral("✓ 已启动 ") + entry.name};
             }
         }
+        return {false, QStringLiteral("无法启动 ") + entry.name};
     }
     const QStringList args = QProcess::splitCommand(entry.launchTarget);
     if (!args.isEmpty() && DesktopActions::launchDetachedApp(args.first(), args.mid(1), entry.id))
@@ -194,7 +194,7 @@ DesktopActions::Outcome AppDockModel::quitApp(const DockAppEntry &entry)
                 const QString closedTitle = !m_testWindows[i].caption.isEmpty() ? m_testWindows[i].caption : m_testWindows[i].name;
                 m_testWindows.removeAt(i);
                 emit appsChanged();
-                return {true, QStringLiteral("✓ 已关闭 ") + closedTitle};
+                return {true, QStringLiteral("已请求关闭 ") + closedTitle};
             }
         }
         return {false, entry.name + QStringLiteral(" 当前未运行")};
@@ -217,8 +217,8 @@ DesktopActions::Outcome AppDockModel::quitApp(const DockAppEntry &entry)
                 "  if(w && String(w.internalId)==='%1'){w.closeWindow();break;}"
                 "}"
                 "})();").arg(safeId);
-            runOneShotKWinScript(QStringLiteral("floatingball_close_win"), js);
-            return {true, QStringLiteral("✓ 已关闭 ") + (!entry.caption.isEmpty() ? entry.caption : entry.name)};
+            if (!runOneShotKWinScript(js)) return {false, QStringLiteral("无法向 KWin 发送请求")};
+            return {true, QStringLiteral("已请求关闭 ") + (!entry.caption.isEmpty() ? entry.caption : entry.name)};
         }
     }
     return {false, entry.name + QStringLiteral(" 当前未运行")};

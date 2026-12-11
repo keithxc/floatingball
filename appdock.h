@@ -113,6 +113,7 @@ private:
     void *m_macObservers = nullptr;
     QList<DockAppEntry> m_macRunningWindows;
     bool m_macWindowCacheReady = false;
+    QString m_macLastActivatedKey;
 #elif defined(Q_OS_LINUX)
     struct CachedX11WindowIcon {
         int iconRev = -1;
@@ -130,7 +131,6 @@ private:
     QHash<QString, CachedX11WindowIcon> m_x11WindowIconCache;
     X11WindowIconProvider m_testX11IconProvider;
     QObject *m_kwinAdaptor = nullptr;
-    QString m_kwinBridgeScriptPath;
     QFileSystemWatcher *m_desktopWatcher = nullptr;
     QTimer *m_desktopWatchDebounce = nullptr;
 #endif

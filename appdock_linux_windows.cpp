@@ -1,4 +1,5 @@
 #include "appdock.h"
+#include "appdock_security_p.h"
 #include "appdock_desktop_p.h"
 #include "appdock_icons_p.h"
 #include "appdock_targets_p.h"
@@ -9,6 +10,7 @@
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QPointer>
 #include <utility>
 
 using namespace AppDockDesktop;
@@ -17,12 +19,15 @@ using AppDockInternal::normalizeTarget;
 
 void AppDockModel::processKWinWindowPayload(const QString &json)
 {
+    if (json.size() > 1024 * 1024) return;
     const QJsonDocument doc = QJsonDocument::fromJson(json.toUtf8());
     QJsonArray arr;
     bool activeFs = false;
     if (doc.isObject()) {
         const QJsonObject root = doc.object();
-        arr = root.value(QStringLiteral("windows")).toArray();
+        const auto windows = root.value(QStringLiteral("windows"));
+        if (!windows.isArray()) return;
+        arr = windows.toArray();
         activeFs = root.value(QStringLiteral("activeFullscreen")).toBool();
     } else if (doc.isArray()) {
         arr = doc.array();
@@ -30,10 +35,9 @@ void AppDockModel::processKWinWindowPayload(const QString &json)
         return;
     }
 
-    if (m_activeFullscreen != activeFs) {
-        m_activeFullscreen = activeFs;
-        emit activeFullscreenChanged(activeFs);
-    }
+    if (arr.size() > 256) return;
+    const bool fullscreenChanged = m_activeFullscreen != activeFs;
+    m_activeFullscreen = activeFs;
 
     QSet<QString> pinnedSet;
     for (const QString &t : m_pinnedTargets) pinnedSet.insert(normalizeTarget(t));
@@ -83,12 +87,13 @@ void AppDockModel::processKWinWindowPayload(const QString &json)
         const QString desktopFile = obj.value(QStringLiteral("desktopFile")).toString();
         const QString resClass = obj.value(QStringLiteral("resourceClass")).toString();
         const QString caption = obj.value(QStringLiteral("caption")).toString();
-        const quint32 pid = static_cast<quint32>(qMax(0.0, obj.value(QStringLiteral("pid")).toDouble()));
+        const quint32 pid = AppDockInternal::validatedWindowPid(obj.value(QStringLiteral("pid")).toDouble());
         const int iconRev = obj.value(QStringLiteral("iconRev")).toInt(0);
         const bool active = obj.value(QStringLiteral("active")).toBool();
         const bool minimized = obj.value(QStringLiteral("minimized")).toBool();
         const bool kwinAttention = obj.value(QStringLiteral("demandsAttention")).toBool();
-        if (winId.isEmpty()) continue;
+        if (AppDockInternal::validatedKWinId(winId).isEmpty() || seenWinIds.contains(winId) ||
+            desktopFile.size() > 4096 || resClass.size() > 1024 || caption.size() > 4096) continue;
         seenWinIds.insert(winId);
 
         bool exactDesktopMatch = false;
@@ -133,13 +138,14 @@ void AppDockModel::processKWinWindowPayload(const QString &json)
             entry.appKey = (!resClass.isEmpty() ? resClass : entry.id).toLower();
             entry.name = !caption.isEmpty() ? caption : (!resClass.isEmpty() ? resClass : QStringLiteral("窗口"));
             if (entry.name.size() > 26) entry.name = entry.name.left(25) + QStringLiteral("…");
-            entry.launchTarget = desktopFile;
+            // Window metadata identifies a client. Only a catalog match supplies
+            // a launch target for a fresh instance or a pinned entry.
             resolvedIcon = fetchCachedX11Icon(winId, pid, iconRev, desktopFile, resClass, caption);
             if (!resolvedIcon.isNull()) {
                 iconSource = QStringLiteral("x11");
             } else {
-                if (!desktopFile.isEmpty()) resolvedIcon = resolveLinuxIconOrNull(desktopFile);
-                if (resolvedIcon.isNull() && !resClass.isEmpty())
+                if (!desktopFile.isEmpty() && !desktopFile.contains(QLatin1Char('/'))) resolvedIcon = resolveLinuxIconOrNull(desktopFile);
+                if (resolvedIcon.isNull() && !resClass.isEmpty() && !resClass.contains(QLatin1Char('/')))
                     resolvedIcon = resolveLinuxIconOrNull(resClass.toLower());
                 if (!resolvedIcon.isNull()) iconSource = QStringLiteral("theme");
             }
@@ -170,9 +176,13 @@ void AppDockModel::processKWinWindowPayload(const QString &json)
 
     m_linuxRunningApps = live;
     m_linuxWindowIconSources = iconSources;
+    QPointer<AppDockModel> guard(this);
+    if (fullscreenChanged) emit activeFullscreenChanged(activeFs);
+    if (!guard) return;
     if (!activatedKey.isEmpty() || !activatedName.isEmpty()) {
         emit windowActivated(activatedKey, activatedName, activatedDesktop);
     }
+    if (!guard) return;
     emit appsChanged();
 }
 

@@ -14,7 +14,7 @@ namespace AppDockIcons {
 
 QIcon decodeNetWmIconData(const uint32_t *data, size_t count)
 {
-    if (!data || count < 3) return {};
+    if (!data || count < 3 || count > 1024 * 1024) return {};
     QMap<QPair<int, int>, QImage> bySize;
     size_t idx = 0;
     while (idx + 2 <= count) {
@@ -26,6 +26,7 @@ QIcon decodeNetWmIconData(const uint32_t *data, size_t count)
         if (pixels > count - idx) break;
 
         QImage img(static_cast<int>(w), static_cast<int>(h), QImage::Format_ARGB32);
+        if (img.isNull()) return {};
         bool hasVisiblePixel = false;
         for (uint32_t y = 0; y < h; ++y) {
             auto *dst = reinterpret_cast<QRgb *>(img.scanLine(static_cast<int>(y)));

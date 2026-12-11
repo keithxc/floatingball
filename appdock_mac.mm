@@ -5,6 +5,10 @@
 #include <QElapsedTimer>
 #include <QFileInfo>
 #include <QHash>
+#include <QCoreApplication>
+#include <QThread>
+#include <QDirIterator>
+#include <QCryptographicHash>
 #include <QImage>
 #include <QPixmap>
 #include <QSet>
@@ -15,8 +19,15 @@
 
 namespace AppDockMac {
 
+static bool onGuiThread()
+{
+    return QCoreApplication::instance() && QThread::currentThread() == QCoreApplication::instance()->thread();
+}
+
+
 QIcon iconFromNSImage(void *rawImage)
 {
+    if (!onGuiThread()) return {};
     NSImage *nsImage = (__bridge NSImage *)rawImage;
     if (!nsImage) return {};
     const int px = 96;
@@ -28,16 +39,17 @@ QIcon iconFromNSImage(void *rawImage)
     const size_t h = CGImageGetHeight(cgImg);
     if (w == 0 || h == 0) return {};
 
-    QImage img(static_cast<int>(w), static_cast<int>(h), QImage::Format_ARGB32_Premultiplied);
+    QImage img(px, px, QImage::Format_ARGB32_Premultiplied);
+    if (img.isNull()) return {};
     img.fill(Qt::transparent);
     CGColorSpaceRef cs = CGColorSpaceCreateDeviceRGB();
+    if (!cs) return {};
     CGContextRef ctx = CGBitmapContextCreate(
-        img.bits(), w, h, 8, img.bytesPerLine(), cs,
+        img.bits(), px, px, 8, img.bytesPerLine(), cs,
         kCGImageAlphaPremultipliedFirst | kCGBitmapByteOrder32Host);
-    if (ctx) {
-        CGContextDrawImage(ctx, CGRectMake(0, 0, w, h), cgImg);
-        CGContextRelease(ctx);
-    }
+    if (!ctx) { CGColorSpaceRelease(cs); return {}; }
+    CGContextDrawImage(ctx, CGRectMake(0, 0, px, px), cgImg);
+    CGContextRelease(ctx);
     CGColorSpaceRelease(cs);
     return QIcon(QPixmap::fromImage(img));
 }
@@ -50,27 +62,29 @@ QHash<QString, QIcon> &macIconCache()
 
 QIcon iconForPath(const QString &path)
 {
+    if (!onGuiThread()) return {};
     QHash<QString, QIcon> &cache = macIconCache();
     const auto it = cache.constFind(path);
     if (it != cache.constEnd()) return it.value();
     @autoreleasepool {
         NSImage *img = [[NSWorkspace sharedWorkspace] iconForFile:path.toNSString()];
         QIcon icon = iconFromNSImage((__bridge void *)img);
-        if (!icon.isNull()) cache.insert(path, icon);
+        if (!icon.isNull()) {
+            if (cache.size() >= 256) cache.erase(cache.begin());
+            cache.insert(path, icon);
+        }
         return icon;
     }
 }
 
 bool isSelfBundle(const QString &bundleId, const QString &name, const QString &path)
 {
-    if (bundleId == QLatin1String("dev.floatingball.FloatingBall") ||
-        bundleId.contains(QLatin1String("FloatingBall"), Qt::CaseInsensitive))
-        return true;
-    if (name.compare(QLatin1String("FloatingBall"), Qt::CaseInsensitive) == 0)
-        return true;
-    if (path.contains(QLatin1String("/FloatingBall.app"), Qt::CaseInsensitive))
-        return true;
-    return false;
+    Q_UNUSED(bundleId);
+    Q_UNUSED(name);
+    if (path.isEmpty()) return false;
+    const QString self = QString::fromNSString([NSBundle mainBundle].bundlePath);
+    const QString resolved = QFileInfo(path).canonicalFilePath();
+    return !resolved.isEmpty() && resolved == QFileInfo(self).canonicalFilePath();
 }
 
 namespace {
@@ -211,9 +225,11 @@ QStringList systemDockPinnedPaths()
     const QString finder = QStringLiteral("/System/Library/CoreServices/Finder.app");
     if (QFileInfo::exists(finder)) paths.append(finder);
 
+    bool validPreference = false;
     @autoreleasepool {
         CFPropertyListRef pref = CFPreferencesCopyAppValue(CFSTR("persistent-apps"), CFSTR("com.apple.dock"));
         if (pref && CFGetTypeID(pref) == CFArrayGetTypeID()) {
+            validPreference = true;
             NSArray *items = (__bridge NSArray *)pref;
             for (id item in items) {
                 if (![item isKindOfClass:[NSDictionary class]]) continue;
@@ -228,7 +244,7 @@ QStringList systemDockPinnedPaths()
                 if (!filePath || filePath.length == 0) continue;
                 QString qPath = QString::fromNSString(filePath);
                 while (qPath.size() > 1 && qPath.endsWith(QLatin1Char('/'))) qPath.chop(1);
-                if (qPath.contains(QLatin1String("FloatingBall.app"))) continue;
+                if (isSelfBundle({}, {}, qPath)) continue;
                 if (QFileInfo::exists(qPath) && !paths.contains(qPath))
                     paths.append(qPath);
             }
@@ -237,7 +253,7 @@ QStringList systemDockPinnedPaths()
     }
 
     // Fallback sensible defaults if Dock plist was unreadable
-    if (paths.size() <= 1) {
+    if (!validPreference) {
         static const QStringList fallbacks{
             QStringLiteral("/Applications/Google Chrome.app"),
             QStringLiteral("/Applications/Safari.app"),
@@ -282,60 +298,81 @@ static QStringList macAppSearchDirs()
 
 bool refreshInstalledCatalog(bool force)
 {
+    if (!onGuiThread()) return false;
     static QString lastFingerprint;
     static QElapsedTimer lastCheck;
     static bool initialized = false;
     if (!force && initialized && lastCheck.isValid() && lastCheck.elapsed() < 1500) {
         return false;
     }
-    QStringList parts;
+    QCryptographicHash hash(QCryptographicHash::Sha256);
+    QElapsedTimer budget;
+    budget.start();
+    int visited = 0;
+    bool complete = true;
     for (const QString &dirPath : macAppSearchDirs()) {
         QFileInfo di(dirPath);
-        if (!di.exists() || !di.isDir()) {
-            parts.append(dirPath + QStringLiteral("|0"));
-            continue;
+        hash.addData((dirPath + di.canonicalFilePath() + QString::number(di.lastModified().toMSecsSinceEpoch())).toUtf8());
+        QDirIterator it(dirPath, QDir::AllEntries | QDir::NoDotAndDotDot);
+        while (it.hasNext()) {
+            if (++visited > 4096 || budget.elapsed() > 300) { complete = false; break; }
+            it.next();
+            if (!it.fileName().endsWith(QLatin1String(".app"))) continue;
+            const QFileInfo fi = it.fileInfo();
+            hash.addData((fi.fileName() + fi.canonicalFilePath() + QString::number(fi.lastModified().toMSecsSinceEpoch())).toUtf8());
         }
-        parts.append(QStringLiteral("%1|1|%2|%3")
-                         .arg(dirPath, di.canonicalFilePath())
-                         .arg(di.lastModified().toMSecsSinceEpoch()));
-        QDir dir(dirPath);
-        const QFileInfoList bundles = dir.entryInfoList(
-            {QStringLiteral("*.app")}, QDir::Dirs | QDir::NoDotAndDotDot, QDir::Name);
-        for (const QFileInfo &fi : bundles) {
-            parts.append(QStringLiteral("%1=%2:%3")
-                             .arg(fi.fileName(), fi.canonicalFilePath())
-                             .arg(fi.lastModified().toMSecsSinceEpoch()));
-        }
+        if (!complete) break;
     }
     lastCheck.restart();
-    const QString fp = parts.join(QLatin1Char('\n'));
-    if (initialized && fp == lastFingerprint) return false;
+    const QString fp = QString::fromLatin1(hash.result().toHex());
+    if (!force && initialized && complete && fp == lastFingerprint) return false;
     lastFingerprint = fp;
-    initialized = true;
+    initialized = complete;
     macIconCache().clear();
     return true;
 }
 
 QList<DockAppEntry> installedApps(int maxCount)
 {
-    refreshInstalledCatalog(true);
     QList<DockAppEntry> list;
+    if (!onGuiThread() || maxCount <= 0) return list;
+    maxCount = qMin(maxCount, 1024);
+    QElapsedTimer budget;
+    budget.start();
+    int visited = 0;
     const QStringList searchDirs = macAppSearchDirs();
     QSet<QString> seen;
     for (const QString &dirPath : searchDirs) {
-        QDir dir(dirPath);
-        if (!dir.exists()) continue;
-        const QFileInfoList bundles = dir.entryInfoList({QStringLiteral("*.app")}, QDir::Dirs | QDir::NoDotAndDotDot, QDir::Name);
-        for (const QFileInfo &fi : bundles) {
-            if (list.size() >= maxCount) return list;
+        QDirIterator it(dirPath, QDir::AllEntries | QDir::NoDotAndDotDot);
+        while (it.hasNext()) {
+            if (list.size() >= maxCount || ++visited > 4096 || budget.elapsed() > 300) return list;
+            it.next();
+            const QFileInfo fi = it.fileInfo();
+            if (!fi.isDir() || !fi.fileName().endsWith(QLatin1String(".app"))) continue;
             const QString p = fi.absoluteFilePath();
-            if (p.contains(QLatin1String("FloatingBall.app")) || seen.contains(p)) continue;
+            if (isSelfBundle({}, {}, p) || seen.contains(p)) continue;
             seen.insert(p);
             DockAppEntry e = entryForPath(p, false);
             if (!e.name.isEmpty()) list.append(e);
         }
     }
     return list;
+}
+
+// A known bundle path is authoritative. ID-only actions require one live match.
+static bool matchesRunningApp(NSRunningApplication *app, const DockAppEntry &entry)
+{
+    if (!entry.launchTarget.isEmpty()) {
+        const QString target = QFileInfo(entry.launchTarget).canonicalFilePath();
+        const QString candidate = app.bundleURL.path ? QString::fromNSString(app.bundleURL.path) : QString();
+        return !target.isEmpty() && target == QFileInfo(candidate).canonicalFilePath();
+    }
+    if (entry.id.isEmpty() || ![app.bundleIdentifier isEqualToString:entry.id.toNSString()]) return false;
+    int count = 0;
+    for (NSRunningApplication *candidate in [NSWorkspace sharedWorkspace].runningApplications) {
+        if (!candidate.isTerminated && [candidate.bundleIdentifier isEqualToString:entry.id.toNSString()]) ++count;
+    }
+    return count == 1;
 }
 
 DesktopActions::Outcome activateOrLaunch(const DockAppEntry &entry)
@@ -346,11 +383,7 @@ DesktopActions::Outcome activateOrLaunch(const DockAppEntry &entry)
         NSArray<NSRunningApplication *> *running = [NSWorkspace sharedWorkspace].runningApplications;
         for (NSRunningApplication *app in running) {
             if (app.isTerminated || app.processIdentifier == selfPid) continue;
-            const bool idMatch = !entry.id.isEmpty() && app.bundleIdentifier &&
-                                 [app.bundleIdentifier isEqualToString:entry.id.toNSString()];
-            const bool pathMatch = !entry.launchTarget.isEmpty() && app.bundleURL &&
-                                   [app.bundleURL.path isEqualToString:entry.launchTarget.toNSString()];
-            if (idMatch || pathMatch) {
+            if (matchesRunningApp(app, entry)) {
                 [app unhide];
                 if (@available(macOS 14.0, *)) {
                     [app activateWithOptions:NSApplicationActivateAllWindows];
@@ -390,11 +423,7 @@ DesktopActions::Outcome toggleOrActivate(const DockAppEntry &entry)
             NSArray<NSRunningApplication *> *running = [NSWorkspace sharedWorkspace].runningApplications;
             for (NSRunningApplication *app in running) {
                 if (app.isTerminated) continue;
-                const bool idMatch = !entry.id.isEmpty() && app.bundleIdentifier &&
-                                     [app.bundleIdentifier isEqualToString:entry.id.toNSString()];
-                const bool pathMatch = !entry.launchTarget.isEmpty() && app.bundleURL &&
-                                       [app.bundleURL.path isEqualToString:entry.launchTarget.toNSString()];
-                if ((idMatch || pathMatch) && app.isActive) {
+                if (matchesRunningApp(app, entry) && app.isActive) {
                     if ([app hide]) {
                         return {true, QStringLiteral("✓ 已隐藏 ") + entry.name};
                     }
@@ -437,13 +466,9 @@ DesktopActions::Outcome quitApp(const DockAppEntry &entry)
         NSArray<NSRunningApplication *> *running = [NSWorkspace sharedWorkspace].runningApplications;
         for (NSRunningApplication *app in running) {
             if (app.isTerminated || app.processIdentifier == selfPid) continue;
-            const bool idMatch = !entry.id.isEmpty() && app.bundleIdentifier &&
-                                 [app.bundleIdentifier isEqualToString:entry.id.toNSString()];
-            const bool pathMatch = !entry.launchTarget.isEmpty() && app.bundleURL &&
-                                   [app.bundleURL.path isEqualToString:entry.launchTarget.toNSString()];
-            if (idMatch || pathMatch) {
+            if (matchesRunningApp(app, entry)) {
                 if ([app terminate])
-                    return {true, QStringLiteral("✓ 已退出 ") + entry.name};
+                    return {true, QStringLiteral("✓ 已请求退出 ") + entry.name};
                 return {false, QStringLiteral("无法退出 ") + entry.name};
             }
         }

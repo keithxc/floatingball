@@ -213,6 +213,8 @@ if(FLOATINGBALL_BUILD_TESTS)
 
     floatingball_add_check(panel-security tests/panel-security-test.cpp)
     floatingball_add_check(helper-security tests/helper-security-test.cpp)
+    floatingball_add_check(dock-security tests/dock-security-test.cpp)
+    set_property(TEST dock-security APPEND PROPERTY ENVIRONMENT "FLOATINGBALL_TEST_TMPDIR=${CMAKE_CURRENT_BINARY_DIR}")
 
     if(UNIX)
         find_package(Python3 REQUIRED COMPONENTS Interpreter)
