@@ -74,106 +74,103 @@ set(FLOATINGBALL_CORE_SOURCES
 qt_add_executable(FloatingBall MANUAL_FINALIZATION
     main.cpp
     singleinstance.cpp
-    ${FLOATINGBALL_CORE_SOURCES}
     ${TS_FILES}
 )
 qt_create_translation(QM_FILES ${CMAKE_SOURCE_DIR} ${TS_FILES})
 
-function(floatingball_configure_common target)
-    target_include_directories(${target} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
-    target_link_libraries(${target} PRIVATE Qt6::Widgets Qt6::Network)
-    target_sources(${target} PRIVATE
-        appdock.cpp appdock.h
-        appdock_actions.cpp
-        appdock_catalog.cpp
-        appdock_desktop_catalog.cpp
-        appdock_icons.cpp
-        systemstatus.cpp systemstatus.h
-        systemstatus_controls.cpp
-        systemstatus_keyboard.cpp
-        systemstatus_notifications.cpp
-        systemstatus_tray.cpp
-        systemtelemetry.cpp systemtelemetry.h
-        statusorbrenderer.cpp statusorbrenderer.h
-        statusorbconfig.cpp
-        orbfacestudio.cpp orbfacestudio.h
-        desktopactions.cpp desktopactions.h
-        desktopactions_launchers.cpp
-        desktopactions_system.cpp
-        desktopactions_toast.cpp
-        panelbackdrop.cpp panelbackdrop.h
+add_library(floatingball-core STATIC ${FLOATINGBALL_CORE_SOURCES})
+target_include_directories(floatingball-core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
+target_link_libraries(floatingball-core PUBLIC Qt6::Widgets Qt6::Network)
+target_sources(floatingball-core PRIVATE
+    appdock.cpp appdock.h
+    appdock_actions.cpp
+    appdock_catalog.cpp
+    appdock_desktop_catalog.cpp
+    appdock_icons.cpp
+    systemstatus.cpp systemstatus.h
+    systemstatus_controls.cpp
+    systemstatus_keyboard.cpp
+    systemstatus_notifications.cpp
+    systemstatus_tray.cpp
+    systemtelemetry.cpp systemtelemetry.h
+    statusorbrenderer.cpp statusorbrenderer.h
+    statusorbconfig.cpp
+    orbfacestudio.cpp orbfacestudio.h
+    desktopactions.cpp desktopactions.h
+    desktopactions_launchers.cpp
+    desktopactions_system.cpp
+    desktopactions_toast.cpp
+    panelbackdrop.cpp panelbackdrop.h
+)
+
+if(APPLE AND NOT IOS)
+    target_sources(floatingball-core PRIVATE
+        appdock_mac.mm
+        appdock_ax_mac.mm
+        appdock_windows_mac.mm
+        systemstatus_mac.mm
+        systemstatus_notif_mac.mm
+        systemstatus_sensors_mac.mm
+        panelbackdrop_mac.mm
+        desktopactions_mac.mm
     )
+    target_link_libraries(floatingball-core PUBLIC
+        "-framework AppKit"
+        "-framework ApplicationServices"
+        "-framework AudioToolbox"
+        "-framework Carbon"
+        "-framework CoreAudio"
+        "-framework CoreGraphics"
+        "-framework CoreMediaIO"
+        "-framework CoreWLAN"
+        "-framework Foundation"
+        "-framework IOBluetooth"
+        "-framework IOKit"
+        "-framework QuartzCore"
+        sqlite3
+    )
+endif()
 
-    if(APPLE AND NOT IOS)
-        target_sources(${target} PRIVATE
-            appdock_mac.mm
-            appdock_ax_mac.mm
-            appdock_windows_mac.mm
-            systemstatus_mac.mm
-            systemstatus_notif_mac.mm
-            systemstatus_sensors_mac.mm
-            panelbackdrop_mac.mm
-            desktopactions_mac.mm
-        )
-        target_link_libraries(${target} PRIVATE
-            "-framework AppKit"
-            "-framework ApplicationServices"
-            "-framework AudioToolbox"
-            "-framework Carbon"
-            "-framework CoreAudio"
-            "-framework CoreGraphics"
-            "-framework CoreMediaIO"
-            "-framework CoreWLAN"
-            "-framework Foundation"
-            "-framework IOBluetooth"
-            "-framework IOKit"
-            "-framework QuartzCore"
-            sqlite3
-        )
+if(UNIX AND NOT APPLE)
+    target_sources(floatingball-core PRIVATE
+        appdock_kwin.cpp
+        appdock_linux_windows.cpp
+        systemstatus_linux_metrics.cpp
+        systemstatus_linux_services.cpp
+        systemstatus_linux_tray.cpp
+    )
+    find_package(Qt6 REQUIRED COMPONENTS DBus)
+    target_link_libraries(floatingball-core PUBLIC Qt6::DBus)
+    find_package(LayerShellQt 6.6 QUIET)
+    if(TARGET LayerShellQt::Interface)
+        target_link_libraries(floatingball-core PUBLIC LayerShellQt::Interface)
+        target_compile_definitions(floatingball-core PUBLIC FLOATINGBALL_LAYER_SHELL)
     endif()
-
-    if(UNIX AND NOT APPLE)
-        target_sources(${target} PRIVATE
-            appdock_kwin.cpp
-            appdock_linux_windows.cpp
-            systemstatus_linux_metrics.cpp
-            systemstatus_linux_services.cpp
-            systemstatus_linux_tray.cpp
-        )
-        find_package(Qt6 REQUIRED COMPONENTS DBus)
-        target_link_libraries(${target} PRIVATE Qt6::DBus)
-        find_package(LayerShellQt 6.6 QUIET)
-        if(TARGET LayerShellQt::Interface)
-            target_link_libraries(${target} PRIVATE LayerShellQt::Interface)
-            target_compile_definitions(${target} PRIVATE FLOATINGBALL_LAYER_SHELL)
-        endif()
-        find_package(PkgConfig QUIET)
-        if(PkgConfig_FOUND)
-            pkg_check_modules(WAYLAND_CLIENT QUIET IMPORTED_TARGET wayland-client)
-            pkg_check_modules(XCB QUIET IMPORTED_TARGET xcb)
-        endif()
-        if(TARGET PkgConfig::XCB)
-            target_sources(${target} PRIVATE appdock_x11.cpp)
-            target_link_libraries(${target} PRIVATE PkgConfig::XCB)
-            target_compile_definitions(${target} PRIVATE FLOATINGBALL_XCB)
-        endif()
-        if(TARGET PkgConfig::WAYLAND_CLIENT)
-            find_package(Qt6 QUIET COMPONENTS GuiPrivate)
-            target_link_libraries(${target} PRIVATE PkgConfig::WAYLAND_CLIENT)
-            target_compile_definitions(${target} PRIVATE FLOATINGBALL_WAYLAND_CLIENT)
-            if(TARGET Qt6::GuiPrivate)
-                target_link_libraries(${target} PRIVATE Qt6::GuiPrivate)
-                target_compile_definitions(${target} PRIVATE FLOATINGBALL_QT_GUI_PRIVATE)
-            endif()
+    find_package(PkgConfig QUIET)
+    if(PkgConfig_FOUND)
+        pkg_check_modules(WAYLAND_CLIENT QUIET IMPORTED_TARGET wayland-client)
+        pkg_check_modules(XCB QUIET IMPORTED_TARGET xcb)
+    endif()
+    if(TARGET PkgConfig::XCB)
+        target_sources(floatingball-core PRIVATE appdock_x11.cpp)
+        target_link_libraries(floatingball-core PUBLIC PkgConfig::XCB)
+        target_compile_definitions(floatingball-core PUBLIC FLOATINGBALL_XCB)
+    endif()
+    if(TARGET PkgConfig::WAYLAND_CLIENT)
+        find_package(Qt6 QUIET COMPONENTS GuiPrivate)
+        target_link_libraries(floatingball-core PUBLIC PkgConfig::WAYLAND_CLIENT)
+        target_compile_definitions(floatingball-core PUBLIC FLOATINGBALL_WAYLAND_CLIENT)
+        if(TARGET Qt6::GuiPrivate)
+            target_link_libraries(floatingball-core PUBLIC Qt6::GuiPrivate)
+            target_compile_definitions(floatingball-core PUBLIC FLOATINGBALL_QT_GUI_PRIVATE)
         endif()
     endif()
+endif()
 
-    if(WIN32)
-        target_link_libraries(${target} PRIVATE shell32 ole32 uuid user32 gdi32)
-    endif()
-endfunction()
-
-floatingball_configure_common(FloatingBall)
+if(WIN32)
+    target_link_libraries(floatingball-core PUBLIC shell32 ole32 uuid user32 gdi32)
+endif()
+target_link_libraries(FloatingBall PRIVATE floatingball-core)
 
 set_target_properties(FloatingBall PROPERTIES
     MACOSX_BUNDLE_GUI_IDENTIFIER "dev.floatingball.FloatingBall"
@@ -202,6 +199,13 @@ if(FLOATINGBALL_BUILD_TESTS)
     target_link_libraries(floatingball-instance-test PRIVATE Qt6::Network)
     add_test(NAME single-instance-ipc COMMAND floatingball-instance-test)
 
+    function(floatingball_add_check name source)
+        add_executable(floatingball-${name}-test ${source})
+        target_link_libraries(floatingball-${name}-test PRIVATE floatingball-core)
+        add_test(NAME ${name} COMMAND floatingball-${name}-test)
+        set_tests_properties(${name} PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen" TIMEOUT 45)
+    endfunction()
+
     add_executable(floatingball-touch-ux-test
         tests/touch-ux-test.cpp
         tests/touch-ux-drill-down.cpp
@@ -212,18 +216,16 @@ if(FLOATINGBALL_BUILD_TESTS)
         tests/touch-ux-status-replicas.cpp
         tests/touch-ux-test-support.cpp
         tests/touch-ux-window-rings.cpp
-        ${FLOATINGBALL_CORE_SOURCES}
     )
-    floatingball_configure_common(floatingball-touch-ux-test)
+    target_link_libraries(floatingball-touch-ux-test PRIVATE floatingball-core)
     add_test(NAME touch-ux-workflow
              COMMAND floatingball-touch-ux-test "${CMAKE_CURRENT_BINARY_DIR}/touch-ux-data")
     set_tests_properties(touch-ux-workflow PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 
     add_executable(floatingball-telemetry-orb-test
         tests/telemetry-orb-test.cpp
-        ${FLOATINGBALL_CORE_SOURCES}
     )
-    floatingball_configure_common(floatingball-telemetry-orb-test)
+    target_link_libraries(floatingball-telemetry-orb-test PRIVATE floatingball-core)
     add_test(NAME telemetry-orb-workflow
              COMMAND floatingball-telemetry-orb-test "${CMAKE_CURRENT_BINARY_DIR}/telemetry-orb-data")
     set_tests_properties(telemetry-orb-workflow PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
@@ -231,26 +233,14 @@ if(FLOATINGBALL_BUILD_TESTS)
     if(APPLE AND NOT IOS)
         add_executable(floatingball-macos-parity-test
             tests/macos-parity-test.mm
-            ${FLOATINGBALL_CORE_SOURCES}
         )
-        floatingball_configure_common(floatingball-macos-parity-test)
+        target_link_libraries(floatingball-macos-parity-test PRIVATE floatingball-core)
         add_test(NAME macos-parity-workflow
                  COMMAND floatingball-macos-parity-test "${CMAKE_CURRENT_BINARY_DIR}/macos-parity-data")
         set_tests_properties(macos-parity-workflow PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 
-        add_executable(floatingball-backdrop-check MACOSX_BUNDLE
-            tests/backdrop-check.mm
-            floatingwindow.cpp floatingwindow.h
-            floatingwindow_paint.cpp
-            panelbackdrop.cpp panelbackdrop.h
-            panelbackdrop_mac.mm
-        )
-        target_include_directories(floatingball-backdrop-check PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
-        target_link_libraries(floatingball-backdrop-check PRIVATE
-            Qt6::Widgets
-            "-framework AppKit"
-            "-framework QuartzCore"
-        )
+        add_executable(floatingball-backdrop-check MACOSX_BUNDLE tests/backdrop-check.mm)
+        target_link_libraries(floatingball-backdrop-check PRIVATE floatingball-core)
         set_target_properties(floatingball-backdrop-check PROPERTIES
             MACOSX_BUNDLE_GUI_IDENTIFIER "dev.floatingball.BackdropCheck"
         )
