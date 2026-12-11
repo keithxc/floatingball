@@ -70,6 +70,8 @@ bool readCurrentInputSource(QString *labelOut, QString *descOut)
 struct LiveSensorsPack {
     QPointer<SystemStatusMonitor> monitor;
     QString lastImeLabel;
+    QString lastImeDescription;
+    std::shared_ptr<std::atomic<bool>> generation = std::make_shared<std::atomic<bool>>(true);
     void *notifToken = nullptr;
     id keyGlobalMonitor = nil;
     id keyLocalMonitor = nil;
@@ -84,8 +86,9 @@ void dispatchKeyActivity(LiveSensorsPack *pack)
     if (now - pack->lastKeyNotifyTime < 0.03) return;
     pack->lastKeyNotifyTime = now;
     QPointer<SystemStatusMonitor> mon = pack->monitor;
-    QMetaObject::invokeMethod(mon, [mon]() {
-        if (mon) mon->notifyKeyboardActivity();
+    auto generation = pack->generation;
+    QMetaObject::invokeMethod(mon, [mon, generation]() {
+        if (generation->load() && mon) mon->notifyKeyboardActivity();
     }, Qt::QueuedConnection);
 }
 
@@ -96,11 +99,13 @@ void onInputSourceChanged(CFNotificationCenterRef, void *observer, CFNotificatio
     if (!pack || !pack->alive.load() || !pack->monitor) return;
     QString label, desc;
     if (!readCurrentInputSource(&label, &desc)) return;
-    if (label == pack->lastImeLabel) return;
+    if (label == pack->lastImeLabel && desc == pack->lastImeDescription) return;
     pack->lastImeLabel = label;
+    pack->lastImeDescription = desc;
     QPointer<SystemStatusMonitor> mon = pack->monitor;
-    QMetaObject::invokeMethod(mon, [mon, label, desc]() {
-        if (mon) mon->handleMacInputSourceChanged(label, desc);
+    auto generation = pack->generation;
+    QMetaObject::invokeMethod(mon, [mon, generation, label, desc]() {
+        if (generation->load() && mon) mon->handleMacInputSourceChanged(label, desc);
     }, Qt::QueuedConnection);
 }
 
@@ -110,45 +115,45 @@ void populatePrivacyAndNightShift(SystemStatusSnapshot *out)
 {
     if (!out) return;
 
-    // 1. Live Microphone activity via CoreAudio
-    bool micActive = false;
-    QStringList micUsers;
-    AudioObjectPropertyAddress devAddr{
-        kAudioHardwarePropertyDevices, kAudioObjectPropertyScopeGlobal, kAudioObjectPropertyElementMain
-    };
-    UInt32 dataSize = 0;
-    if (AudioObjectGetPropertyDataSize(kAudioObjectSystemObject, &devAddr, 0, nullptr, &dataSize) == noErr && dataSize > 0) {
-        QVector<AudioDeviceID> devs(static_cast<int>(dataSize / sizeof(AudioDeviceID)));
-        if (AudioObjectGetPropertyData(kAudioObjectSystemObject, &devAddr, 0, nullptr, &dataSize, devs.data()) == noErr) {
-            for (AudioDeviceID dev : devs) {
-                AudioObjectPropertyAddress inAddr{
-                    kAudioDevicePropertyStreams, kAudioDevicePropertyScopeInput, kAudioObjectPropertyElementMain
-                };
-                UInt32 inSize = 0;
-                if (AudioObjectGetPropertyDataSize(dev, &inAddr, 0, nullptr, &inSize) != noErr || inSize == 0) continue;
-
-                AudioObjectPropertyAddress runAddr{
-                    kAudioDevicePropertyDeviceIsRunningSomewhere, kAudioObjectPropertyScopeGlobal, kAudioObjectPropertyElementMain
-                };
-                UInt32 running = 0, runSize = sizeof(running);
-                if (AudioObjectGetPropertyData(dev, &runAddr, 0, nullptr, &runSize, &running) == noErr && running != 0) {
-                    micActive = true;
-                    CFStringRef nameRef = nullptr;
-                    UInt32 nameSize = sizeof(nameRef);
-                    AudioObjectPropertyAddress nameAddr{
-                        kAudioObjectPropertyName, kAudioObjectPropertyScopeGlobal, kAudioObjectPropertyElementMain
+    // HAL Process objects expose direction-specific activity (macOS 14.2+).
+    // DeviceIsRunningSomewhere is device-wide and cannot prove input capture.
+    out->micActive = false;
+    out->micUsers.clear();
+    if (@available(macOS 14.2, *)) {
+        AudioObjectPropertyAddress listAddress{
+            kAudioHardwarePropertyProcessObjectList, kAudioObjectPropertyScopeGlobal, kAudioObjectPropertyElementMain
+        };
+        UInt32 bytes = 0;
+        if (AudioObjectHasProperty(kAudioObjectSystemObject, &listAddress) &&
+            AudioObjectGetPropertyDataSize(kAudioObjectSystemObject, &listAddress, 0, nullptr, &bytes) == noErr &&
+            bytes > 0 && bytes <= 4096 * sizeof(AudioObjectID) && bytes % sizeof(AudioObjectID) == 0) {
+            QVector<AudioObjectID> processes(bytes / sizeof(AudioObjectID));
+            if (AudioObjectGetPropertyData(kAudioObjectSystemObject, &listAddress, 0, nullptr, &bytes, processes.data()) == noErr) {
+                processes.resize(bytes / sizeof(AudioObjectID));
+                for (AudioObjectID process : processes) {
+                    AudioObjectPropertyAddress activity{
+                        kAudioProcessPropertyIsRunningInput, kAudioObjectPropertyScopeGlobal, kAudioObjectPropertyElementMain
                     };
-                    if (AudioObjectGetPropertyData(dev, &nameAddr, 0, nullptr, &nameSize, &nameRef) == noErr && nameRef) {
-                        const QString nm = QString::fromNSString((__bridge NSString *)nameRef);
-                        CFRelease(nameRef);
-                        if (!nm.isEmpty() && !micUsers.contains(nm)) micUsers.append(nm);
+                    UInt32 active = 0, size = sizeof(active);
+                    if (AudioObjectGetPropertyData(process, &activity, 0, nullptr, &size, &active) != noErr ||
+                        size != sizeof(active) || !active) continue;
+                    out->micActive = true;
+                    AudioObjectPropertyAddress bundleAddress{
+                        kAudioProcessPropertyBundleID, kAudioObjectPropertyScopeGlobal, kAudioObjectPropertyElementMain
+                    };
+                    CFStringRef bundle = nullptr;
+                    size = sizeof(bundle);
+                    if (AudioObjectGetPropertyData(process, &bundleAddress, 0, nullptr, &size, &bundle) == noErr && bundle) {
+                        if (CFGetTypeID(bundle) == CFStringGetTypeID()) {
+                            const QString name = QString::fromNSString((__bridge NSString *)bundle);
+                            if (!name.isEmpty() && !out->micUsers.contains(name)) out->micUsers.append(name);
+                        }
+                        CFRelease(bundle);
                     }
                 }
             }
         }
     }
-    out->micActive = micActive;
-    out->micUsers = micUsers;
 
     // 2. Live Camera activity via CoreMediaIO
     bool camActive = false;
@@ -215,7 +220,7 @@ void *startLiveWatchers(SystemStatusMonitor *monitor)
     if (!monitor) return nullptr;
     auto *pack = new LiveSensorsPack();
     pack->monitor = monitor;
-    readCurrentInputSource(&pack->lastImeLabel, nullptr);
+    readCurrentInputSource(&pack->lastImeLabel, &pack->lastImeDescription);
     CFNotificationCenterAddObserver(
         CFNotificationCenterGetDistributedCenter(),
         pack,
@@ -245,6 +250,7 @@ void stopLiveWatchers(void *raw)
     if (!raw) return;
     auto *pack = static_cast<LiveSensorsPack *>(raw);
     pack->alive.store(false);
+    pack->generation->store(false);
     @autoreleasepool {
         if (pack->keyGlobalMonitor) {
             [NSEvent removeMonitor:pack->keyGlobalMonitor];

@@ -110,6 +110,9 @@ if(APPLE AND NOT IOS)
         appdock_ax_mac.mm
         appdock_windows_mac.mm
         systemstatus_mac.mm
+        systemstatus_bluetooth_mac.mm
+        systemstatus_media_mac.mm
+        systemstatus_netbytes_mac.mm
         systemstatus_notif_mac.mm
         systemstatus_sensors_mac.mm
         panelbackdrop_mac.mm
@@ -240,6 +243,8 @@ if(FLOATINGBALL_BUILD_TESTS)
     set_tests_properties(telemetry-orb-workflow PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 
     if(APPLE AND NOT IOS)
+        floatingball_add_check(native-status tests/native-status-test.mm)
+        set_property(TEST native-status APPEND PROPERTY ENVIRONMENT "NATIVE_STATUS_TEST_TMP_ROOT=${CMAKE_CURRENT_BINARY_DIR}")
         add_executable(floatingball-macos-parity-test
             tests/macos-parity-test.mm
         )

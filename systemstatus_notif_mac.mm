@@ -1,5 +1,7 @@
 #include "systemstatus.h"
 #include "appdock.h"
+#include "systemstatus_mac_delivery_p.h"
+#include "systemstatus_mac_state_p.h"
 
 #include <QDateTime>
 #include <QDir>
@@ -122,80 +124,18 @@ QString usernotedDbPath()
         QStringLiteral("/Library/Group Containers/group.com.apple.usernoted/db2/db");
 }
 
-struct RawNotifRecord {
-    qint64 recId = 0;
-    QString bundleId;
-    double deliveredDate = 0.0;
-    QByteArray plistBytes;
-};
-
-bool openUsernotedReadOnly(const QString &path, sqlite3 **dbOut)
-{
-    if (!dbOut || !QFileInfo(path).isReadable()) return false;
-    if (sqlite3_open_v2(path.toUtf8().constData(), dbOut, SQLITE_OPEN_READONLY, nullptr) == SQLITE_OK) {
-        sqlite3_busy_timeout(*dbOut, 120);
-        return true;
-    }
-    if (*dbOut) { sqlite3_close(*dbOut); *dbOut = nullptr; }
-    const QByteArray uri = QStringLiteral("file:%1?mode=ro&immutable=1").arg(path).toUtf8();
-    if (sqlite3_open_v2(uri.constData(), dbOut, SQLITE_OPEN_READONLY | SQLITE_OPEN_URI, nullptr) == SQLITE_OK)
-        return true;
-    if (*dbOut) { sqlite3_close(*dbOut); *dbOut = nullptr; }
-    return false;
-}
-
-QList<RawNotifRecord> queryUsernotedRecords(qint64 afterRecId, int limit, qint64 *maxRecIdOut)
-{
-    QList<RawNotifRecord> out;
-    sqlite3 *db = nullptr;
-    if (!openUsernotedReadOnly(usernotedDbPath(), &db)) return out;
-
-    sqlite3_stmt *maxStmt = nullptr;
-    if (sqlite3_prepare_v2(db, "SELECT COALESCE(MAX(rec_id), 0) FROM record", -1, &maxStmt, nullptr) == SQLITE_OK) {
-        if (sqlite3_step(maxStmt) == SQLITE_ROW && maxRecIdOut) *maxRecIdOut = sqlite3_column_int64(maxStmt, 0);
-        sqlite3_finalize(maxStmt);
-    }
-
-    const char *sql = (afterRecId >= 0)
-        ? "SELECT r.rec_id, a.identifier, r.delivered_date, r.data "
-          "FROM record r JOIN app a ON r.app_id = a.app_id WHERE r.rec_id > ? ORDER BY r.rec_id ASC LIMIT ?"
-        : "SELECT r.rec_id, a.identifier, r.delivered_date, r.data "
-          "FROM record r JOIN app a ON r.app_id = a.app_id ORDER BY r.rec_id DESC LIMIT ?";
-
-    sqlite3_stmt *stmt = nullptr;
-    if (sqlite3_prepare_v2(db, sql, -1, &stmt, nullptr) == SQLITE_OK) {
-        if (afterRecId >= 0) {
-            sqlite3_bind_int64(stmt, 1, afterRecId);
-            sqlite3_bind_int(stmt, 2, limit);
-        } else {
-            sqlite3_bind_int(stmt, 1, limit);
-        }
-        while (sqlite3_step(stmt) == SQLITE_ROW) {
-            RawNotifRecord rec;
-            rec.recId = sqlite3_column_int64(stmt, 0);
-            if (const unsigned char *txt = sqlite3_column_text(stmt, 1))
-                rec.bundleId = QString::fromUtf8(reinterpret_cast<const char *>(txt));
-            rec.deliveredDate = sqlite3_column_double(stmt, 2);
-            const void *blob = sqlite3_column_blob(stmt, 3);
-            const int len = sqlite3_column_bytes(stmt, 3);
-            if (blob && len > 0) rec.plistBytes = QByteArray(static_cast<const char *>(blob), len);
-            out.append(rec);
-        }
-        sqlite3_finalize(stmt);
-    }
-    sqlite3_close(db);
-    return out;
-}
-
 struct DockBadgeEntry {
     QString bundleId;
     QString appName;
     QString badge;
 };
 
-QList<DockBadgeEntry> queryDockBadgesBlocking()
+struct DockBadgeScan { QList<DockBadgeEntry> entries; bool complete = false; };
+
+DockBadgeScan queryDockBadgesBlocking()
 {
-    QList<DockBadgeEntry> out;
+    DockBadgeScan out;
+    bool failed = false, foundList = false;
     if (!AXIsProcessTrusted()) return out;
     @autoreleasepool {
         NSArray<NSRunningApplication *> *docks =
@@ -210,24 +150,32 @@ QList<DockBadgeEntry> queryDockBadgesBlocking()
             if (CFGetTypeID(childrenRef) == CFArrayGetTypeID()) {
                 for (CFIndex i = 0; i < CFArrayGetCount((CFArrayRef)childrenRef); ++i) {
                     AXUIElementRef child = (AXUIElementRef)CFArrayGetValueAtIndex((CFArrayRef)childrenRef, i);
+                    AXUIElementSetMessagingTimeout(child, 0.08f);
                     CFTypeRef roleRef = nullptr;
                     if (AXUIElementCopyAttributeValue(child, kAXRoleAttribute, &roleRef) != kAXErrorSuccess || !roleRef)
-                        continue;
+                        { failed = true; continue; }
                     const bool isList = (qStringFromCF(roleRef) == QLatin1String("AXList"));
                     CFRelease(roleRef);
                     if (!isList) continue;
+                    foundList = true;
 
                     CFTypeRef itemsRef = nullptr;
                     if (AXUIElementCopyAttributeValue(child, kAXChildrenAttribute, &itemsRef) == kAXErrorSuccess && itemsRef) {
                         if (CFGetTypeID(itemsRef) == CFArrayGetTypeID()) {
                             for (CFIndex j = 0; j < CFArrayGetCount((CFArrayRef)itemsRef); ++j) {
                                 AXUIElementRef item = (AXUIElementRef)CFArrayGetValueAtIndex((CFArrayRef)itemsRef, j);
+                                AXUIElementSetMessagingTimeout(item, 0.08f);
                                 CFTypeRef badgeRef = nullptr;
-                                if (AXUIElementCopyAttributeValue(item, CFSTR("AXStatusLabel"), &badgeRef) != kAXErrorSuccess || !badgeRef)
+                                const AXError badgeError = AXUIElementCopyAttributeValue(item, CFSTR("AXStatusLabel"), &badgeRef);
+                                if (badgeError != kAXErrorSuccess || !badgeRef) {
+                                    if (badgeError != kAXErrorNoValue) failed = true;
+                                    if (badgeRef) CFRelease(badgeRef);
                                     continue;
+                                }
+                                if (CFGetTypeID(badgeRef) != CFStringGetTypeID()) failed = true;
                                 const QString badge = qStringFromCF(badgeRef).trimmed();
                                 CFRelease(badgeRef);
-                                if (badge.isEmpty()) continue;
+                                // Keep explicit empty labels: absence from a scan is not evidence of removal.
 
                                 QString title, bid;
                                 CFTypeRef tRef = nullptr;
@@ -246,15 +194,18 @@ QList<DockBadgeEntry> queryDockBadgesBlocking()
                                     }
                                     CFRelease(uRef);
                                 }
-                                if (!bid.isEmpty() || !title.isEmpty()) out.append({bid, title, badge});
+                                if (!bid.isEmpty() || !title.isEmpty()) out.entries.append({bid, title, badge});
+                                else failed = true;
                             }
                         }
+                        if (CFGetTypeID(itemsRef) != CFArrayGetTypeID()) failed = true;
                         CFRelease(itemsRef);
-                    }
+                    } else failed = true;
                 }
             }
             CFRelease(childrenRef);
         }
+        out.complete = foundList && !failed;
         CFRelease(axDock);
     }
     return out;
@@ -266,8 +217,8 @@ qint64 currentDbStamp()
     QFileInfo fi(db);
     QFileInfo wal(db + QStringLiteral("-wal"));
     if (!fi.exists()) return -1;
-    return fi.lastModified().toMSecsSinceEpoch() ^ (fi.size() << 4) ^
-           (wal.exists() ? (wal.lastModified().toMSecsSinceEpoch() ^ (wal.size() << 8)) : 0);
+    return fi.lastModified().toMSecsSinceEpoch() ^ qint64(quint64(fi.size()) << 4) ^
+           (wal.exists() ? (wal.lastModified().toMSecsSinceEpoch() ^ qint64(quint64(wal.size()) << 8)) : 0);
 }
 
 struct NotifWatcherPack {
@@ -277,6 +228,9 @@ struct NotifWatcherPack {
     qint64 lastRecId = -1;
     qint64 lastDbStamp = -1;
     bool seeded = false;
+    bool dockInitialized = false;
+    Private::DbIdentity identity;
+    std::shared_ptr<Private::Delivery> delivery;
     QHash<QString, QString> lastDockBadges;
     QHash<QString, qint64> lastUsernotedMs;
     std::atomic<bool> alive{true};
@@ -295,7 +249,7 @@ QIcon lookupAppIcon(const QString &desktopEntry, const QString &appName)
 bool parseUserNotedPlist(const QByteArray &plistBytes, const QString &bundleId,
                          double deliveredDate, NotificationItem *out)
 {
-    if (!out || plistBytes.isEmpty()) return false;
+    if (!out || plistBytes.isEmpty() || plistBytes.size() > 262144) return false;
     @autoreleasepool {
         NSData *data = [NSData dataWithBytesNoCopy:const_cast<char *>(plistBytes.constData())
                                             length:static_cast<NSUInteger>(plistBytes.size())
@@ -322,13 +276,13 @@ bool parseUserNotedPlist(const QByteArray &plistBytes, const QString &bundleId,
 
         NotificationItem item;
         item.desktopEntry = appId;
-        item.appName = displayNameForBundleId(appId);
+        item.appName = appId; // Resolve GUI-owned application caches only at delivery.
         item.summary = !title.isEmpty() ? title : subt;
         if (!title.isEmpty() && !subt.isEmpty() && subt != title)
             item.body = body.isEmpty() ? subt : (subt + QStringLiteral(" · ") + body);
         else
             item.body = body;
-        item.timestamp = deliveredDate > 1000.0
+        item.timestamp = Private::validDeliveredDate(deliveredDate)
             ? QDateTime::fromSecsSinceEpoch(static_cast<qint64>(deliveredDate) + kCoreDataEpochOffset)
             : QDateTime::currentDateTime();
         item.unread = true;
@@ -342,6 +296,7 @@ void *startNotificationWatchers(SystemStatusMonitor *monitor)
     if (!monitor) return nullptr;
     auto pack = std::make_shared<NotifWatcherPack>();
     pack->monitor = monitor;
+    pack->delivery = std::make_shared<Private::Delivery>(monitor);
 
     auto *notifTimer = new QTimer(monitor);
     notifTimer->setInterval(1500);
@@ -352,34 +307,38 @@ void *startNotificationWatchers(SystemStatusMonitor *monitor)
         bool expected = false;
         if (!pack->notifBusy.compare_exchange_strong(expected, true)) return;
 
-        const bool isSeed = !pack->seeded;
-        const qint64 afterId = isSeed ? -1 : pack->lastRecId;
-        QPointer<SystemStatusMonitor> mon = pack->monitor;
+        const qint64 afterId = pack->seeded ? pack->lastRecId : -1;
+        const auto identity = pack->identity;
         std::shared_ptr<NotifWatcherPack> ref = pack;
         dispatch_async(dispatch_get_global_queue(QOS_CLASS_UTILITY, 0), ^{
-            qint64 maxId = afterId;
-            const QList<RawNotifRecord> recs = queryUsernotedRecords(afterId, isSeed ? 12 : 24, &maxId);
-            if (!mon || !ref->alive.load()) { ref->notifBusy.store(false); return; }
-            QMetaObject::invokeMethod(mon, [ref, mon, recs, maxId, isSeed, stamp]() {
-                ref->notifBusy.store(false);
-                if (!mon || !ref->alive.load()) return;
-                ref->lastDbStamp = stamp;
-                if (maxId > ref->lastRecId) ref->lastRecId = maxId;
-                ref->seeded = true;
-                const int n = recs.size();
-                for (int idx = 0; idx < n; ++idx) {
-                    const RawNotifRecord &r = isSeed ? recs[n - 1 - idx] : recs[idx];
+            auto page = Private::readDbPage(usernotedDbPath(), afterId, identity);
+            QList<NotificationItem> items;
+            if (page.ok) {
+                const int n = page.records.size();
+                for (int i = 0; i < n; ++i) {
+                    const auto &r = page.records[page.seed ? n - 1 - i : i];
                     NotificationItem item;
-                    if (!parseUserNotedPlist(r.plistBytes, r.bundleId, r.deliveredDate, &item)) continue;
-                    if (isSeed) {
-                        item.unread = false;
-                    } else {
-                        item.unread = !isBundleFrontmost(item.desktopEntry);
-                        ref->lastUsernotedMs.insert(item.desktopEntry.toLower(), QDateTime::currentMSecsSinceEpoch());
-                    }
-                    mon->pushNotification(item);
+                    if (parseUserNotedPlist(r.plistBytes, r.bundleId, r.deliveredDate, &item)) items.append(item);
                 }
-            }, Qt::QueuedConnection);
+            }
+            page.records.clear(); // Only bounded parsed items cross back to the GUI thread.
+            ref->delivery->post([ref, page, items, stamp](QObject *receiver) {
+                ref->notifBusy.store(false);
+                if (!ref->alive.load() || !page.ok) return;
+                auto *mon = static_cast<SystemStatusMonitor *>(receiver);
+                QPointer<SystemStatusMonitor> guard(mon);
+                ref->lastDbStamp = page.more ? -1 : stamp;
+                ref->lastRecId = page.cursor;
+                ref->identity = page.identity;
+                ref->seeded = true;
+                for (auto item : items) {
+                    if (!guard || !ref->alive.load()) return;
+                    item.appName = displayNameForBundleId(item.desktopEntry);
+                    item.unread = !page.seed && !isBundleFrontmost(item.desktopEntry);
+                    if (!page.seed) ref->lastUsernotedMs.insert(item.desktopEntry.toLower(), QDateTime::currentMSecsSinceEpoch());
+                    guard->pushNotification(item);
+                }
+            });
         });
     };
     QObject::connect(notifTimer, &QTimer::timeout, monitor, pollNotifDb);
@@ -393,21 +352,21 @@ void *startNotificationWatchers(SystemStatusMonitor *monitor)
         if (!pack->alive.load() || !pack->monitor || !AXIsProcessTrusted()) return;
         bool expected = false;
         if (!pack->dockBusy.compare_exchange_strong(expected, true)) return;
-        QPointer<SystemStatusMonitor> mon = pack->monitor;
         std::shared_ptr<NotifWatcherPack> ref = pack;
         dispatch_async(dispatch_get_global_queue(QOS_CLASS_UTILITY, 0), ^{
-            const QList<DockBadgeEntry> badges = queryDockBadgesBlocking();
-            if (!mon || !ref->alive.load()) { ref->dockBusy.store(false); return; }
-            QMetaObject::invokeMethod(mon, [ref, mon, badges]() {
+            const auto badges = queryDockBadgesBlocking();
+            ref->delivery->post([ref, badges](QObject *receiver) {
                 ref->dockBusy.store(false);
-                if (!mon || !ref->alive.load()) return;
+                if (!ref->alive.load() || !badges.complete) return;
+                QPointer<SystemStatusMonitor> mon(static_cast<SystemStatusMonitor *>(receiver));
                 const qint64 nowMs = QDateTime::currentMSecsSinceEpoch();
                 QHash<QString, QString> current;
-                for (const DockBadgeEntry &b : badges) {
+                for (const DockBadgeEntry &b : badges.entries) {
+                    if (!mon || !ref->alive.load()) return;
                     const QString key = (!b.bundleId.isEmpty() ? b.bundleId : b.appName).toLower();
                     current.insert(key, b.badge);
                     const QString prev = ref->lastDockBadges.value(key);
-                    const bool changedUp = !prev.isEmpty() ? (b.badge != prev) : !ref->lastDockBadges.isEmpty();
+                    const bool changedUp = Private::badgeIncreased(prev, b.badge, ref->dockInitialized);
                     if (changedUp && !isBundleFrontmost(b.bundleId) &&
                         (nowMs - ref->lastUsernotedMs.value(key, 0) > 4000)) {
                         NotificationItem item;
@@ -421,11 +380,14 @@ void *startNotificationWatchers(SystemStatusMonitor *monitor)
                     }
                 }
                 for (auto it = ref->lastDockBadges.constBegin(); it != ref->lastDockBadges.constEnd(); ++it) {
-                    if (!current.contains(it.key()))
+                    if (!mon || !ref->alive.load()) return;
+                    if (Private::badgeRemoved(it.value(), current.value(it.key()), current.contains(it.key())))
                         mon->markNotificationsReadForApp(it.key(), displayNameForBundleId(it.key()), it.key());
                 }
-                ref->lastDockBadges = current;
-            }, Qt::QueuedConnection);
+                for (auto it = current.constBegin(); it != current.constEnd(); ++it)
+                    ref->lastDockBadges.insert(it.key(), it.value());
+                ref->dockInitialized = true;
+            });
         });
     };
     QObject::connect(dockTimer, &QTimer::timeout, monitor, pollDockBadges);
