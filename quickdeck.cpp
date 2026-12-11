@@ -196,6 +196,7 @@ QuickDeck::QuickDeck(QWidget *parent) : QWidget(parent)
     layout->addLayout(volRow);
 
     m_volumeDebounce = new QTimer(this);
+    m_volumeDebounce->setObjectName(QStringLiteral("deckVolumeWriteTimer"));
     m_volumeDebounce->setSingleShot(true);
     m_volumeDebounce->setInterval(90);
     connect(m_volumeSlider, &QSlider::valueChanged, this, [this](int val) {

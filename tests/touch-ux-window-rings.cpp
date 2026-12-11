@@ -9,6 +9,7 @@
 #include <QMouseEvent>
 #include <QPixmap>
 #include <QSlider>
+#include <QTimer>
 #include <QtMath>
 #include <cmath>
 
@@ -280,12 +281,17 @@ void runWindowRingSuite(QApplication &app, FloatingBall &ball, const QRect &boun
 
         QuickDeck *deck = ball.quickDeck();
         auto *slider = deck->findChild<QSlider *>("deckVolumeSlider");
+        auto *volumeWrite = deck->findChild<QTimer *>("deckVolumeWriteTimer");
         check(slider != nullptr, "QuickDeck volume slider accessible");
+        check(volumeWrite != nullptr, "QuickDeck volume write timer accessible");
+        // Exercise the immediate UI signals without writing to the host audio device.
         slider->setValue(55);
+        volumeWrite->stop();
         app.processEvents();
         check(!ball.isSystemMuted() && ball.systemVolume() == 55,
               "dragging QuickDeck volume slider clears mute indicator on FloatingBall immediately");
         slider->setValue(0);
+        volumeWrite->stop();
         app.processEvents();
         check(ball.isSystemMuted(), "dragging QuickDeck volume slider to 0 sets mute indicator on FloatingBall");
     }
