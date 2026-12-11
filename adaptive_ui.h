@@ -6,11 +6,13 @@
 class QAbstractButton;
 class QComboBox;
 class QFont;
+class QFontMetricsF;
 class QLabel;
 
 namespace AdaptiveUi {
 
 int minControlHeight(const QFont &font, int extraPad = 8);
+QString elidedDataText(const QFontMetricsF &metrics, const QString &source, int availableWidth);
 void fitButton(QAbstractButton *button);
 void fitComboBox(QComboBox *combo);
 void configureWrapLabel(QLabel *label, int maxLines = 2);
@@ -20,7 +22,7 @@ void configureElidedDataLabel(QLabel *label, const QString &fullText);
 class AdaptiveOverflowBar final : public QWidget
 {
 public:
-    explicit AdaptiveOverflowBar(QWidget *parent = nullptr);
+    explicit AdaptiveOverflowBar(QWidget *parent = nullptr, const QString &moreActionsText = {});
     ~AdaptiveOverflowBar() override;
     void addButton(QAbstractButton *button, int priority = 0);
     // Reliable even when the original button is already hidden by overflow.

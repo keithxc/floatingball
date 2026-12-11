@@ -7,7 +7,6 @@
 #include <QStyle>
 #include <QTimer>
 #include <QToolButton>
-#include <QVariant>
 #include <algorithm>
 
 namespace AdaptiveUi {
@@ -40,11 +39,14 @@ struct AdaptiveOverflowBar::Private
     bool pending = false, refreshing = false;
     QSize lastHint;
 };
-AdaptiveOverflowBar::AdaptiveOverflowBar(QWidget *parent) : QWidget(parent), d(new Private)
+AdaptiveOverflowBar::AdaptiveOverflowBar(QWidget *parent, const QString &moreActionsText)
+    : QWidget(parent), d(new Private)
 {
     d->more = new QToolButton(this);
     d->more->setText(QStringLiteral("⋯"));
-    d->more->setAccessibleName(tr("More actions"));
+    const QString menuName = moreActionsText.isEmpty() ? tr("More actions") : moreActionsText;
+    d->more->setAccessibleName(menuName);
+    d->more->setToolTip(menuName);
     d->menu = new QMenu(d->more);
     d->more->setMenu(d->menu);
     d->more->setPopupMode(QToolButton::InstantPopup);
@@ -90,7 +92,6 @@ void AdaptiveOverflowBar::setButtonVisible(QAbstractButton *button, bool visible
     for (auto &entry : d->entries) {
         if (entry.button != button) continue;
         entry.requested = visible;
-        button->setProperty("adaptiveUiVisible", visible);
         schedule();
         return;
     }
@@ -106,6 +107,7 @@ QSize AdaptiveOverflowBar::sizeHint() const
         result.setHeight(std::max(result.height(), size.height()));
         ++count;
     }
+    if (count) result.setHeight(std::max(result.height(), buttonSize(d->more).height()));
     const auto margins = contentsMargins();
     return result + QSize(std::max(0, count - 1) * 6 + margins.left() + margins.right(),
                           margins.top() + margins.bottom());
@@ -113,7 +115,7 @@ QSize AdaptiveOverflowBar::sizeHint() const
 QSize AdaptiveOverflowBar::minimumSizeHint() const
 {
     const auto margins = contentsMargins();
-    return buttonSize(d->more) + QSize(margins.left() + margins.right(), margins.top() + margins.bottom());
+    return QSize(buttonSize(d->more).width() + margins.left() + margins.right(), sizeHint().height());
 }
 void AdaptiveOverflowBar::schedule()
 {
@@ -134,8 +136,6 @@ void AdaptiveOverflowBar::refresh()
     for (int i = 0; i < d->entries.size(); ++i) {
         auto &entry = d->entries[i];
         fitButton(entry.button);
-        const QVariant visibility = entry.button->property("adaptiveUiVisible");
-        if (visibility.isValid()) entry.requested = visibility.toBool();
         entry.overflow = false;
         if (entry.requested) {
             order.append(i);

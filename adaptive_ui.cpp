@@ -2,6 +2,7 @@
 
 #include <QAbstractButton>
 #include <QAbstractItemModel>
+#include <QAbstractTextDocumentLayout>
 #include <QCheckBox>
 #include <QComboBox>
 #include <QEvent>
@@ -64,6 +65,40 @@ QSize textSize(const QWidget *device, const QString &text, bool mnemonic = false
         height += std::max(baselineHeight(fm, line), baselineHeight(fm, sample));
     }
     return QSize(rounded(width, device), rounded(height, device));
+}
+
+// Measurement must never resolve HTML images or stylesheets from disk/network.
+class LabelDocument final : public QTextDocument
+{
+protected:
+    QVariant loadResource(int, const QUrl &) override { return {}; }
+};
+
+qreal wrapTextWidth(QLabel *label)
+{
+    const bool rich = label->textFormat() == Qt::RichText
+        || (label->textFormat() == Qt::AutoText && Qt::mightBeRichText(label->text()));
+    if (!rich) {
+        int flags = Qt::TextWordWrap | Qt::TextExpandTabs;
+        if (label->buddy()) flags |= Qt::TextShowMnemonic;
+        // Qt shapes complete runs and applies Unicode line breaking. Unlike
+        // splitting on spaces, this preserves NBSP and allows CJK boundaries.
+        return QFontMetricsF(label->font(), label).boundingRect(
+            QRectF(0, 0, 1, QWIDGETSIZE_MAX), flags, label->text()).width();
+    }
+    LabelDocument document;
+    document.setResourceProvider([](const QUrl &) { return QVariant(); });
+    document.documentLayout()->setPaintDevice(label);
+    document.setDefaultFont(label->font());
+    document.setDocumentMargin(0);
+    QTextOption option;
+    option.setWrapMode(QTextOption::WordWrap);
+    document.setDefaultTextOption(option);
+    document.setHtml(label->text());
+    document.setTextWidth(1);
+    // idealWidth includes formatted runs, rather than measuring HTML source or
+    // allowing WrapAtWordBoundaryOrAnywhere to split an unbreakable word.
+    return document.idealWidth();
 }
 bool metricEvent(QEvent::Type type)
 {
@@ -157,6 +192,10 @@ public:
     QSize lastIconSize, lastSize;
     qint64 lastIcon = -1;
     int lastMode = -1, lastColumn = -1, lastMargin = -1, lastIndent = -2;
+    Qt::Alignment lastAlignment;
+    Qt::TextFormat lastFormat = Qt::AutoText;
+    bool lastHasBuddy = false;
+    int lastFrameWidth = -1;
     QPersistentModelIndex lastRoot;
     QMargins lastMargins;
     bool initialized = false;
@@ -183,7 +222,10 @@ public:
         auto *label = static_cast<QLabel *>(w);
         return label->text() != lastText || (kind == Data && w->size() != lastSize)
             || label->contentsMargins() != lastMargins || label->margin() != lastMargin
-            || label->indent() != lastIndent;
+            || label->indent() != lastIndent
+            || (kind == Wrap && (label->alignment() != lastAlignment
+                || label->textFormat() != lastFormat || bool(label->buddy()) != lastHasBuddy
+                || label->frameWidth() != lastFrameWidth));
     }
     void applyMinimum(QSize size)
     {
@@ -283,19 +325,31 @@ public:
             QString display = full;
             display.replace(QLatin1Char('\n'), QLatin1Char(' '));
             display.replace(QLatin1Char('\r'), QLatin1Char(' '));
-            rendered = fm.elidedText(display, Qt::ElideRight, width);
+            rendered = elidedDataText(fm, display, width);
             if (label->text() != rendered) label->setText(rendered);
             if (label->toolTip() != full) label->setToolTip(full);
             if (label->accessibleName() != full) label->setAccessibleName(full);
-            applyMinimum(QSize(0, textSize(label, display).height() + 2 * label->margin()
+            const QRectF lineBox = fm.boundingRect(QRectF(), Qt::TextSingleLine, rendered);
+            const int lineHeight = std::max(textHeight(fm, label), rounded(lineBox.height(), label));
+            applyMinimum(QSize(0, lineHeight + 2 * label->margin()
                 + label->contentsMargins().top() + label->contentsMargins().bottom()));
         }
         if (kind == Wrap) {
             auto *label = static_cast<QLabel *>(w);
             const QFontMetricsF fm(label->font(), label);
             const auto margins = label->contentsMargins();
-            const int inset = 2 * label->margin() + margins.left() + margins.right();
-            const int verticalInset = 2 * label->margin() + margins.top() + margins.bottom();
+            int inset = 2 * label->margin() + margins.left() + margins.right();
+            int verticalInset = 2 * label->margin() + margins.top() + margins.bottom();
+            qreal indent = label->indent();
+            if (indent < 0)
+                indent = label->frameWidth() > 0
+                    ? fm.horizontalAdvance(QLatin1Char('x')) / 2 - label->margin() : 0;
+            if (indent > 0) {
+                if (label->alignment() & (Qt::AlignLeft | Qt::AlignRight))
+                    inset += qCeil(indent);
+                if (label->alignment() & (Qt::AlignTop | Qt::AlignBottom))
+                    verticalInset += qCeil(indent);
+            }
             const QSize preferred(std::max(1, rounded(fm.horizontalAdvance(label->text())
                                       / std::max(1, preferredLines), label)) + inset,
                                   std::max(1, preferredLines) * textHeight(fm, label) + verticalInset);
@@ -303,7 +357,7 @@ public:
                 label->setProperty("adaptiveUiPreferredSize", preferred);
             // QLabel owns native painting, interaction and height-for-width. Never
             // pin a resize-dependent wrapped height into its minimum constraints.
-            applyMinimum(QSize(std::max(1, rounded(fm.horizontalAdvance(QLatin1Char('M')), label))
+            applyMinimum(QSize(std::max(1, rounded(wrapTextWidth(label), label))
                                + inset, textHeight(fm, label) + verticalInset));
         }
         if (auto *label = qobject_cast<QLabel *>(w)) {
@@ -311,6 +365,10 @@ public:
             lastMargins = label->contentsMargins();
             lastMargin = label->margin();
             lastIndent = label->indent();
+            lastAlignment = label->alignment();
+            lastFormat = label->textFormat();
+            lastHasBuddy = bool(label->buddy());
+            lastFrameWidth = label->frameWidth();
         }
         lastSize = w->size();
         initialized = true;
@@ -346,6 +404,10 @@ Binding *binding(QWidget *widget, Binding::Kind kind)
 {
     for (auto *child : widget->children()) {
         if (auto *existing = dynamic_cast<Binding *>(child)) {
+            if (existing->kind == Binding::Wrap && kind == Binding::Data) {
+                widget->setProperty("adaptiveUiPreferredLines", QVariant());
+                widget->setProperty("adaptiveUiPreferredSize", QVariant());
+            }
             existing->kind = kind;
             return existing;
         }
@@ -357,6 +419,21 @@ Binding *binding(QWidget *widget, Binding::Kind kind)
 int minControlHeight(const QFont &font, int extraPad)
 {
     return textHeight(QFontMetricsF(font)) + std::max(0, extraPad);
+}
+QString elidedDataText(const QFontMetricsF &metrics, const QString &source, int availableWidth)
+{
+    // Qt's elision uses advances. The actual drawText rectangle can be wider,
+    // especially with mixed fallback fonts, emoji, or negative side bearings.
+    int budget = availableWidth;
+    while (budget > 0) {
+        const QString candidate = metrics.elidedText(source, Qt::ElideRight, budget);
+        const auto line = metrics.boundingRect(QRectF(), Qt::TextSingleLine, candidate);
+        const auto ink = metrics.tightBoundingRect(candidate);
+        const int width = qCeil(std::max(line.width(), ink.width()));
+        if (width <= availableWidth) return candidate;
+        budget -= width - availableWidth;
+    }
+    return {};
 }
 void fitButton(QAbstractButton *button)
 {

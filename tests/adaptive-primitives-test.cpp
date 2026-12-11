@@ -294,7 +294,7 @@ int wrappedHeight(const QLabel &label, int width)
     for (const QString &paragraph : label.text().split(QLatin1Char('\n'))) {
         QTextLayout layout(paragraph, label.font(), &label);
         QTextOption option;
-        option.setWrapMode(QTextOption::WrapAtWordBoundaryOrAnywhere);
+        option.setWrapMode(QTextOption::WordWrap);
         layout.setTextOption(option);
         layout.beginLayout();
         while (true) {
@@ -309,11 +309,31 @@ int wrappedHeight(const QLabel &label, int width)
     return qCeil(height);
 }
 
+void testSwitchFromWrappedChromeToData()
+{
+    QWidget parent;
+    auto *flow = new AdaptiveUi::AdaptiveFlowLayout(&parent);
+    auto *label = new QLabel(QStringLiteral("Network connection settings"), &parent);
+    AdaptiveUi::configureWrapLabel(label);
+    flow->addWidget(label);
+    parent.show();
+    drain();
+    check(label->property("adaptiveUiPreferredSize").isValid(),
+          "flow receives a wrapped label's preferred geometry");
+    const QString data = QStringLiteral("Guest network for a visiting team");
+    AdaptiveUi::configureElidedDataLabel(label, data);
+    drain();
+    check(!label->property("adaptiveUiPreferredLines").isValid()
+               && !label->property("adaptiveUiPreferredSize").isValid()
+               && !label->wordWrap() && label->toolTip() == data,
+          "switching a wrapped flow item to data removes its chrome geometry hints");
+}
+
 void testWrapLabels()
 {
     const QString mixed = QStringLiteral("繁體中文 English العربية 日本語 한국어 — ").repeated(4)
         + QStringLiteral("\nExplicit second paragraph\n")
-        + QStringLiteral("verylongunbrokenidentifier0123456789").repeated(8);
+        + QStringLiteral("Donaudampfschifffahrtsgesellschaftskapitän");
     for (int preferredLines : {2, 0, 1}) {
         QWidget parent;
         auto *layout = new QVBoxLayout(&parent);
@@ -325,7 +345,9 @@ void testWrapLabels()
         layout->addWidget(label);
         parent.show();
         auto reflow = [&] {
-            const int narrow = std::max(100, textWidth(*label, QStringLiteral("繁體中文 English")));
+            drain();
+            const int narrow = std::max(label->minimumWidth(),
+                std::max(100, textWidth(*label, QStringLiteral("繁體中文 English"))));
             int narrowHeight = 0;
             for (int width : {narrow, narrow * 3}) {
                 const int required = wrappedHeight(*label, width);
@@ -355,6 +377,143 @@ void testWrapLabels()
             reflow();
         }
     }
+}
+
+void testWrapMinimumWidths()
+{
+    // Hidden widgets have no paint delivery. Drive the same queued refresh used
+    // after a native setter without opening a window or reconfiguring the binding.
+    const auto update = [](QLabel &label) {
+        QEvent event(QEvent::UpdateRequest);
+        QCoreApplication::sendEvent(&label, &event);
+        drain();
+    };
+    const QString german = QStringLiteral("Donaudampfschifffahrtsgesellschaftskapitän");
+    const QString paragraph = QStringLiteral("Bitte die ") + german
+        + QStringLiteral(" und die weiteren Informationen anzeigen.");
+    QLabel label(paragraph);
+    label.setTextFormat(Qt::PlainText);
+    AdaptiveUi::configureWrapLabel(&label);
+    const int wordWidth = textWidth(label, german);
+    check(label.minimumWidth() >= wordWidth - 1,
+          "native WordWrap minimum protects a real German compound word");
+    check(label.minimumWidth() < textWidth(label, paragraph) * 3 / 4,
+          "wrapped paragraph minimum does not expand to the whole sentence");
+    check(label.hasHeightForWidth()
+              && label.heightForWidth(label.minimumWidth())
+                  > label.heightForWidth(textWidth(label, paragraph)),
+          "long-word floor retains QLabel native height-for-width reflow");
+
+    const int originalWidth = label.minimumWidth();
+    const QFont originalFont = label.font();
+    label.setFont(largerFont(label));
+    update(label);
+    check(label.minimumWidth() > originalWidth, "wrap floor grows with shaped font metrics");
+    label.setFont(originalFont);
+    update(label);
+    check(label.minimumWidth() == originalWidth, "wrap floor recovers after shrinking the font");
+    label.setText(QStringLiteral("short words in a rather ordinary English wrapped paragraph"));
+    update(label);
+    check(label.minimumWidth() < originalWidth / 2,
+          "replacing a German compound with English words releases the old width floor");
+
+    const QString cjk = QStringLiteral("漢字中文日本語測試文字").repeated(5);
+    label.setText(cjk);
+    update(label);
+    check(label.minimumWidth() <= textWidth(label, QStringLiteral("漢字")) + 2,
+          "Unicode WordWrap permits CJK character boundaries without spaces");
+    check(label.minimumWidth() >= textWidth(label, QStringLiteral("漢")) - 1,
+          "CJK floor still contains a complete shaped glyph");
+
+    label.setText(QStringLiteral("alpha\u00a0beta\u00a0gamma"));
+    update(label);
+    check(label.minimumWidth() >= textWidth(label, label.text()) - 1,
+          "Unicode nonbreaking spaces keep their shaped run intact");
+
+    label.setText(german);
+    label.setContentsMargins(3, 5, 7, 11);
+    label.setMargin(4);
+    label.setIndent(13);
+    label.setAlignment(Qt::AlignLeft | Qt::AlignVCenter);
+    update(label);
+    const int leftWidth = label.minimumWidth();
+    const int centeredHeight = label.minimumHeight();
+    check(leftWidth == originalWidth + 10 + 8 + 13,
+          "wrap minimum includes contents margins, label margin and horizontal indent");
+    label.setAlignment(Qt::AlignHCenter | Qt::AlignTop);
+    update(label);
+    check(label.minimumWidth() == leftWidth - 13
+              && label.minimumHeight() == centeredHeight + 13,
+          "indent follows alignment and can release the horizontal floor");
+    label.setAlignment(Qt::AlignRight | Qt::AlignVCenter);
+    update(label);
+    check(label.minimumWidth() == leftWidth, "right alignment also reserves horizontal indent");
+
+    QLabel framed(german);
+    framed.setFrameStyle(QFrame::Box | QFrame::Plain);
+    framed.setAlignment(Qt::AlignLeft | Qt::AlignVCenter);
+    framed.setIndent(0);
+    AdaptiveUi::configureWrapLabel(&framed);
+    const int noIndentWidth = framed.minimumWidth();
+    framed.setIndent(-1);
+    update(framed);
+    const int automaticIndent = qCeil(QFontMetricsF(framed.font(), &framed)
+                                        .horizontalAdvance(QLatin1Char('x')) / 2);
+    check(framed.minimumWidth() == noIndentWidth + automaticIndent,
+          "framed QLabel reserves its implicit half-x indent");
+    framed.setAlignment(Qt::AlignCenter);
+    update(framed);
+    check(framed.minimumWidth() == noIndentWidth,
+          "centered framed QLabel releases its implicit horizontal indent");
+
+    QLabel mnemonic(QStringLiteral("&Donaudampfschifffahrtsgesellschaftskapitän"));
+    mnemonic.setTextFormat(Qt::PlainText);
+    AdaptiveUi::configureWrapLabel(&mnemonic);
+    const int literalWidth = mnemonic.minimumWidth();
+    QWidget buddy;
+    mnemonic.setBuddy(&buddy);
+    update(mnemonic);
+    check(mnemonic.minimumWidth() < literalWidth
+              && mnemonic.minimumWidth() >= textWidth(mnemonic, german) - 1,
+          "buddy changes apply QLabel mnemonic measurement without counting the ampersand");
+    mnemonic.setBuddy(nullptr);
+    update(mnemonic);
+    check(mnemonic.minimumWidth() == literalWidth, "removing buddy restores literal ampersand width");
+
+    for (Qt::TextFormat format : {Qt::RichText, Qt::AutoText}) {
+        QLabel rich(QStringLiteral("<p>Bitte <span style='font-size:28pt; font-weight:700'>")
+                    + german + QStringLiteral("</span> und weitere Informationen anzeigen.</p>"));
+        rich.setTextFormat(format);
+        AdaptiveUi::configureWrapLabel(&rich);
+        QFont formatted = rich.font();
+        formatted.setPointSizeF(28);
+        formatted.setBold(true);
+        const int formattedWidth = qCeil(QFontMetricsF(formatted, &rich).horizontalAdvance(german));
+        check(rich.minimumWidth() >= formattedWidth - 2,
+              "rich and auto-rich floors include the formatted German word width");
+        check(rich.minimumWidth() < formattedWidth + textWidth(rich, QStringLiteral("Bitte und weitere Informationen anzeigen.")),
+              "rich paragraph floor uses its longest formatted fragment instead of the full paragraph");
+        const int longWidth = rich.minimumWidth();
+        rich.setText(QStringLiteral("<p><b>short words</b> in an ordinary wrapped paragraph</p>"));
+        update(rich);
+        check(rich.minimumWidth() < longWidth / 2,
+              "rich and auto-rich floors shrink after text replacement");
+        rich.setText(QStringLiteral("<b>") + cjk + QStringLiteral("</b>"));
+        update(rich);
+        QFont bold = rich.font();
+        bold.setBold(true);
+        check(rich.minimumWidth() <= qCeil(QFontMetricsF(bold, &rich).horizontalAdvance(QStringLiteral("漢字"))) + 2,
+              "formatted CJK also uses Unicode character wrapping");
+    }
+
+    QLabel formatChange(QStringLiteral("<b>short words</b>"));
+    formatChange.setTextFormat(Qt::PlainText);
+    AdaptiveUi::configureWrapLabel(&formatChange);
+    const int sourceWidth = formatChange.minimumWidth();
+    formatChange.setTextFormat(Qt::AutoText);
+    update(formatChange);
+    check(formatChange.minimumWidth() < sourceWidth,
+          "text-format-only changes invalidate the cached wrap measurement");
 }
 
 // A deterministic HFW child proves flow uses heightForWidth rather than just a
@@ -569,6 +728,42 @@ void activateMenuAction(QMenu &menu, QAction &action)
         QCoreApplication::sendEvent(guard.data(), &release);
 }
 
+void testOverflowVisibilityAndHeight()
+{
+    AdaptiveUi::AdaptiveOverflowBar bar(nullptr, QStringLiteral("Weitere Aktionen"));
+    auto *button = new QPushButton(QStringLiteral("Tall action"));
+    button->setMinimumHeight(80);
+    bar.setContentsMargins(3, 4, 3, 5);
+    bar.addButton(button);
+    const int height = bar.minimumSizeHint().height();
+    check(height >= button->minimumHeight() + 9, "overflow minimum includes the tallest action and margins");
+    bar.resize(bar.sizeHint().width(), height);
+    bar.show();
+    drain();
+    check(button->isVisible() && bar.contentsRect().contains(button->geometry()),
+          "tall action fits inside a bar allocated its minimum height");
+
+    bar.setButtonVisible(button, true);
+    button->hide();
+    drain();
+    check(button->isHidden(), "ordinary hide takes effect after explicit participation");
+    bar.setButtonVisible(button, false);
+    drain();
+    button->show();
+    drain();
+    check(button->isVisible(), "ordinary show restores a previously excluded action");
+
+    bar.resize(bar.minimumSizeHint().width(), height);
+    drain();
+    auto *trigger = overflowTrigger(bar, {button});
+    check(trigger && trigger->accessibleName() == QStringLiteral("Weitere Aktionen"),
+          "overflow affordance uses the supplied localized action name");
+    bar.setButtonVisible(button, false);
+    drain();
+    check(button->isHidden() && !overflowTrigger(bar, {button}),
+          "excluding an already overflowed action removes the menu affordance");
+}
+
 void testOverflowMenu()
 {
     QWidget parent;
@@ -686,7 +881,10 @@ int main(int argc, char **argv)
     testComboChanges();
     testElidedData();
     testWrapLabels();
+    testSwitchFromWrappedChromeToData();
+    testWrapMinimumWidths();
     testFlowLayout();
+    testOverflowVisibilityAndHeight();
     testOverflowMenu();
     std::printf("adaptive primitives: %d failure(s)\n", failures);
     return failures;
