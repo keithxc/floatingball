@@ -18,11 +18,15 @@ public:
     int value() const;
     void setIcon(FloatingIcons::Icon icon);
     void setBadgeText(const QString &text);
+    QString badgeText() const { return m_badgeText; }
+    QFont badgeFont() const;
+    QRectF badgeRect() const;
     void setMutedAppearance(bool muted);
     std::function<void(int)> onValueChanged;
     std::function<void()> onIconTapped;
 
 protected:
+    void changeEvent(QEvent *event) override;
     void paintEvent(QPaintEvent *) override;
     void mousePressEvent(QMouseEvent *e) override;
     void mouseMoveEvent(QMouseEvent *e) override;
@@ -31,6 +35,7 @@ protected:
 
 private:
     void updateFromY(qreal y);
+    void updateBadgeMinimum();
     int m_min = 0;
     int m_max = 100;
     int m_value = 50;
@@ -55,6 +60,7 @@ public:
     std::function<void()> onToggled;
 
 protected:
+    void changeEvent(QEvent *event) override;
     void paintEvent(QPaintEvent *) override;
     void mouseReleaseEvent(QMouseEvent *e) override;
 

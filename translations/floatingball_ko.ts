@@ -828,6 +828,10 @@
       <translation>알림 없음</translation>
     </message>
     <message>
+      <source>更多操作</source>
+      <translation>추가 작업</translation>
+    </message>
+    <message>
       <source>最小化</source>
       <translation>최소화</translation>
     </message>

@@ -1,4 +1,5 @@
 #include "systempopover.h"
+#include "uilanguage.h"
 #include "systempopover_widgets.h"
 #include "desktopactions.h"
 #include "systemstatus.h"
@@ -18,7 +19,7 @@ QHBoxLayout *SystemPopover::buildHomeSliders(QWidget *page)
 
     m_brightnessSlider = new CapsuleSlider(
         FloatingIcons::Sun, QColor(232, 238, 248), QColor("#fde68a"), page);
-    m_brightnessSlider->setToolTip(QStringLiteral("上下拖动或滚轮调节显示器亮度"));
+    m_brightnessSlider->setToolTip(UiLanguage::text("上下拖动或滚轮调节显示器亮度"));
     m_brightnessSlider->setRange(1, 100);
     m_brightnessSlider->setValue(70);
     m_brightnessSlider->setBadgeText(QStringLiteral("70%"));
@@ -44,17 +45,17 @@ QHBoxLayout *SystemPopover::buildHomeSliders(QWidget *page)
         b->setStyleSheet(QStringLiteral(
             "QToolButton#dndCard { background:rgba(255,255,255,10); color:#e2e8f0;"
             "  border:1px solid rgba(255,255,255,22); border-radius:16px;"
-            "  font-size:11px; font-weight:600; padding:6px 2px; }"
+            "  font-weight:600; padding:6px 2px; }"
             "QToolButton#dndCard:hover { background:rgba(255,255,255,20); color:#ffffff; }"
             "QToolButton#dndCard:pressed { background:rgba(255,255,255,30); }"));
         connect(b, &QToolButton::clicked, this, [onClick] { onClick(); });
         return b;
     };
-    dqv->addWidget(makeMiniTile(FloatingIcons::Overview, QColor("#93c5fd"), QStringLiteral("调度"),
-                                QStringLiteral("打开调度中心 / 多任务视图"),
+    dqv->addWidget(makeMiniTile(FloatingIcons::Overview, QColor("#93c5fd"), UiLanguage::text("调度"),
+                                UiLanguage::text("打开调度中心 / 多任务视图"),
                                 [this] { hide(); DesktopActions::showOverview(); }), 1);
-    dqv->addWidget(makeMiniTile(FloatingIcons::Sun, QColor("#fde68a"), QStringLiteral("显示"),
-                                QStringLiteral("打开显示器设置"),
+    dqv->addWidget(makeMiniTile(FloatingIcons::Sun, QColor("#fde68a"), UiLanguage::text("显示"),
+                                UiLanguage::text("打开显示器设置"),
                                 [this] { hide(); if (m_monitor) m_monitor->openKdeModule(QStringLiteral("display")); }), 1);
     m_desktopQuickCol->hide();
     slidersRow->addWidget(m_desktopQuickCol, 1);
@@ -74,7 +75,7 @@ QHBoxLayout *SystemPopover::buildHomeSliders(QWidget *page)
 
     m_volumeSlider = new CapsuleSlider(
         FloatingIcons::Volume, QColor(124, 200, 255), QColor("#bae6fd"), page);
-    m_volumeSlider->setToolTip(QStringLiteral("上下拖动调节音量 · 轻点底部图标或右键切换静音"));
+    m_volumeSlider->setToolTip(UiLanguage::text("上下拖动调节音量 · 轻点底部图标或右键切换静音"));
     m_volumeSlider->setRange(0, 100);
     m_volumeSlider->setValue(60);
     m_volumeSlider->setBadgeText(QStringLiteral("60%"));
@@ -118,7 +119,7 @@ void SystemPopover::applyAudioVisuals(int percent, bool muted, bool supported)
     m_volumeSlider->setValue(m_lastVolume);
     m_volumeSlider->setMutedAppearance(muted);
     m_volumeSlider->setIcon(muted ? FloatingIcons::VolumeMute : FloatingIcons::Volume);
-    m_volumeSlider->setBadgeText(muted ? QStringLiteral("静音") : QStringLiteral("%1%").arg(m_lastVolume));
+    m_volumeSlider->setBadgeText(muted ? UiLanguage::text("静音") : QStringLiteral("%1%").arg(m_lastVolume));
 }
 
 void SystemPopover::syncVolume()

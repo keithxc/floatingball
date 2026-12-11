@@ -10,6 +10,7 @@
 #include <QStringList>
 #include <QWidget>
 
+namespace AdaptiveUi { class AdaptiveOverflowBar; }
 class QHBoxLayout;
 class QLabel;
 class QLineEdit;
@@ -80,12 +81,14 @@ signals:
 
 protected:
     void paintEvent(QPaintEvent *event) override;
+    void resizeEvent(QResizeEvent *event) override;
     void hideEvent(QHideEvent *event) override;
     void keyPressEvent(QKeyEvent *event) override;
     void changeEvent(QEvent *event) override;
 
 private:
     friend class UxSecurityTest;
+    friend class AdaptiveUiGuardTest;
     struct WifiEntry {
         QString ssid;
         int signal = 0;
@@ -121,7 +124,7 @@ private:
 
     void initializeLayout();
     void initializePowerPill(QWidget *parent);
-    void initializeHeaderPowerButtons(QWidget *parent, QHBoxLayout *hdrRow);
+    void initializeHeaderPowerButtons(QWidget *parent, AdaptiveUi::AdaptiveOverflowBar *bar);
     void syncPowerPill(const SystemStatusSnapshot &st);
     QHBoxLayout *buildHomeSliders(QWidget *page);
     void buildMediaCard(QWidget *page);
@@ -207,6 +210,7 @@ private:
     QElapsedTimer m_openedTimer;
 
     // Shared top header
+    AdaptiveUi::AdaptiveOverflowBar *m_headerUtilities = nullptr;
     QToolButton *m_backBtn = nullptr;
     QLabel *m_titleLbl = nullptr;
     QToolButton *m_powerPill = nullptr;
@@ -255,6 +259,7 @@ private:
 
     // Notifications subpage widgets
     QLabel *m_notifCountLbl = nullptr;
+    AdaptiveUi::AdaptiveOverflowBar *m_notifActions = nullptr;
     QToolButton *m_notifMarkAllBtn = nullptr;
     QToolButton *m_notifClearAllBtn = nullptr;
     QVBoxLayout *m_notifListLayout = nullptr;

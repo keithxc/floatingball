@@ -1,7 +1,10 @@
 #pragma once
 
 #include "uiicons.h"
+#include "adaptive_ui.h"
+#include "adaptive_flow_layout.h"
 #include <QColor>
+#include <QPushButton>
 
 class IosToggleSwitch;
 class QLabel;
@@ -12,6 +15,17 @@ class QVBoxLayout;
 class QWidget;
 
 namespace SystemPopoverUi {
+// Content is painted by child widgets; native QPushButton hints only measure text().
+class LayoutButton final : public QPushButton
+{
+public:
+    explicit LayoutButton(QWidget *parent = nullptr);
+    QSize sizeHint() const override;
+    QSize minimumSizeHint() const override;
+    bool hasHeightForWidth() const override;
+    int heightForWidth(int width) const override;
+};
+
 QToolButton *makeHeaderButton(QWidget *parent, const QString &objName, FloatingIcons::Icon icon,
                             const QColor &ink, const QString &tip);
 QWidget *makeIosSwitchCard(QWidget *parent, const QString &label, IosToggleSwitch **outToggle,
@@ -24,5 +38,8 @@ void styleCircleBadge(QLabel *badge, FloatingIcons::Icon icon, const QColor &bg,
                       int size = 34, const QColor &rimColor = QColor(255, 255, 255, 26));
 void styleCircleOrbBtn(QToolButton *btn, FloatingIcons::Icon icon, const QColor &bg, const QColor &fg,
                        bool active, int size = 30);
-QString elideText(const QString &text, int maxChars);
+QWidget *scrollablePage(QWidget *page);
+void fitPageControls(QWidget *page);
+void setStatusText(QLabel *label, const QString &text);
+void setDataButtonText(QAbstractButton *button, const QString &text);
 } // namespace SystemPopoverUi

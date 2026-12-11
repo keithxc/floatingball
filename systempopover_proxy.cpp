@@ -1,4 +1,5 @@
 #include "systempopover.h"
+#include "uilanguage.h"
 #include "systempopover_ui.h"
 #include "systempopover_widgets.h"
 #include "touchscroll.h"
@@ -32,7 +33,7 @@ QWidget *SystemPopover::buildMihomoPage(QWidget *parent)
     v->setSpacing(8);
 
     // Prominent 3-way Quick Proxy Mode Switcher (走规则 / 全局代理 / 全部直连)
-    auto *modeRow = new QHBoxLayout();
+    auto *modeRow = new AdaptiveUi::AdaptiveFlowLayout();
     modeRow->setSpacing(6);
     static const char *kModeIds[3]{"rule", "global", "direct"};
     static const char *kModeLabels[3]{"走规则", "全局代理", "全部直连"};
@@ -41,7 +42,7 @@ QWidget *SystemPopover::buildMihomoPage(QWidget *parent)
         auto *mb = new QToolButton(page);
         mb->setObjectName(QStringLiteral("modeBtn"));
         mb->setProperty("tone", QString::fromLatin1(kModeTones[i]));
-        mb->setText(QString::fromUtf8(kModeLabels[i]));
+        mb->setText(UiLanguage::text(kModeLabels[i]));
         mb->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
         mb->setMinimumHeight(36);
         mb->setCursor(Qt::PointingHandCursor);
@@ -55,17 +56,22 @@ QWidget *SystemPopover::buildMihomoPage(QWidget *parent)
     // Compact iOS TUN toggle + Delay test bar
     auto *tunCard = new QWidget(page);
     tunCard->setObjectName(QStringLiteral("bentoGroup"));
-    tunCard->setFixedHeight(44);
-    auto *tunRow = new QHBoxLayout(tunCard);
-    tunRow->setContentsMargins(12, 6, 10, 6);
-    tunRow->setSpacing(8);
-    m_mhSummaryLbl = new QLabel(QStringLiteral("TUN 透明代理"), tunCard);
+    tunCard->setMinimumHeight(AdaptiveUi::minControlHeight(font(), 16));
+    auto *tunLayout = new QVBoxLayout(tunCard);
+    tunLayout->setContentsMargins(12, 6, 10, 6);
+    tunLayout->setSpacing(8);
+    m_mhSummaryLbl = new QLabel(UiLanguage::text("TUN 透明代理"), tunCard);
     m_mhSummaryLbl->setObjectName(QStringLiteral("rowTitle"));
-    tunRow->addWidget(m_mhSummaryLbl, 1);
+    tunLayout->addWidget(m_mhSummaryLbl);
+
+    auto *tunRow = new QHBoxLayout();
+    tunRow->setContentsMargins(0, 0, 0, 0);
+    tunRow->setSpacing(8);
+    tunRow->addStretch();
 
     m_mhDelayBtn = new QToolButton(tunCard);
     m_mhDelayBtn->setObjectName(QStringLiteral("tabBtn"));
-    m_mhDelayBtn->setText(QStringLiteral("测速"));
+    m_mhDelayBtn->setText(UiLanguage::text("测速"));
     m_mhDelayBtn->setCursor(Qt::PointingHandCursor);
     connect(m_mhDelayBtn, &QToolButton::clicked, this, [this] {
         if (!m_mhSelectedGroup.isEmpty()) testMihomoGroupDelay(m_mhSelectedGroup);
@@ -76,6 +82,7 @@ QWidget *SystemPopover::buildMihomoPage(QWidget *parent)
     m_mhTunToggle->setOnColor(QColor("#10b981"));
     m_mhTunToggle->onToggled = [this] { toggleMihomoTun(); };
     tunRow->addWidget(m_mhTunToggle);
+    tunLayout->addLayout(tunRow);
     v->addWidget(tunCard);
 
     // Group selector pills container
@@ -130,7 +137,7 @@ void SystemPopover::refreshMihomo()
         if (!self) return;
         if (err != QNetworkReply::NoError) {
             self->m_mhReachable = false;
-            self->m_mhSummaryLbl->setText(QStringLiteral("Mihomo 未响应 (%1)").arg(self->mihomoBaseUrl()));
+            AdaptiveUi::configureElidedDataLabel(self->m_mhSummaryLbl, UiLanguage::text("Mihomo 未响应 (%1)").arg(self->mihomoBaseUrl()));
             self->syncHomeFromSnapshot();
             return;
         }
@@ -212,31 +219,32 @@ void SystemPopover::rebuildMihomoView()
 
     if (m_mhTunToggle) m_mhTunToggle->setChecked(m_mhTunEnabled);
 
-    m_mhSummaryLbl->setText(m_mhTunEnabled
-        ? QStringLiteral("TUN 透明代理 · 已开启")
-        : QStringLiteral("TUN 透明代理 · 已关闭"));
+    setStatusText(m_mhSummaryLbl, m_mhTunEnabled
+        ? UiLanguage::text("TUN 透明代理 · 已开启")
+        : UiLanguage::text("TUN 透明代理 · 已关闭"));
 
     clearLayout(m_mhGroupBarLayout);
     if (!m_mhGroups.isEmpty()) {
         auto *rowHost = new QWidget(this);
-        auto *row = new QHBoxLayout(rowHost);
+        auto *row = new AdaptiveUi::AdaptiveFlowLayout(rowHost);
         row->setContentsMargins(0, 0, 0, 0);
         row->setSpacing(6);
         for (const MihomoGroup &g : m_mhGroups) {
-            auto *gb = new QToolButton(rowHost);
+            auto *gb = new LayoutButton(rowHost);
             gb->setObjectName(QStringLiteral("tabBtn"));
-            gb->setText(QStringLiteral("%1 (%2)").arg(g.name, g.now.isEmpty() ? g.type : g.now));
+            setDataButtonText(gb, QStringLiteral("%1 (%2)").arg(g.name, g.now.isEmpty() ? g.type : g.now));
+            gb->setMinimumWidth(fontMetrics().horizontalAdvance(UiLanguage::text("策略组名称")) + 24);
+            gb->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Minimum);
             gb->setProperty("active", g.name == m_mhSelectedGroup);
-            gb->setMinimumHeight(30);
             gb->setCursor(Qt::PointingHandCursor);
             const QString gName = g.name;
-            connect(gb, &QToolButton::clicked, this, [this, gName] {
+            connect(gb, &QPushButton::clicked, this, [this, gName] {
                 m_mhSelectedGroup = gName;
                 rebuildMihomoView();
             });
             row->addWidget(gb);
         }
-        row->addStretch(1);
+
         m_mhGroupBarLayout->addWidget(rowHost);
     }
 
@@ -246,8 +254,9 @@ void SystemPopover::rebuildMihomoView()
         if (g.name == m_mhSelectedGroup) { activeGroup = &g; break; }
     }
     if (!activeGroup) {
-        auto *lbl = new QLabel(QStringLiteral("未检测到 Mihomo 策略组（默认端口 127.0.0.1:9090）"), this);
+        auto *lbl = new QLabel(UiLanguage::text("未检测到 Mihomo 策略组（默认端口 127.0.0.1:9090）"), this);
         lbl->setAlignment(Qt::AlignCenter);
+        AdaptiveUi::configureWrapLabel(lbl);
         m_mhNodeListLayout->addWidget(lbl);
         m_mhNodeListLayout->addStretch(1);
         return;
@@ -255,22 +264,22 @@ void SystemPopover::rebuildMihomoView()
 
     const bool selectable = (activeGroup->type == QLatin1String("Selector"));
     for (const MihomoNode &node : activeGroup->nodes) {
-        auto *btn = new QPushButton(this);
+        auto *btn = new LayoutButton(this);
         btn->setObjectName(QStringLiteral("rowBtn"));
         const bool isCurrent = (node.name == activeGroup->now);
         btn->setProperty("connected", isCurrent);
         btn->setMinimumHeight(46);
         QString delayStr;
         if (node.delayMs > 0) delayStr = QStringLiteral(" · %1 ms").arg(node.delayMs);
-        else if (node.delayMs == 0) delayStr = QStringLiteral(" · 超时");
+        else if (node.delayMs == 0) delayStr = UiLanguage::text(" · 超时");
         const QString prefix = isCurrent ? QStringLiteral("✓ ") : QStringLiteral("○ ");
-        const QString suffix = (!selectable && isCurrent) ? QStringLiteral(" [自动]") : QString();
-        btn->setText(prefix + node.name + delayStr + suffix);
+        const QString suffix = (!selectable && isCurrent) ? UiLanguage::text(" [自动]") : QString();
+        setDataButtonText(btn, prefix + node.name + delayStr + suffix);
         const QString gName = activeGroup->name;
         const QString nName = node.name;
         connect(btn, &QPushButton::clicked, this, [this, selectable, gName, nName, activeType = activeGroup->type] {
             if (!selectable) {
-                showStatusBanner(QStringLiteral("%1 为 %2 自动策略组，点「测速」可刷新延迟").arg(gName, activeType));
+                showStatusBanner(UiLanguage::text("%1 为 %2 自动策略组，点「测速」可刷新延迟").arg(gName, activeType));
                 return;
             }
             selectMihomoNode(gName, nName);
@@ -296,11 +305,11 @@ void SystemPopover::setMihomoMode(const QString &mode)
         if (!self) return;
         if (ok) {
             self->m_mhMode = mode;
-            self->showStatusBanner(QStringLiteral("✓ Mihomo 已切到 %1 模式").arg(mode.toUpper()));
+            self->showStatusBanner(UiLanguage::text("✓ Mihomo 已切到 %1 模式").arg(mode.toUpper()));
             self->rebuildMihomoView();
             self->syncHomeFromSnapshot();
         } else {
-            self->showStatusBanner(QStringLiteral("切换模式失败"), true);
+            self->showStatusBanner(UiLanguage::text("切换模式失败"), true);
         }
     });
 }
@@ -322,11 +331,11 @@ void SystemPopover::toggleMihomoTun()
         if (!self) return;
         if (ok) {
             self->m_mhTunEnabled = nextEnable;
-            self->showStatusBanner(nextEnable ? QStringLiteral("✓ Mihomo TUN 已开启") : QStringLiteral("✓ Mihomo TUN 已关闭"));
+            self->showStatusBanner(nextEnable ? UiLanguage::text("✓ Mihomo TUN 已开启") : UiLanguage::text("✓ Mihomo TUN 已关闭"));
             self->rebuildMihomoView();
             self->syncHomeFromSnapshot();
         } else {
-            self->showStatusBanner(QStringLiteral("切换 TUN 失败"), true);
+            self->showStatusBanner(UiLanguage::text("切换 TUN 失败"), true);
         }
     });
 }
@@ -349,7 +358,7 @@ void SystemPopover::selectMihomoNode(const QString &group, const QString &node)
             self->showStatusBanner(QStringLiteral("✓ %1 → %2").arg(group, node));
             self->refreshMihomo();
         } else {
-            self->showStatusBanner(QStringLiteral("切换节点失败"), true);
+            self->showStatusBanner(UiLanguage::text("切换节点失败"), true);
         }
     });
 }
@@ -367,7 +376,7 @@ void SystemPopover::testMihomoGroupDelay(const QString &group)
     req.setTransferTimeout(4500);
     const QString sec = mihomoSecret();
     if (!sec.isEmpty()) req.setRawHeader("Authorization", QByteArray("Bearer ") + sec.toUtf8());
-    showStatusBanner(QStringLiteral("正在测试 %1 延迟…").arg(group));
+    showStatusBanner(UiLanguage::text("正在测试 %1 延迟…").arg(group));
 
     QNetworkReply *r = m_net->get(req);
     QPointer<SystemPopover> self(this);
@@ -376,10 +385,10 @@ void SystemPopover::testMihomoGroupDelay(const QString &group)
         r->deleteLater();
         if (!self) return;
         if (ok) {
-            self->showStatusBanner(QStringLiteral("✓ %1 测速完成").arg(group));
+            self->showStatusBanner(UiLanguage::text("✓ %1 测速完成").arg(group));
             self->refreshMihomo();
         } else {
-            self->showStatusBanner(QStringLiteral("测速超时或失败"), true);
+            self->showStatusBanner(UiLanguage::text("测速超时或失败"), true);
         }
     });
 }

@@ -41,6 +41,7 @@ protected:
 
 private:
     friend class UxSecurityTest;
+    friend class AdaptiveUiGuardTest;
     ForegroundAction::Target m_target;
     void observeSystemClipboard();
     bool admitItem(Item item);

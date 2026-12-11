@@ -1,8 +1,8 @@
 #include "capturesettings.h"
+#include "adaptive_ui.h"
+#include <QFontMetrics>
 #include <QFileDialog>
-#include <QFormLayout>
 #include <QGroupBox>
-#include <QHBoxLayout>
 #include <QLabel>
 #include <QLineEdit>
 #include <QPlainTextEdit>
@@ -12,15 +12,32 @@
 
 using namespace CaptureCommands;
 
+namespace {
+// Keep the command editor three lines tall. Its own viewport scrolls longer argv.
+class ArgumentEditor final : public QPlainTextEdit {
+public:
+    explicit ArgumentEditor(QWidget *parent) : QPlainTextEdit(parent)
+    {
+        setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+    }
+    QSize sizeHint() const override
+    {
+        const int inset = 2 * (frameWidth() + qCeil(document()->documentMargin()));
+        return QSize(QPlainTextEdit::sizeHint().width(), 3 * fontMetrics().lineSpacing() + inset);
+    }
+};
+} // namespace
+
 CaptureSettings::CaptureSettings(QSettings &settings, QWidget *parent) : QWidget(parent)
 {
     setObjectName(QStringLiteral("captureSettings"));
     auto *box = new QVBoxLayout(this);
     box->setContentsMargins(0, 0, 0, 0);
     auto *heading = new QLabel(text("title"), this);
+    AdaptiveUi::configureWrapLabel(heading);
     box->addWidget(heading);
     auto *hint = new QLabel(text("hint"), this);
-    hint->setWordWrap(true);
+    AdaptiveUi::configureWrapLabel(hint);
     box->addWidget(hint);
     m_screenshot = addRow(Action::Screenshot, settings);
     m_recording = addRow(Action::Recording, settings);
@@ -30,30 +47,53 @@ CaptureSettings::Row CaptureSettings::addRow(Action action, QSettings &settings)
 {
     const QString id = action == Action::Screenshot ? QStringLiteral("screenshot")
                                                    : QStringLiteral("recording");
-    auto *group = new QGroupBox(text(action == Action::Screenshot ? "screenshot" : "recording"), this);
-    auto *form = new QFormLayout(group);
+    const QString title = text(action == Action::Screenshot ? "screenshot" : "recording");
+    auto *group = new QGroupBox(this);
+    group->setAccessibleName(title);
+    auto *form = new QVBoxLayout(group);
+    auto *caption = new QLabel(title, group);
+    QFont headingFont = caption->font();
+    headingFont.setBold(true);
+    caption->setFont(headingFont);
+    AdaptiveUi::configureWrapLabel(caption);
+    form->addWidget(caption);
+    auto addFieldLabel = [&](const QString &caption, QWidget *field) {
+        auto *label = new QLabel(caption, group);
+        AdaptiveUi::configureWrapLabel(label);
+        label->setBuddy(field);
+        form->addWidget(label);
+    };
     Row row;
     row.path = new QLineEdit(group);
     row.path->setObjectName(id + QStringLiteral("Executable"));
-    row.path->setPlaceholderText(text("native"));
-    auto *pathRow = new QHBoxLayout;
+    row.path->setPlaceholderText(text("reset"));
+    row.path->setAccessibleDescription(text("native"));
+    row.path->setToolTip(text("native"));
+    row.path->setMinimumWidth(0);
+    row.path->setMinimumHeight(AdaptiveUi::minControlHeight(row.path->font()));
+    row.path->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+    auto *pathRow = new QVBoxLayout;
     pathRow->addWidget(row.path);
     auto *browse = new QPushButton(text("browse"), group);
-    pathRow->addWidget(browse);
-    form->addRow(text("executable"), pathRow);
-    row.arguments = new QPlainTextEdit(group);
+    AdaptiveUi::fitButton(browse);
+    pathRow->addWidget(browse, 0, Qt::AlignRight);
+    addFieldLabel(text("executable"), row.path);
+    form->addLayout(pathRow);
+    row.arguments = new ArgumentEditor(group);
     row.arguments->setObjectName(id + QStringLiteral("Arguments"));
-    row.arguments->setMaximumHeight(65);
+    row.arguments->setMinimumWidth(0);
     row.arguments->setTabChangesFocus(true);
     row.arguments->setAccessibleName(text("arguments"));
-    form->addRow(text("arguments"), row.arguments);
+    addFieldLabel(text("arguments"), row.arguments);
+    form->addWidget(row.arguments);
     row.error = new QLabel(group);
     row.error->setObjectName(id + QStringLiteral("Error"));
-    row.error->setWordWrap(true);
-    form->addRow(row.error);
+    AdaptiveUi::configureWrapLabel(row.error);
+    form->addWidget(row.error);
     auto *reset = new QPushButton(text("reset"), group);
     reset->setObjectName(id + QStringLiteral("Reset"));
-    form->addRow(reset);
+    AdaptiveUi::fitButton(reset);
+    form->addWidget(reset);
     bool validArguments = false;
     const Command command = load(settings, action, &validArguments);
     row.path->setText(command.executable);
@@ -106,7 +146,13 @@ bool CaptureSettings::readRow(const Row &row, Command *command)
         editor->setFocus();
         for (auto *ancestor = parentWidget(); ancestor; ancestor = ancestor->parentWidget()) {
             if (auto *scroll = qobject_cast<QScrollArea *>(ancestor)) {
-                scroll->ensureWidgetVisible(editor);
+                // A text editor exposes its insertion cursor to ensureWidgetVisible().
+                // Reveal the invalid field itself, including its center on short viewports.
+                const QPoint center = editor->mapTo(scroll->widget(), editor->rect().center());
+                const QSize available = scroll->viewport()->size();
+                scroll->ensureVisible(center.x(), center.y(),
+                                      qMin(editor->width(), available.width()) / 2,
+                                      qMin(editor->height(), available.height()) / 2);
                 break;
             }
         }

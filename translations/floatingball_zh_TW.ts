@@ -828,6 +828,10 @@
       <translation>目前沒有通知</translation>
     </message>
     <message>
+      <source>更多操作</source>
+      <translation>更多操作</translation>
+    </message>
+    <message>
       <source>最小化</source>
       <translation>最小化</translation>
     </message>

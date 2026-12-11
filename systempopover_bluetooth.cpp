@@ -1,4 +1,5 @@
 #include "systempopover.h"
+#include "uilanguage.h"
 #include "systempopover_ui.h"
 #include "systempopover_widgets.h"
 #include "systemstatus.h"
@@ -52,10 +53,10 @@ QWidget *SystemPopover::buildBluetoothPage(QWidget *parent)
     v->setContentsMargins(0, 0, 0, 0);
     v->setSpacing(8);
 
-    v->addWidget(makeIosSwitchCard(page, QStringLiteral("蓝牙"), &m_btToggle, QColor("#3b82f6")));
+    v->addWidget(makeIosSwitchCard(page, UiLanguage::text("蓝牙"), &m_btToggle, QColor("#3b82f6")));
     m_btToggle->onToggled = [this] { toggleBluetoothPower(); };
 
-    m_btSummaryLbl = new QLabel(QStringLiteral("正在读取蓝牙设备…"), page);
+    m_btSummaryLbl = new QLabel(UiLanguage::text("正在读取蓝牙设备…"), page);
     m_btSummaryLbl->setObjectName(QStringLiteral("ccSub"));
     m_btSummaryLbl->setWordWrap(true);
     v->addWidget(m_btSummaryLbl);
@@ -85,7 +86,7 @@ void SystemPopover::refreshBluetooth()
         if (!self) return;
         if (reply.type() != QDBusMessage::ReplyMessage || reply.arguments().isEmpty() ||
             !reply.arguments().first().canConvert<QDBusArgument>()) {
-            self->m_btSummaryLbl->setText(QStringLiteral("无法读取 BlueZ 蓝牙状态"));
+            setStatusText(self->m_btSummaryLbl, UiLanguage::text("无法读取 BlueZ 蓝牙状态"));
             return;
         }
 
@@ -183,46 +184,48 @@ void SystemPopover::rebuildBluetoothList(bool powered, const QList<BluetoothDevi
         }
     }
     if (!powered) {
-        m_cachedBtSummary = QStringLiteral("已关闭");
+        m_cachedBtSummary = UiLanguage::text("已关闭");
     } else if (connectedCount == 1) {
         m_cachedBtSummary = firstConnected;
     } else if (connectedCount > 1) {
-        m_cachedBtSummary = QStringLiteral("已连 %1 台设备").arg(connectedCount);
+        m_cachedBtSummary = UiLanguage::text("已连 %1 台设备").arg(connectedCount);
     } else {
-        m_cachedBtSummary = QStringLiteral("已开启 · %1 台").arg(devices.size());
+        m_cachedBtSummary = UiLanguage::text("已开启 · %1 台").arg(devices.size());
     }
     syncHomeFromSnapshot();
 
-    m_btSummaryLbl->setText(powered
-        ? QStringLiteral("已配对 %1 台 · 已连接 %2 台（点按单台连/断）").arg(devices.size()).arg(connectedCount)
-        : QStringLiteral("蓝牙适配器已关闭"));
+    setStatusText(m_btSummaryLbl, powered
+        ? UiLanguage::text("已配对 %1 台 · 已连接 %2 台（点按单台连/断）").arg(devices.size()).arg(connectedCount)
+        : UiLanguage::text("蓝牙适配器已关闭"));
 
     clearLayout(m_btListLayout);
     if (!powered) {
-        auto *lbl = new QLabel(QStringLiteral("点击右上角「蓝牙已关」可重新开启蓝牙"), this);
+        auto *lbl = new QLabel(UiLanguage::text("点击右上角「蓝牙已关」可重新开启蓝牙"), this);
         lbl->setAlignment(Qt::AlignCenter);
+        AdaptiveUi::configureWrapLabel(lbl);
         m_btListLayout->addWidget(lbl);
         m_btListLayout->addStretch(1);
         return;
     }
     if (devices.isEmpty()) {
-        auto *lbl = new QLabel(QStringLiteral("暂无已配对蓝牙设备"), this);
+        auto *lbl = new QLabel(UiLanguage::text("暂无已配对蓝牙设备"), this);
         lbl->setAlignment(Qt::AlignCenter);
+        AdaptiveUi::configureWrapLabel(lbl);
         m_btListLayout->addWidget(lbl);
         m_btListLayout->addStretch(1);
         return;
     }
 
     for (const BluetoothDevice &dev : devices) {
-        auto *btn = new QPushButton(this);
+        auto *btn = new LayoutButton(this);
         btn->setObjectName(QStringLiteral("rowBtn"));
         btn->setProperty("connected", dev.connected);
         btn->setMinimumHeight(48);
         const QString emoji = btDeviceEmoji(dev.iconType, dev.name);
-        QString status = dev.connected ? QStringLiteral("已连接") : QStringLiteral("点按连接");
+        QString status = dev.connected ? UiLanguage::text("已连接") : UiLanguage::text("点按连接");
         if (dev.batteryPercent >= 0)
             status += QStringLiteral(" · 🔋%1%").arg(dev.batteryPercent);
-        btn->setText(QStringLiteral("%1  %2   [%3]").arg(emoji, dev.name, status));
+        setDataButtonText(btn, QStringLiteral("%1  %2   [%3]").arg(emoji, dev.name, status));
         connect(btn, &QPushButton::clicked, this, [this, dev] { toggleBluetoothDevice(dev); });
         attachTouchScroll(m_btListLayout, btn);
         m_btListLayout->addWidget(btn);
@@ -243,8 +246,8 @@ void SystemPopover::toggleBluetoothDevice(const BluetoothDevice &dev)
     const QString bt = QStandardPaths::findExecutable(QStringLiteral("bluetoothctl"));
     if (bt.isEmpty()) return;
     const QString verb = dev.connected ? QStringLiteral("disconnect") : QStringLiteral("connect");
-    showStatusBanner(dev.connected ? QStringLiteral("正在断开 %1…").arg(dev.name)
-                                   : QStringLiteral("正在连接 %1…").arg(dev.name));
+    showStatusBanner(dev.connected ? UiLanguage::text("正在断开 %1…").arg(dev.name)
+                                   : UiLanguage::text("正在连接 %1…").arg(dev.name));
     auto *proc = new QProcess(this);
     QPointer<SystemPopover> self(this);
     connect(proc, qOverload<int, QProcess::ExitStatus>(&QProcess::finished), this,
@@ -252,17 +255,17 @@ void SystemPopover::toggleBluetoothDevice(const BluetoothDevice &dev)
         proc->deleteLater();
         if (!self) return;
         if (st == QProcess::NormalExit && code == 0) {
-            self->showStatusBanner(dev.connected ? QStringLiteral("✓ 已断开 %1").arg(dev.name)
-                                                 : QStringLiteral("✓ 已连接 %1").arg(dev.name));
+            self->showStatusBanner(dev.connected ? UiLanguage::text("✓ 已断开 %1").arg(dev.name)
+                                                 : UiLanguage::text("✓ 已连接 %1").arg(dev.name));
         } else {
-            self->showStatusBanner(QStringLiteral("操作 %1 未完成（设备可能未开机/未在附近）").arg(dev.name), true);
+            self->showStatusBanner(UiLanguage::text("操作 %1 未完成（设备可能未开机/未在附近）").arg(dev.name), true);
         }
         QTimer::singleShot(450, self, [self] { if (self) self->refreshBluetooth(); });
     });
     proc->start(bt, {verb, dev.address});
 #elif defined(Q_OS_MACOS)
-    showStatusBanner(dev.connected ? QStringLiteral("正在断开 %1…").arg(dev.name)
-                                   : QStringLiteral("正在连接 %1…").arg(dev.name));
+    showStatusBanner(dev.connected ? UiLanguage::text("正在断开 %1…").arg(dev.name)
+                                   : UiLanguage::text("正在连接 %1…").arg(dev.name));
     QPointer<SystemPopover> self(this);
     SystemStatusMac::toggleBluetoothDeviceAsync(this, dev.address, dev.connected,
                                                 [self](bool ok, const QString &msg) {

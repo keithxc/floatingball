@@ -1,12 +1,12 @@
 #include "orbfacestudio.h"
+#include "uilanguage.h"
+#include "adaptive_ui.h"
+#include "adaptive_flow_layout.h"
 #include "systemstatus.h"
 
 #include <QCheckBox>
 #include <QComboBox>
-#include <QFormLayout>
-#include <QGridLayout>
 #include <QGuiApplication>
-#include <QHBoxLayout>
 #include <QLabel>
 #include <QLinearGradient>
 #include <QPainter>
@@ -29,21 +29,21 @@ using StatusOrbRenderer::MetricSlot;
 QString shortSlotCaption(const QString &prefix, MetricSlot resolved, const SystemStatusSnapshot &st)
 {
     switch (resolved) {
-    case MetricSlot::Battery:     return QStringLiteral("%1 · 电量 %2%").arg(prefix).arg(st.batteryPercent);
-    case MetricSlot::Memory:      return QStringLiteral("%1 · 内存 %2%").arg(prefix).arg(st.memoryPercent);
+    case MetricSlot::Battery:     return UiLanguage::text("%1 · 电量 %2%").arg(prefix).arg(st.batteryPercent);
+    case MetricSlot::Memory:      return UiLanguage::text("%1 · 内存 %2%").arg(prefix).arg(st.memoryPercent);
     case MetricSlot::Cpu:         return QStringLiteral("%1 · CPU %2%").arg(prefix).arg(st.cpuPercent);
-    case MetricSlot::Disk:        return QStringLiteral("%1 · 磁盘 %2%").arg(prefix).arg(st.diskPercent);
-    case MetricSlot::Brightness:  return QStringLiteral("%1 · 亮度 %2%").arg(prefix).arg(st.brightnessPercent);
+    case MetricSlot::Disk:        return UiLanguage::text("%1 · 磁盘 %2%").arg(prefix).arg(st.diskPercent);
+    case MetricSlot::Brightness:  return UiLanguage::text("%1 · 亮度 %2%").arg(prefix).arg(st.brightnessPercent);
     case MetricSlot::Volume:
-        return st.volumeMuted ? QStringLiteral("%1 · 静音").arg(prefix)
-                              : QStringLiteral("%1 · 音量 %2%").arg(prefix).arg(st.volumePercent);
+        return st.volumeMuted ? UiLanguage::text("%1 · 静音").arg(prefix)
+                              : UiLanguage::text("%1 · 音量 %2%").arg(prefix).arg(st.volumePercent);
     case MetricSlot::Network:
-        return st.networkConnected ? QStringLiteral("%1 · 网络").arg(prefix)
-                                   : QStringLiteral("%1 · 离线").arg(prefix);
-    case MetricSlot::DayProgress: return QStringLiteral("%1 · 今日进度").arg(prefix);
-    case MetricSlot::DialTicks:   return QStringLiteral("%1 · 刻度环").arg(prefix);
+        return st.networkConnected ? UiLanguage::text("%1 · 网络").arg(prefix)
+                                   : UiLanguage::text("%1 · 离线").arg(prefix);
+    case MetricSlot::DayProgress: return UiLanguage::text("%1 · 今日进度").arg(prefix);
+    case MetricSlot::DialTicks:   return UiLanguage::text("%1 · 刻度环").arg(prefix);
     case MetricSlot::None:
-    default:                      return QStringLiteral("%1 · 隐藏").arg(prefix);
+    default:                      return UiLanguage::text("%1 · 隐藏").arg(prefix);
     }
 }
 
@@ -93,8 +93,8 @@ void addSlotItems(QComboBox *combo, const QList<MetricSlot> &slotsList)
 OrbPreviewCanvas::OrbPreviewCanvas(QWidget *parent) : QWidget(parent)
 {
     setObjectName(QStringLiteral("orbPreviewCanvas"));
-    setMinimumHeight(178);
-    setMaximumHeight(192);
+    setMinimumHeight(240);
+    setMinimumWidth(0);
     setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
 }
 
@@ -159,16 +159,16 @@ SystemStatusSnapshot OrbPreviewCanvas::effectiveSnapshot() const
     sim.volumeMuted = false;
     sim.networkConnected = true;
     sim.signalQuality = 85;
-    if (sim.networkText.isEmpty()) sim.networkText = QStringLiteral("有线网络 (en0)");
+    if (sim.networkText.isEmpty()) sim.networkText = UiLanguage::text("有线网络 (en0)");
     sim.inputPresent = true;
-    sim.inputLabel = QStringLiteral("双");
-    sim.inputDescription = QStringLiteral("简体双拼");
+    sim.inputLabel = UiLanguage::text("双");
+    sim.inputDescription = UiLanguage::text("简体双拼");
     sim.micActive = true;
-    sim.micUsers = {QStringLiteral("模拟麦克风")};
+    sim.micUsers = {UiLanguage::text("模拟麦克风")};
     sim.cameraActive = true;
-    sim.cameraUsers = {QStringLiteral("模拟摄像头")};
+    sim.cameraUsers = {UiLanguage::text("模拟摄像头")};
     sim.unreadNotifications = 2;
-    sim.lastNotificationSummary = QStringLiteral("2 条未读消息");
+    sim.lastNotificationSummary = UiLanguage::text("2 条未读消息");
     return sim;
 }
 
@@ -204,7 +204,7 @@ void OrbPreviewCanvas::paintEvent(QPaintEvent *)
     // 1. Hero 2x Magnified Orb (left-center)
     const qreal heroD = qMin(116.0, stage.height() - 56.0);
     const qreal heroR = heroD * 0.5 - 2.0;
-    const QPointF heroCenter(stage.left() + stage.width() * 0.34, stage.center().y());
+    const QPointF heroCenter(stage.left() + stage.width() * 0.27, stage.center().y());
     drawSphereBackdrop(p, heroCenter, heroR);
     if (m_statusOrbEnabled) {
         StatusOrbRenderer::paintFace(p, heroCenter, heroD, heroR, font(), st, hh, mm, imeFlash, m_config);
@@ -221,44 +221,15 @@ void OrbPreviewCanvas::paintEvent(QPaintEvent *)
         StatusOrbRenderer::paintFace(p, heroCenter, heroD, heroR, font(), st, hh, mm, imeFlash, classic);
     }
 
-    // Slot callout tags around the hero orb
-    QFont tagFont = font();
-    tagFont.setPixelSize(11);
-    tagFont.setWeight(QFont::Medium);
-    p.setFont(tagFont);
-    p.setPen(QColor("#cbd5e1"));
-    const QString topTag = m_statusOrbEnabled
-        ? shortSlotCaption(QStringLiteral("顶"), StatusOrbRenderer::resolveTopMetric(st, m_config.topArc), st)
-        : QStringLiteral("经典圆环模式");
-    const QString botTag = m_statusOrbEnabled
-        ? shortSlotCaption(QStringLiteral("底"), StatusOrbRenderer::resolveBottomMetric(st, m_config.bottomDots), st)
-        : QString();
-    const QString leftTag = m_statusOrbEnabled
-        ? shortSlotCaption(QStringLiteral("左"), StatusOrbRenderer::resolveLeftMetric(st, m_config.leftArc), st)
-        : QString();
-    const QString rightTag = m_statusOrbEnabled
-        ? shortSlotCaption(QStringLiteral("右"), StatusOrbRenderer::resolveRightMetric(st, m_config.rightArc), st)
-        : QString();
-
-    p.drawText(QRectF(heroCenter.x() - 95.0, stage.top() + 5.0, 190.0, 18.0), Qt::AlignCenter, topTag);
-    if (!botTag.isEmpty())
-        p.drawText(QRectF(heroCenter.x() - 95.0, stage.bottom() - 22.0, 190.0, 18.0), Qt::AlignCenter, botTag);
-    if (!leftTag.isEmpty())
-        p.drawText(QRectF(stage.left() + 8.0, heroCenter.y() - 10.0, heroCenter.x() - heroR - stage.left() - 16.0, 20.0),
-                   Qt::AlignRight | Qt::AlignVCenter, leftTag);
-    if (!rightTag.isEmpty())
-        p.drawText(QRectF(heroCenter.x() + heroR + 8.0, heroCenter.y() - 10.0, 96.0, 20.0),
-                   Qt::AlignLeft | Qt::AlignVCenter, rightTag);
-
     // Divider line separating magnified stage from 1:1 & capsule previews
-    const qreal divX = stage.left() + stage.width() * 0.67;
+    const qreal divX = stage.left() + stage.width() * 0.54;
     p.setPen(QPen(QColor(255, 255, 255, 24), 1.0));
     p.drawLine(QPointF(divX, stage.top() + 18.0), QPointF(divX, stage.bottom() - 18.0));
 
     // 2. 1:1 Actual-Size Orb preview
     const qreal realD = qBound(42.0, static_cast<qreal>(m_diameter), 92.0);
     const qreal realR = realD * 0.5 - 2.2;
-    const QPointF realCenter(divX + (stage.right() - divX) * 0.34, stage.center().y() - 6.0);
+    const QPointF realCenter(divX + (stage.right() - divX) * 0.5, stage.top() + stage.height() * 0.28);
     drawSphereBackdrop(p, realCenter, realR);
     if (m_statusOrbEnabled) {
         StatusOrbRenderer::paintFace(p, realCenter, realD, realR, font(), st, hh, mm, imeFlash, m_config);
@@ -273,15 +244,10 @@ void OrbPreviewCanvas::paintEvent(QPaintEvent *)
         classic.centerMode = CenterMode::MinimalRing;
         StatusOrbRenderer::paintFace(p, realCenter, realD, realR, font(), st, hh, mm, imeFlash, classic);
     }
-    p.setFont(tagFont);
-    p.setPen(QColor("#94a3b8"));
-    p.drawText(QRectF(realCenter.x() - 56.0, stage.bottom() - 22.0, 112.0, 18.0),
-               Qt::AlignCenter, QStringLiteral("1:1 实际 (%1px)").arg(m_diameter));
-
     // 3. Vertical Edge Capsule preview
-    const qreal capW = 26.0;
-    const qreal capH = 66.0;
-    const QPointF capCenter(divX + (stage.right() - divX) * 0.78, stage.center().y() - 6.0);
+    const qreal capW = qMax(26, fontMetrics().horizontalAdvance(QStringLiteral("00")) + 6);
+    const qreal capH = qMax(66, fontMetrics().height() * 3 + 12);
+    const QPointF capCenter(divX + (stage.right() - divX) * 0.5, stage.top() + stage.height() * 0.75);
     const QRectF capRect(capCenter.x() - capW * 0.5, capCenter.y() - capH * 0.5, capW, capH);
     QLinearGradient capBg(capRect.topLeft(), capRect.bottomRight());
     capBg.setColorAt(0.0, QColor(34, 40, 52, 240));
@@ -292,13 +258,14 @@ void OrbPreviewCanvas::paintEvent(QPaintEvent *)
 
     if (m_statusOrbEnabled) {
         QFont cf = font();
-        cf.setPixelSize(11);
+        cf.setPixelSize(qMax(11, fontMetrics().height() - 2));
         cf.setWeight(QFont::Bold);
         p.setFont(cf);
         p.setPen(QColor("#f8fafc"));
-        p.drawText(QRectF(capRect.left(), capCenter.y() - 16.0, capRect.width(), 16.0), Qt::AlignCenter, hh);
+        const qreal lineHeight = QFontMetrics(cf).height();
+        p.drawText(QRectF(capRect.left(), capCenter.y() - lineHeight, capRect.width(), lineHeight), Qt::AlignCenter, hh);
         p.setPen(QColor("#cbd5e1"));
-        p.drawText(QRectF(capRect.left(), capCenter.y() + 0.5, capRect.width(), 16.0), Qt::AlignCenter, mm);
+        p.drawText(QRectF(capRect.left(), capCenter.y() + 0.5, capRect.width(), lineHeight), Qt::AlignCenter, mm);
         StatusOrbRenderer::paintVerticalCapsuleBar(p, capRect, st, m_config);
         if (m_simulateAlerts && m_config.showRadarDots) {
             p.setPen(QPen(QColor("#ffffff"), 0.9));
@@ -306,9 +273,7 @@ void OrbPreviewCanvas::paintEvent(QPaintEvent *)
             p.drawEllipse(QPointF(capRect.left() + 3.2, capCenter.y() - 12.0), 3.0, 3.0);
         }
     }
-    p.setFont(tagFont);
-    p.setPen(QColor("#94a3b8"));
-    p.drawText(QRectF(capCenter.x() - 36.0, stage.bottom() - 22.0, 72.0, 18.0), Qt::AlignCenter, QStringLiteral("边缘胶囊"));
+
 }
 
 OrbFaceStudio::OrbFaceStudio(SystemStatusMonitor *monitor,
@@ -328,11 +293,15 @@ OrbFaceStudio::OrbFaceStudio(SystemStatusMonitor *monitor,
     m_canvas->setStatusOrbEnabled(statusOrbEnabled);
     if (m_monitor) m_canvas->setSnapshot(m_monitor->snapshot());
     root->addWidget(m_canvas);
+    m_previewCaption = new QLabel(this);
+    m_previewCaption->setObjectName(QStringLiteral("orbPreviewCaption"));
+    AdaptiveUi::configureWrapLabel(m_previewCaption);
+    root->addWidget(m_previewCaption);
 
     // Preset row + Simulate high-load/alert toggle
-    auto *presetRow = new QHBoxLayout();
+    auto *presetRow = new AdaptiveUi::AdaptiveFlowLayout();
     presetRow->setSpacing(6);
-    auto *presetLbl = new QLabel(tr("快捷预设："), this);
+    auto *presetLbl = new QLabel(UiLanguage::text("快捷预设："), this);
     presetRow->addWidget(presetLbl);
     struct PresetDef { const char *id; const char *label; };
     static const PresetDef kPresets[]{
@@ -342,28 +311,29 @@ OrbFaceStudio::OrbFaceStudio(SystemStatusMonitor *monitor,
         {"minimal",   "纯净时钟"}
     };
     for (const PresetDef &pd : kPresets) {
-        auto *btn = new QPushButton(QString::fromUtf8(pd.label), this);
+        auto *btn = new QPushButton(UiLanguage::text(pd.label), this);
         btn->setObjectName(QStringLiteral("orbPreset_%1").arg(QString::fromLatin1(pd.id)));
         btn->setCursor(Qt::PointingHandCursor);
+        AdaptiveUi::fitButton(btn);
         const QString id = QString::fromLatin1(pd.id);
         connect(btn, &QPushButton::clicked, this, [this, id] { applyPreset(id); });
         presetRow->addWidget(btn);
     }
-    presetRow->addStretch(1);
-    m_simulateCheck = new QCheckBox(tr("模拟满载与提醒态"), this);
+
+    m_simulateCheck = new OrbSettingsCheckBox(UiLanguage::text("模拟满载与提醒态"), this);
     m_simulateCheck->setObjectName(QStringLiteral("orbPreviewSimulate"));
-    m_simulateCheck->setToolTip(tr("预览高负载黄/红预警、未读方向雷达红点及麦克风/摄像头隐私微点"));
+    m_simulateCheck->setToolTip(UiLanguage::text("预览高负载黄/红预警、未读方向雷达红点及麦克风/摄像头隐私微点"));
     connect(m_simulateCheck, &QCheckBox::toggled, this, [this](bool on) {
         m_canvas->setSimulateAlerts(on);
         updatePreviewAndTooltip();
     });
-    presetRow->addWidget(m_simulateCheck);
+    m_simulateCheck->setMinimumHeight(AdaptiveUi::minControlHeight(m_simulateCheck->font()));
     root->addLayout(presetRow);
+    root->addWidget(m_simulateCheck);
 
-    // 2-column compact slot pickers
-    auto *grid = new QGridLayout();
-    grid->setHorizontalSpacing(14);
-    grid->setVerticalSpacing(7);
+    // Full-width pickers keep every item readable in narrow settings.
+    auto *grid = new QVBoxLayout();
+    grid->setSpacing(7);
 
     m_topCombo = new QComboBox(this);
     m_topCombo->setObjectName(QStringLiteral("orbTopArcCombo"));
@@ -390,9 +360,18 @@ OrbFaceStudio::OrbFaceStudio(SystemStatusMonitor *monitor,
 
     m_centerCombo = new QComboBox(this);
     m_centerCombo->setObjectName(QStringLiteral("orbCenterModeCombo"));
-    for (CenterMode m : {CenterMode::Clock24H, CenterMode::Clock24HNoIme, CenterMode::ClockSingle,
-                         CenterMode::ImeAlways, CenterMode::CpuMemory, CenterMode::MinimalRing}) {
-        m_centerCombo->addItem(StatusOrbRenderer::centerModeLabel(m), StatusOrbRenderer::centerModeId(m));
+    static const struct { CenterMode mode; const char *title; } centerOptions[] = {
+        {CenterMode::Clock24H, "时钟与输入法"},
+        {CenterMode::Clock24HNoIme, "24 小时时钟"},
+        {CenterMode::ClockSingle, "时钟与日期"},
+        {CenterMode::ImeAlways, "输入法徽标"},
+        {CenterMode::CpuMemory, "CPU / RAM"},
+        {CenterMode::MinimalRing, "经典双光环"}
+    };
+    for (const auto &option : centerOptions) {
+        m_centerCombo->addItem(UiLanguage::text(option.title), StatusOrbRenderer::centerModeId(option.mode));
+        m_centerCombo->setItemData(m_centerCombo->count() - 1, StatusOrbRenderer::centerModeLabel(option.mode),
+                                   Qt::ToolTipRole);
     }
 
     m_themeCombo = new QComboBox(this);
@@ -401,43 +380,43 @@ OrbFaceStudio::OrbFaceStudio(SystemStatusMonitor *monitor,
         m_themeCombo->addItem(StatusOrbRenderer::accentThemeLabel(t), StatusOrbRenderer::accentThemeId(t));
     }
 
-    grid->addWidget(new QLabel(tr("顶部内弧"), this), 0, 0);
-    grid->addWidget(m_topCombo, 0, 1);
-    grid->addWidget(new QLabel(tr("中央显示"), this), 0, 2);
-    grid->addWidget(m_centerCombo, 0, 3);
-
-    grid->addWidget(new QLabel(tr("左侧外弧"), this), 1, 0);
-    grid->addWidget(m_leftCombo, 1, 1);
-    grid->addWidget(new QLabel(tr("右侧外弧"), this), 1, 2);
-    grid->addWidget(m_rightCombo, 1, 3);
-
-    grid->addWidget(new QLabel(tr("底部五点"), this), 2, 0);
-    grid->addWidget(m_bottomCombo, 2, 1);
-    grid->addWidget(new QLabel(tr("表盘配色"), this), 2, 2);
-    grid->addWidget(m_themeCombo, 2, 3);
-    grid->setColumnStretch(1, 1);
-    grid->setColumnStretch(3, 1);
+    auto addPicker = [&](const QString &caption, QComboBox *combo) {
+        AdaptiveUi::fitComboBox(combo);
+        auto *label = new QLabel(caption, this);
+        AdaptiveUi::configureWrapLabel(label);
+        label->setBuddy(combo);
+        grid->addWidget(label);
+        grid->addWidget(combo);
+    };
+    addPicker(UiLanguage::text("顶部内弧"), m_topCombo);
+    addPicker(UiLanguage::text("中央显示"), m_centerCombo);
+    addPicker(UiLanguage::text("左侧外弧"), m_leftCombo);
+    addPicker(UiLanguage::text("右侧外弧"), m_rightCombo);
+    addPicker(UiLanguage::text("底部五点"), m_bottomCombo);
+    addPicker(UiLanguage::text("表盘配色"), m_themeCombo);
     root->addLayout(grid);
 
     // Indicator toggles
-    auto *checksRow = new QHBoxLayout();
+    auto *checksRow = new QVBoxLayout();
     checksRow->setSpacing(14);
-    m_privacyCheck = new QCheckBox(tr("显示麦克风 / 摄像头隐私微点"), this);
+    m_privacyCheck = new OrbSettingsCheckBox(UiLanguage::text("显示麦克风 / 摄像头隐私微点"), this);
     m_privacyCheck->setObjectName(QStringLiteral("orbPrivacyCheck"));
-    m_radarCheck = new QCheckBox(tr("显示未读消息方向雷达红点"), this);
+    m_radarCheck = new OrbSettingsCheckBox(UiLanguage::text("显示未读消息方向雷达红点"), this);
     m_radarCheck->setObjectName(QStringLiteral("orbRadarCheck"));
     checksRow->addWidget(m_privacyCheck);
     checksRow->addWidget(m_radarCheck);
-    checksRow->addStretch(1);
+    for (auto *check : {m_privacyCheck, m_radarCheck})
+        check->setMinimumHeight(AdaptiveUi::minControlHeight(check->font()));
     root->addLayout(checksRow);
 
     // Live tooltip preview readout
     m_tooltipPreview = new QLabel(this);
     m_tooltipPreview->setObjectName(QStringLiteral("orbTooltipPreview"));
-    m_tooltipPreview->setWordWrap(true);
+    AdaptiveUi::configureWrapLabel(m_tooltipPreview);
+    m_tooltipPreview->setTextFormat(Qt::PlainText);
     m_tooltipPreview->setStyleSheet(QStringLiteral(
         "QLabel#orbTooltipPreview { background:rgba(128,128,128,24); border-radius:8px;"
-        "  padding:6px 10px; font-size:11.5px; }"));
+        "  padding:6px 10px; }"));
     root->addWidget(m_tooltipPreview);
 
     auto wireCombo = [this](QComboBox *c) {
@@ -506,11 +485,13 @@ void OrbFaceStudio::resetDefaults()
 void OrbFaceStudio::setDiameter(int diameterPx)
 {
     m_canvas->setDiameter(diameterPx);
+    updatePreviewAndTooltip();
 }
 
 void OrbFaceStudio::setStatusOrbEnabled(bool enabled)
 {
     m_canvas->setStatusOrbEnabled(enabled);
+    updatePreviewAndTooltip();
 }
 
 void OrbFaceStudio::setSimulateAlerts(bool simulate)
@@ -552,7 +533,17 @@ void OrbFaceStudio::applyPreset(const QString &presetId)
 void OrbFaceStudio::updatePreviewAndTooltip()
 {
     const FaceConfig cfg = config();
+    m_centerCombo->setToolTip(m_centerCombo->currentData(Qt::ToolTipRole).toString());
     m_canvas->setFaceConfig(cfg);
-    const QString tip = StatusOrbRenderer::buildTooltip(m_canvas->effectiveSnapshot(), cfg);
-    m_tooltipPreview->setText(tr("悬停提示预览：%1").arg(tip));
+    const auto snapshot = m_canvas->effectiveSnapshot();
+    m_previewCaption->setText(UiLanguage::text("放大预览 · 1:1 实际大小（%5 px） · 边缘胶囊\n%1 · %2 · %3 · %4")
+        .arg(shortSlotCaption(UiLanguage::text("顶"), StatusOrbRenderer::resolveTopMetric(snapshot, cfg.topArc), snapshot),
+             shortSlotCaption(UiLanguage::text("左"), StatusOrbRenderer::resolveLeftMetric(snapshot, cfg.leftArc), snapshot),
+             shortSlotCaption(UiLanguage::text("右"), StatusOrbRenderer::resolveRightMetric(snapshot, cfg.rightArc), snapshot),
+             shortSlotCaption(UiLanguage::text("底"), StatusOrbRenderer::resolveBottomMetric(snapshot, cfg.bottomDots), snapshot))
+        .arg(m_canvas->diameter()));
+    if (!m_canvas->statusOrbEnabled())
+        m_previewCaption->setText(UiLanguage::text("经典圆环模式 · 1:1 实际大小（%1 px） · 边缘胶囊").arg(m_canvas->diameter()));
+    const QString tip = StatusOrbRenderer::buildTooltip(snapshot, cfg);
+    m_tooltipPreview->setText(UiLanguage::text("悬停提示预览：%1").arg(tip));
 }

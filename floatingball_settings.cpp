@@ -1,13 +1,14 @@
 #include "floatingball.h"
+#include "uilanguage.h"
+#include "adaptive_ui.h"
+#include "adaptive_flow_layout.h"
 #include "capturesettings.h"
 #include "orbfacestudio.h"
 #include "panelbackdrop.h"
 #include <QCheckBox>
 #include <QDialog>
-#include <QDialogButtonBox>
 #include <QFrame>
 #include <QGuiApplication>
-#include <QHBoxLayout>
 #include <QLabel>
 #include <QPushButton>
 #include <QScopedValueRollback>
@@ -19,6 +20,28 @@
 #include <QVBoxLayout>
 
 namespace {
+
+// Flow layouts prefer one long row. Keep that preference from making the
+// scroll content wider than its viewport; height-for-width handles reflow.
+class SettingsContent final : public QWidget
+{
+public:
+    explicit SettingsContent(QScrollArea *scroll) : QWidget(scroll), m_scroll(scroll) {}
+    QSize sizeHint() const override
+    {
+        QSize hint = QWidget::sizeHint();
+        hint.setWidth(qMin(hint.width(), m_scroll->viewport()->width()));
+        return hint;
+    }
+    QSize minimumSizeHint() const override
+    {
+        QSize hint = QWidget::minimumSizeHint();
+        hint.setWidth(0);
+        return hint;
+    }
+private:
+    QScrollArea *m_scroll;
+};
 
 QString screenStorageKey(QScreen *screen)
 {
@@ -331,15 +354,17 @@ void FloatingBall::showSettings()
 
     QDialog dialog(this);
     dialog.setObjectName(QStringLiteral("floatingballSettings"));
-    dialog.setWindowTitle(tr("FloatingBall · 悬浮球设置"));
+    dialog.setWindowTitle(UiLanguage::text("FloatingBall · 悬浮球设置"));
     PanelBackdrop::configureFloatingSurface(&dialog, true);
 
     auto *outerLayout = new QVBoxLayout(&dialog);
     auto *scroll = new QScrollArea(&dialog);
     scroll->setWidgetResizable(true);
+    scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
     scroll->setFrameShape(QFrame::NoFrame);
-    auto *content = new QWidget(scroll);
+    auto *content = new SettingsContent(scroll);
     auto *layout = new QVBoxLayout(content);
+    layout->setSizeConstraint(QLayout::SetNoConstraint);
     scroll->setWidget(content);
     outerLayout->addWidget(scroll);
     layout->setContentsMargins(14, 12, 14, 12);
@@ -367,7 +392,7 @@ void FloatingBall::showSettings()
     formBox->setContentsMargins(6, 0, 6, 0);
     formBox->setSpacing(8);
 
-    auto *metricsRow = new QHBoxLayout();
+    auto *metricsRow = new AdaptiveUi::AdaptiveFlowLayout();
     metricsRow->setSpacing(10);
 
     auto *diameter = new QSpinBox(&dialog);
@@ -392,33 +417,43 @@ void FloatingBall::showSettings()
         animateBallOpacity(idleVal, 80);
     });
 
-    metricsRow->addWidget(new QLabel(tr("悬浮球尺寸"), &dialog));
-    metricsRow->addWidget(diameter);
-    metricsRow->addSpacing(14);
-    metricsRow->addWidget(new QLabel(tr("不透明度"), &dialog));
-    metricsRow->addWidget(opacity);
-    metricsRow->addStretch(1);
+    auto addMetric = [&](const QString &caption, QSpinBox *field) {
+        auto *group = new QWidget(content);
+        auto *row = new QVBoxLayout(group);
+        row->setContentsMargins(0, 0, 0, 0);
+        auto *label = new QLabel(caption, group);
+        AdaptiveUi::configureWrapLabel(label);
+        label->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Preferred);
+        label->setBuddy(field);
+        field->setMinimumHeight(AdaptiveUi::minControlHeight(field->font()));
+        row->addWidget(label);
+        row->addWidget(field);
+        metricsRow->addWidget(group);
+    };
+    addMetric(UiLanguage::text("悬浮球尺寸"), diameter);
+    addMetric(UiLanguage::text("不透明度"), opacity);
     formBox->addLayout(metricsRow);
 
-    auto *behaviorRow = new QHBoxLayout();
+    auto *behaviorRow = new AdaptiveUi::AdaptiveFlowLayout();
     behaviorRow->setSpacing(16);
 
-    auto *snap = new QCheckBox(tr("松手贴边吸附"), &dialog);
+    auto *snap = new OrbSettingsCheckBox(UiLanguage::text("松手贴边吸附"), &dialog);
     snap->setObjectName(QStringLiteral("snapEdgeCheck"));
     snap->setChecked(m_snapEnabled);
 
-    auto *autoTuckFs = new QCheckBox(tr("全屏自动收成胶囊"), &dialog);
+    auto *autoTuckFs = new OrbSettingsCheckBox(UiLanguage::text("全屏自动收成胶囊"), &dialog);
     autoTuckFs->setObjectName(QStringLiteral("autoTuckFsCheck"));
     autoTuckFs->setChecked(m_autoTuckFullscreen);
 
-    auto *multiScreen = new QCheckBox(tr("多屏独立显示"), &dialog);
+    auto *multiScreen = new OrbSettingsCheckBox(UiLanguage::text("多屏独立显示"), &dialog);
     multiScreen->setObjectName(QStringLiteral("multiScreenCheck"));
     multiScreen->setChecked(m_multiScreenEnabled);
 
     behaviorRow->addWidget(snap);
     behaviorRow->addWidget(autoTuckFs);
     behaviorRow->addWidget(multiScreen);
-    behaviorRow->addStretch(1);
+    for (auto *check : {snap, autoTuckFs, multiScreen})
+        check->setMinimumHeight(AdaptiveUi::minControlHeight(check->font()));
     formBox->addLayout(behaviorRow);
     layout->addLayout(formBox);
 
@@ -426,15 +461,24 @@ void FloatingBall::showSettings()
     auto *captureSettings = new CaptureSettings(capturePreferences, content);
     layout->addWidget(captureSettings);
 
-    auto *buttons = new QDialogButtonBox(
-        QDialogButtonBox::Save | QDialogButtonBox::Cancel | QDialogButtonBox::RestoreDefaults, &dialog);
-    if (auto *b = buttons->button(QDialogButtonBox::Save)) b->setText(tr("保存"));
-    if (auto *b = buttons->button(QDialogButtonBox::Cancel)) b->setText(tr("取消"));
-    if (auto *b = buttons->button(QDialogButtonBox::RestoreDefaults)) b->setText(tr("恢复默认"));
+    auto *buttons = new QWidget(&dialog);
+    auto *buttonFlow = new AdaptiveUi::AdaptiveFlowLayout(buttons);
+    auto *save = new QPushButton(UiLanguage::text("保存"), buttons);
+    auto *cancel = new QPushButton(UiLanguage::text("取消"), buttons);
+    auto *restore = new QPushButton(UiLanguage::text("恢复默认"), buttons);
+    save->setObjectName(QStringLiteral("settingsSave"));
+    cancel->setObjectName(QStringLiteral("settingsCancel"));
+    restore->setObjectName(QStringLiteral("settingsRestoreDefaults"));
+    save->setDefault(true);
+    for (auto *button : {save, cancel, restore}) {
+        button->setAutoDefault(button == save);
+        AdaptiveUi::fitButton(button);
+        buttonFlow->addWidget(button);
+    }
     outerLayout->addWidget(buttons);
 
-    connect(buttons, &QDialogButtonBox::rejected, &dialog, &QDialog::reject);
-    connect(buttons->button(QDialogButtonBox::RestoreDefaults), &QAbstractButton::clicked, &dialog, [&, orbStudio] {
+    connect(cancel, &QPushButton::clicked, &dialog, &QDialog::reject);
+    connect(restore, &QPushButton::clicked, &dialog, [&, orbStudio] {
         restoredDefaults = true;
         diameter->setValue(60);
         opacity->setValue(82);
@@ -445,7 +489,7 @@ void FloatingBall::showSettings()
         orbStudio->resetDefaults();
         captureSettings->resetDefaults();
     });
-    connect(buttons, &QDialogButtonBox::accepted, &dialog, [&, this] {
+    connect(save, &QPushButton::clicked, &dialog, [&, this] {
         if (!captureSettings->saveTo(capturePreferences)) return;
         if (restoredDefaults) {
             m_dockModeEnabled = true;
@@ -478,7 +522,8 @@ void FloatingBall::showSettings()
         dialog.accept();
     });
 
-    dialog.resize(650, 720);
+    dialog.setMinimumWidth(360);
+    dialog.resize(600, 720);
     if (dialog.exec() != QDialog::Accepted) {
         m_orbFaceConfig = origFace;
         m_preferredDiameter = origDiameter;

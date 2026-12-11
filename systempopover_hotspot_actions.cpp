@@ -1,4 +1,5 @@
 #include "systempopover.h"
+#include "uilanguage.h"
 #include "nmcliactions_p.h"
 #include "desktopactions.h"
 #include "systemstatus.h"
@@ -14,11 +15,11 @@ void SystemPopover::applyHotspotConfig(bool restartIfActive)
     const QString nextSsid = m_hsSsidEdit ? m_hsSsidEdit->text().trimmed() : m_hsSsid;
     const QString nextPass = m_hsPassEdit ? m_hsPassEdit->text() : m_hsPassword;
     if (nextSsid.isEmpty()) {
-        showStatusBanner(QStringLiteral("热点名称不能为空"), true);
+        showStatusBanner(UiLanguage::text("热点名称不能为空"), true);
         return;
     }
     if (nextPass.size() < 8) {
-        showStatusBanner(QStringLiteral("密码至少需要 8 位"), true);
+        showStatusBanner(UiLanguage::text("密码至少需要 8 位"), true);
         return;
     }
     m_hsSsid = nextSsid;
@@ -29,7 +30,7 @@ void SystemPopover::applyHotspotConfig(bool restartIfActive)
     if (restartIfActive) {
         startHotspotAsync();
     } else {
-        showStatusBanner(QStringLiteral("✓ 热点配置已保存（%1 · %2）")
+        showStatusBanner(UiLanguage::text("✓ 热点配置已保存（%1 · %2）")
                              .arg(m_hsSsid, m_hsUseWpa3 ? QStringLiteral("WPA3") : QStringLiteral("WPA2")));
     }
 }
@@ -38,7 +39,7 @@ void SystemPopover::toggleHotspot()
 {
 #ifdef Q_OS_MACOS
     SystemStatusMac::openSystemSettings(QStringLiteral("sharing"));
-    showStatusBanner(QStringLiteral("✓ 已打开 macOS 互联网共享设置"));
+    showStatusBanner(UiLanguage::text("✓ 已打开 macOS 互联网共享设置"));
     return;
 #endif
     if (m_hsBusy) return;
@@ -54,7 +55,7 @@ void SystemPopover::toggleHotspot()
             setHotspotEditMode(false);
         }
         if (m_hsPassword.size() < 8) {
-            showStatusBanner(QStringLiteral("请先点击「编辑」设置至少 8 位密码"), true);
+            showStatusBanner(UiLanguage::text("请先点击「编辑」设置至少 8 位密码"), true);
             return;
         }
         startHotspotAsync();
@@ -66,18 +67,18 @@ void SystemPopover::startHotspotAsync()
 #ifdef Q_OS_LINUX
     const QString nm = QStandardPaths::findExecutable(QStringLiteral("nmcli"));
     if (nm.isEmpty()) {
-        showStatusBanner(QStringLiteral("未找到 nmcli"), true);
+        showStatusBanner(UiLanguage::text("未找到 nmcli"), true);
         return;
     }
     auto *proc = new QProcess(this);
     if (!NmcliActions::setPasswordInput(proc, m_hsPassword)) {
         delete proc;
-        showStatusBanner(QStringLiteral("无法安全传递热点密码"), true);
+        showStatusBanner(UiLanguage::text("无法安全传递热点密码"), true);
         return;
     }
     m_hsBusy = true;
     rebuildHotspotView();
-    showStatusBanner(QStringLiteral("正在启动 %1 热点 (%2)…")
+    showStatusBanner(UiLanguage::text("正在启动 %1 热点 (%2)…")
                          .arg(m_hsSsid, m_hsUseWpa3 ? QStringLiteral("WPA3") : QStringLiteral("WPA2")));
 
     QProcessEnvironment env = QProcessEnvironment::systemEnvironment();
@@ -115,16 +116,15 @@ void SystemPopover::startHotspotAsync()
             }
             self->m_hsActive = true;
             self->m_hsActiveBand = active5g ? QStringLiteral("5GHz") : QStringLiteral("2.4GHz");
-            const QString msg = QStringLiteral("✓ 热点已开启 · %1 (%2 / %3)")
+            const QString msg = UiLanguage::text("✓ 热点已开启 · %1 (%2 / %3)")
                 .arg(self->m_hsSsid, sec, self->m_hsActiveBand);
             self->showStatusBanner(msg);
             if (!self->isVisible()) DesktopActions::showToast(msg, self->geometry().center());
         } else {
             QString msg = err.isEmpty() ? out : err;
             msg.remove(QStringLiteral("Error: "));
-            if (msg.size() > 80) msg = msg.left(80) + QStringLiteral("…");
-            const QString fullErr = QStringLiteral("开启热点失败: %1")
-                .arg(msg.isEmpty() ? QStringLiteral("请检查 Wi-Fi 网卡状态") : msg);
+            const QString fullErr = UiLanguage::text("开启热点失败: %1")
+                .arg(msg.isEmpty() ? UiLanguage::text("请检查 Wi-Fi 网卡状态") : msg);
             self->showStatusBanner(fullErr, true);
             if (!self->isVisible()) DesktopActions::showToast(fullErr, self->geometry().center());
         }
@@ -144,7 +144,7 @@ void SystemPopover::stopHotspotAsync()
     if (nm.isEmpty()) return;
     m_hsBusy = true;
     rebuildHotspotView();
-    showStatusBanner(QStringLiteral("正在关闭热点…"));
+    showStatusBanner(UiLanguage::text("正在关闭热点…"));
 
     auto *proc = new QProcess(this);
     QPointer<SystemPopover> self(this);
@@ -156,10 +156,10 @@ void SystemPopover::stopHotspotAsync()
         self->m_hsBusy = false;
         if (st == QProcess::NormalExit && code == 0) {
             self->m_hsActive = false;
-            self->showStatusBanner(QStringLiteral("✓ 热点已关闭"));
+            self->showStatusBanner(UiLanguage::text("✓ 热点已关闭"));
         } else {
-            self->showStatusBanner(err.isEmpty() ? QStringLiteral("关闭热点失败")
-                                                 : QStringLiteral("关闭热点失败: %1").arg(err.left(60)),
+            self->showStatusBanner(err.isEmpty() ? UiLanguage::text("关闭热点失败")
+                                                 : UiLanguage::text("关闭热点失败: %1").arg(err),
                                    true);
         }
         if (self->m_monitor) self->m_monitor->refreshNow();

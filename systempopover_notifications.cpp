@@ -1,4 +1,5 @@
 #include "systempopover.h"
+#include "uilanguage.h"
 #include "systempopover_ui.h"
 #include "systemstatus.h"
 #include "touchscroll.h"
@@ -21,35 +22,40 @@ QWidget *SystemPopover::buildNotificationsPage(QWidget *parent)
 
     auto *bar = new QWidget(page);
     bar->setObjectName(QStringLiteral("bentoGroup"));
-    auto *bl = new QHBoxLayout(bar);
+    auto *bl = new QVBoxLayout(bar);
+    m_notifActions = new AdaptiveUi::AdaptiveOverflowBar(bar, UiLanguage::text("更多操作"));
     bl->setContentsMargins(10, 6, 8, 6);
     bl->setSpacing(6);
 
-    m_notifCountLbl = new QLabel(QStringLiteral("暂无通知"), bar);
+    m_notifCountLbl = new QLabel(UiLanguage::text("暂无通知"), bar);
     m_notifCountLbl->setObjectName(QStringLiteral("ccMeta"));
+    AdaptiveUi::configureWrapLabel(m_notifCountLbl);
     bl->addWidget(m_notifCountLbl, 1);
 
     m_notifMarkAllBtn = new QToolButton(bar);
     m_notifMarkAllBtn->setObjectName(QStringLiteral("tabBtn"));
-    m_notifMarkAllBtn->setText(QStringLiteral("全部已读"));
+    m_notifMarkAllBtn->setText(UiLanguage::text("全部已读"));
+    AdaptiveUi::fitButton(m_notifMarkAllBtn);
     m_notifMarkAllBtn->setCursor(Qt::PointingHandCursor);
     connect(m_notifMarkAllBtn, &QToolButton::clicked, this, [this] {
         if (!m_monitor) return;
         m_monitor->clearNotifications();
         rebuildNotificationsView();
     });
-    bl->addWidget(m_notifMarkAllBtn);
+    m_notifActions->addButton(m_notifMarkAllBtn, 10);
 
     m_notifClearAllBtn = new QToolButton(bar);
     m_notifClearAllBtn->setObjectName(QStringLiteral("tabBtn"));
-    m_notifClearAllBtn->setText(QStringLiteral("清空"));
+    m_notifClearAllBtn->setText(UiLanguage::text("清空"));
+    AdaptiveUi::fitButton(m_notifClearAllBtn);
     m_notifClearAllBtn->setCursor(Qt::PointingHandCursor);
     connect(m_notifClearAllBtn, &QToolButton::clicked, this, [this] {
         if (!m_monitor) return;
         m_monitor->clearAllNotifications();
         rebuildNotificationsView();
     });
-    bl->addWidget(m_notifClearAllBtn);
+    m_notifActions->addButton(m_notifClearAllBtn);
+    bl->addWidget(m_notifActions);
     v->addWidget(bar);
 
     auto *scroll = makeTouchScrollArea(page, &m_notifListLayout);
@@ -75,23 +81,23 @@ void SystemPopover::rebuildNotificationsView()
     if (m_notifCountLbl) {
         if (items.isEmpty()) {
             m_notifCountLbl->setText(m_monitor->snapshot().dndEnabled
-                                         ? QStringLiteral("勿扰已开启 · 暂无通知")
-                                         : QStringLiteral("暂无通知"));
+                                         ? UiLanguage::text("勿扰已开启 · 暂无通知")
+                                         : UiLanguage::text("暂无通知"));
         } else if (unread > 0) {
-            m_notifCountLbl->setText(QStringLiteral("%1 条通知 · %2 条未读").arg(items.size()).arg(unread));
+            m_notifCountLbl->setText(UiLanguage::text("%1 条通知 · %2 条未读").arg(items.size()).arg(unread));
         } else {
-            m_notifCountLbl->setText(QStringLiteral("%1 条历史通知 · 全部已读").arg(items.size()));
+            m_notifCountLbl->setText(UiLanguage::text("%1 条历史通知 · 全部已读").arg(items.size()));
         }
     }
-    if (m_notifMarkAllBtn) m_notifMarkAllBtn->setVisible(unread > 0);
-    if (m_notifClearAllBtn) m_notifClearAllBtn->setVisible(!items.isEmpty());
+    m_notifActions->setButtonVisible(m_notifMarkAllBtn, unread > 0);
+    m_notifActions->setButtonVisible(m_notifClearAllBtn, !items.isEmpty());
 
     if (items.isEmpty()) {
-        auto *empty = new QLabel(QStringLiteral("所有消息均已处理完毕\n新通知会自动显示在主球与此处"),
+        auto *empty = new QLabel(UiLanguage::text("所有消息均已处理完毕\n新通知会自动显示在主球与此处"),
                                  m_notifListLayout->parentWidget());
         empty->setObjectName(QStringLiteral("ccSub"));
         empty->setAlignment(Qt::AlignCenter);
-        empty->setWordWrap(true);
+        AdaptiveUi::configureWrapLabel(empty);
         empty->setMinimumHeight(140);
         m_notifListLayout->addWidget(empty);
         m_notifListLayout->addStretch(1);
@@ -102,8 +108,8 @@ void SystemPopover::rebuildNotificationsView()
     auto formatAge = [&now](const QDateTime &ts) -> QString {
         if (!ts.isValid()) return QString();
         const qint64 secs = ts.secsTo(now);
-        if (secs < 45) return QStringLiteral("刚刚");
-        if (secs < 3600) return QStringLiteral("%1分钟前").arg(qMax<qint64>(1, secs / 60));
+        if (secs < 45) return UiLanguage::text("刚刚");
+        if (secs < 3600) return UiLanguage::text("%1分钟前").arg(qMax<qint64>(1, secs / 60));
         return ts.toString(QStringLiteral("HH:mm"));
     };
 
@@ -113,7 +119,8 @@ void SystemPopover::rebuildNotificationsView()
         outerRow->setContentsMargins(0, 0, 0, 0);
         outerRow->setSpacing(5);
 
-        auto *cardBtn = new QPushButton(rowWrap);
+        auto *cardBtn = new LayoutButton(rowWrap);
+        cardBtn->setAccessibleName(item.displayAppName() + QStringLiteral(" · ") + item.previewText());
         cardBtn->setObjectName(QStringLiteral("notifCardBtn"));
         cardBtn->setProperty("unread", item.unread ? QStringLiteral("true") : QStringLiteral("false"));
         cardBtn->setCursor(Qt::PointingHandCursor);
@@ -141,32 +148,37 @@ void SystemPopover::rebuildNotificationsView()
         metaRow->setContentsMargins(0, 0, 0, 0);
         metaRow->setSpacing(4);
         auto *appLbl = new QLabel(
-            (item.unread ? QStringLiteral("● ") : QString()) + elideText(item.displayAppName(), 16),
+            (item.unread ? QStringLiteral("● ") : QString()) + item.displayAppName(),
             cardBtn);
         appLbl->setStyleSheet(item.unread
-            ? QStringLiteral("color:#ff8fa3; font-size:11.5px; font-weight:700;")
-            : QStringLiteral("color:#cbd5e1; font-size:11.5px; font-weight:600;"));
+            ? QStringLiteral("color:#ff8fa3; font-weight:700;")
+            : QStringLiteral("color:#cbd5e1; font-weight:600;"));
+        AdaptiveUi::configureElidedDataLabel(appLbl, (item.unread ? QStringLiteral("● ") : QString()) + item.displayAppName());
         appLbl->setAttribute(Qt::WA_TransparentForMouseEvents);
         metaRow->addWidget(appLbl, 1);
 
         auto *timeLbl = new QLabel(formatAge(item.timestamp), cardBtn);
         timeLbl->setObjectName(QStringLiteral("ccSub"));
+        setStatusText(timeLbl, formatAge(item.timestamp));
+        timeLbl->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Preferred);
         timeLbl->setAttribute(Qt::WA_TransparentForMouseEvents);
         metaRow->addWidget(timeLbl);
         textCol->addLayout(metaRow);
 
         const QString titleStr = !item.summary.isEmpty() ? item.summary : item.body;
         if (!titleStr.isEmpty()) {
-            auto *sumLbl = new QLabel(elideText(titleStr, 36), cardBtn);
+            auto *sumLbl = new QLabel(titleStr, cardBtn);
             sumLbl->setObjectName(QStringLiteral("rowTitle"));
             sumLbl->setWordWrap(true);
+            AdaptiveUi::configureElidedDataLabel(sumLbl, titleStr);
             sumLbl->setAttribute(Qt::WA_TransparentForMouseEvents);
             textCol->addWidget(sumLbl);
         }
         if (!item.body.isEmpty() && item.body != item.summary) {
-            auto *bodyLbl = new QLabel(elideText(item.body, 74), cardBtn);
+            auto *bodyLbl = new QLabel(item.body, cardBtn);
             bodyLbl->setObjectName(QStringLiteral("rowSub"));
             bodyLbl->setWordWrap(true);
+            AdaptiveUi::configureElidedDataLabel(bodyLbl, item.body);
             bodyLbl->setAttribute(Qt::WA_TransparentForMouseEvents);
             textCol->addWidget(bodyLbl);
         }
@@ -183,9 +195,9 @@ void SystemPopover::rebuildNotificationsView()
         dismissBtn->setObjectName(QStringLiteral("notifDismissBtn"));
         dismissBtn->setIcon(FloatingIcons::make(FloatingIcons::Close, QColor("#cbd5e1"), 12));
         dismissBtn->setIconSize(QSize(12, 12));
-        dismissBtn->setFixedSize(26, 26);
+        AdaptiveUi::fitButton(dismissBtn);
         dismissBtn->setCursor(Qt::PointingHandCursor);
-        dismissBtn->setToolTip(QStringLiteral("清除此通知"));
+        dismissBtn->setToolTip(UiLanguage::text("清除此通知"));
         connect(dismissBtn, &QToolButton::clicked, this, [this, seqId = item.seqId] {
             if (m_monitor) m_monitor->dismissNotification(seqId);
             rebuildNotificationsView();

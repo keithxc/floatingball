@@ -828,6 +828,10 @@ Neue Benachrichtigungen erscheinen automatisch auf der Hauptkugel und hier</tran
       <translation>Keine Mitteilungen</translation>
     </message>
     <message>
+      <source>更多操作</source>
+      <translation>Weitere Aktionen</translation>
+    </message>
+    <message>
       <source>最小化</source>
       <translation>Minimieren</translation>
     </message>

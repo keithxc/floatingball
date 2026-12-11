@@ -1,4 +1,5 @@
 #include "systempopover.h"
+#include "uilanguage.h"
 #include "systempopover_ui.h"
 #include "systempopover_widgets.h"
 #include "systemstatus.h"
@@ -42,7 +43,7 @@ QWidget *SystemPopover::buildWifiPage(QWidget *parent)
     m_wifiDetailMeta = new QLabel(m_wifiDetailCard);
     m_wifiDetailMeta->setObjectName(QStringLiteral("ccSub"));
     m_wifiDetailMeta->setWordWrap(true);
-    m_wifiSpeedLbl = new QLabel(QStringLiteral("网速  ↓ 0 B/s  ·  ↑ 0 B/s"), m_wifiDetailCard);
+    m_wifiSpeedLbl = new QLabel(UiLanguage::text("网速  ↓ 0 B/s  ·  ↑ 0 B/s"), m_wifiDetailCard);
     m_wifiSpeedLbl->setObjectName(QStringLiteral("sliderVal"));
     dv->addWidget(m_wifiDetailTitle);
     dv->addWidget(m_wifiDetailMeta);
@@ -68,26 +69,28 @@ QWidget *SystemPopover::buildWifiPage(QWidget *parent)
     m_wifiPassEdit = new QLineEdit(m_wifiPassCard);
     m_wifiPassEdit->setObjectName(QStringLiteral("hsInput"));
     m_wifiPassEdit->setEchoMode(QLineEdit::Password);
-    m_wifiPassEdit->setPlaceholderText(QStringLiteral("输入 Wi-Fi 密码"));
+    m_wifiPassEdit->setPlaceholderText(UiLanguage::text("密码"));
+    m_wifiPassEdit->setToolTip(UiLanguage::text("输入 Wi-Fi 密码"));
+    m_wifiPassEdit->setAccessibleDescription(m_wifiPassEdit->toolTip());
     passInputRow->addWidget(m_wifiPassEdit, 1);
 
     m_wifiPassEyeBtn = new QToolButton(m_wifiPassCard);
     m_wifiPassEyeBtn->setObjectName(QStringLiteral("tabBtn"));
-    m_wifiPassEyeBtn->setText(QStringLiteral("显示"));
+    m_wifiPassEyeBtn->setText(UiLanguage::text("显示"));
     m_wifiPassEyeBtn->setCursor(Qt::PointingHandCursor);
     connect(m_wifiPassEyeBtn, &QToolButton::clicked, this, [this] {
         const bool show = (m_wifiPassEdit->echoMode() == QLineEdit::Password);
         m_wifiPassEdit->setEchoMode(show ? QLineEdit::Normal : QLineEdit::Password);
-        m_wifiPassEyeBtn->setText(show ? QStringLiteral("隐藏") : QStringLiteral("显示"));
+        m_wifiPassEyeBtn->setText(show ? UiLanguage::text("隐藏") : UiLanguage::text("显示"));
     });
     passInputRow->addWidget(m_wifiPassEyeBtn);
     pv->addLayout(passInputRow);
 
-    auto *passActRow = new QHBoxLayout();
+    auto *passActRow = new AdaptiveUi::AdaptiveFlowLayout();
     passActRow->setSpacing(8);
     auto *cancelPassBtn = new QToolButton(m_wifiPassCard);
     cancelPassBtn->setObjectName(QStringLiteral("footBtn"));
-    cancelPassBtn->setText(QStringLiteral("取消"));
+    cancelPassBtn->setText(UiLanguage::text("取消"));
     cancelPassBtn->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
     cancelPassBtn->setMinimumHeight(30);
     cancelPassBtn->setCursor(Qt::PointingHandCursor);
@@ -95,14 +98,14 @@ QWidget *SystemPopover::buildWifiPage(QWidget *parent)
 
     auto *joinPassBtn = new QToolButton(m_wifiPassCard);
     joinPassBtn->setObjectName(QStringLiteral("primaryBtn"));
-    joinPassBtn->setText(QStringLiteral("连接"));
+    joinPassBtn->setText(UiLanguage::text("连接"));
     joinPassBtn->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
     joinPassBtn->setMinimumHeight(30);
     joinPassBtn->setCursor(Qt::PointingHandCursor);
     auto submitWifiPass = [this] {
         const QString psk = m_wifiPassEdit ? m_wifiPassEdit->text() : QString();
         if (psk.size() < 8) {
-            showStatusBanner(QStringLiteral("Wi-Fi 密码至少需要 8 位"), true);
+            showStatusBanner(UiLanguage::text("Wi-Fi 密码至少需要 8 位"), true);
             return;
         }
         const WifiEntry target = m_pendingWifiEntry;
@@ -111,8 +114,8 @@ QWidget *SystemPopover::buildWifiPage(QWidget *parent)
     };
     connect(joinPassBtn, &QToolButton::clicked, this, submitWifiPass);
     connect(m_wifiPassEdit, &QLineEdit::returnPressed, this, submitWifiPass);
-    passActRow->addWidget(cancelPassBtn, 1);
-    passActRow->addWidget(joinPassBtn, 1);
+    passActRow->addWidget(cancelPassBtn);
+    passActRow->addWidget(joinPassBtn);
     pv->addLayout(passActRow);
 
     m_wifiPassCard->hide();
@@ -136,7 +139,7 @@ void SystemPopover::refreshWifi(bool rescan)
     if (rescan && (!m_wifiRadioEnabled || m_hsActive)) {
         rescan = false;
     }
-    if (rescan) showStatusBanner(QStringLiteral("正在扫描附近 Wi-Fi…"));
+    if (rescan) showStatusBanner(UiLanguage::text("正在扫描附近 Wi-Fi…"));
     const quint64 seq = ++m_wifiRefreshSeq;
     auto *proc = new QProcess(this);
     QPointer<SystemPopover> self(this);
@@ -257,7 +260,7 @@ void SystemPopover::refreshWifi(bool rescan)
                      "fi").arg(rescanFlag)});
 #elif defined(Q_OS_MACOS)
     if (QGuiApplication::platformName() == QLatin1String("offscreen")) return;
-    if (rescan) showStatusBanner(QStringLiteral("正在扫描附近 Wi-Fi…"));
+    if (rescan) showStatusBanner(UiLanguage::text("正在扫描附近 Wi-Fi…"));
     QPointer<SystemPopover> self(this);
     SystemStatusMac::queryWifiAsync(this, rescan, [self](const SystemStatusMac::MacWifiState &st) {
         if (!self) return;
@@ -310,9 +313,9 @@ void SystemPopover::rebuildWifiList(bool wifiEnabled, const QList<WifiEntry> &en
         m_wifiDetailCard->setVisible(showDetails);
         if (showDetails) {
             const QString sec = (m_wifiSecurity.isEmpty() || m_wifiSecurity == QLatin1String("--"))
-                ? QStringLiteral("开放") : m_wifiSecurity;
-            m_wifiDetailTitle->setText(QStringLiteral("✓ %1  ·  %2%")
-                                           .arg(elideText(m_cachedWifiSsid, 18)).arg(m_cachedWifiSignal));
+                ? UiLanguage::text("开放") : m_wifiSecurity;
+            AdaptiveUi::configureElidedDataLabel(m_wifiDetailTitle, QStringLiteral("✓ %1  ·  %2%")
+                                           .arg(m_cachedWifiSsid).arg(m_cachedWifiSignal));
             QStringList meta;
             if (!m_wifiIp.isEmpty()) meta.append(QStringLiteral("IP ") + m_wifiIp);
             if (!m_wifiFreq.isEmpty()) {
@@ -323,31 +326,34 @@ void SystemPopover::rebuildWifiList(bool wifiEnabled, const QList<WifiEntry> &en
             }
             if (!m_wifiRate.isEmpty()) meta.append(m_wifiRate);
             meta.append(sec);
-            m_wifiDetailMeta->setText(meta.join(QStringLiteral(" · ")));
+            AdaptiveUi::configureElidedDataLabel(m_wifiDetailMeta, meta.join(QStringLiteral(" · ")));
             pollLiveNetStats();
         }
     }
 
     clearLayout(m_wifiListLayout);
     if (!wifiEnabled) {
-        auto *lbl = new QLabel(QStringLiteral("Wi-Fi 已关闭"), m_wifiListLayout->parentWidget());
+        auto *lbl = new QLabel(UiLanguage::text("Wi-Fi 已关闭"), m_wifiListLayout->parentWidget());
         lbl->setAlignment(Qt::AlignCenter);
+        AdaptiveUi::configureWrapLabel(lbl);
         m_wifiListLayout->addWidget(lbl);
         m_wifiListLayout->addStretch(1);
         return;
     }
     if (m_hsActive) {
-        auto *lbl = new QLabel(QStringLiteral("当前无线网卡正在提供个人热点"), m_wifiListLayout->parentWidget());
+        auto *lbl = new QLabel(UiLanguage::text("当前无线网卡正在提供个人热点"), m_wifiListLayout->parentWidget());
         lbl->setWordWrap(true);
         lbl->setAlignment(Qt::AlignCenter);
+        AdaptiveUi::configureWrapLabel(lbl);
         m_wifiListLayout->addWidget(lbl);
         m_wifiListLayout->addStretch(1);
         return;
     }
     if (entries.isEmpty()) {
-        auto *lbl = new QLabel(QStringLiteral("附近暂未发现 Wi-Fi（点右上角 ↻ 扫描）"), m_wifiListLayout->parentWidget());
+        auto *lbl = new QLabel(UiLanguage::text("附近暂未发现 Wi-Fi（点右上角 ↻ 扫描）"), m_wifiListLayout->parentWidget());
         lbl->setWordWrap(true);
         lbl->setAlignment(Qt::AlignCenter);
+        AdaptiveUi::configureWrapLabel(lbl);
         m_wifiListLayout->addWidget(lbl);
         m_wifiListLayout->addStretch(1);
         return;
@@ -357,7 +363,7 @@ void SystemPopover::rebuildWifiList(bool wifiEnabled, const QList<WifiEntry> &en
     const int limit = qMin(entries.size(), 16);
     for (int i = 0; i < limit; ++i) {
         const WifiEntry entry = entries[i];
-        auto *btn = new QPushButton(rowParent);
+        auto *btn = new LayoutButton(rowParent);
         btn->setObjectName(QStringLiteral("rowBtn"));
         btn->setProperty("connected", entry.active);
         btn->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Fixed);
@@ -365,10 +371,10 @@ void SystemPopover::rebuildWifiList(bool wifiEnabled, const QList<WifiEntry> &en
         const QString lock = (!entry.security.isEmpty() && entry.security != QLatin1String("--"))
             ? QStringLiteral("🔒 ") : QString();
         const QString rightTag = entry.active
-            ? QStringLiteral("已连 · %1%").arg(entry.signal)
-            : (entry.saved ? QStringLiteral("已存 · %1%").arg(entry.signal)
+            ? UiLanguage::text("已连 · %1%").arg(entry.signal)
+            : (entry.saved ? UiLanguage::text("已存 · %1%").arg(entry.signal)
                            : QStringLiteral("%1%").arg(entry.signal));
-        btn->setText(QStringLiteral("%1%2   [%3]").arg(lock, elideText(entry.ssid, 17), rightTag));
+        setDataButtonText(btn, QStringLiteral("%1%2   [%3]").arg(lock, entry.ssid, rightTag));
         btn->setToolTip(entry.ssid);
         connect(btn, &QPushButton::clicked, this, [this, entry] { connectWifi(entry); });
         attachTouchScroll(m_wifiListLayout, btn);

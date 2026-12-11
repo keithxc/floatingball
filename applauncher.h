@@ -9,8 +9,7 @@
 #include <QString>
 #include <QWidget>
 
-class QGridLayout;
-class QHBoxLayout;
+namespace AdaptiveUi { class AdaptiveFlowLayout; }
 class QLabel;
 class QLineEdit;
 class QScrollArea;
@@ -20,7 +19,7 @@ class QToolButton;
 // macOS Tahoe-style centered floating App Launcher popover.
 // Reads the live XDG .desktop catalog & KWin running window state directly
 // from AppDockModel (zero duplicated database), offers instant keyboard search,
-// category filter pills, 5-column touch icon grid with running indicator dots,
+// category filter pills, wrapping touch icon grid with running indicator dots,
 // launch-frequency ranking, and click-outside / Esc auto-dismiss on Wayland.
 class AppLauncherPopover : public QWidget
 {
@@ -43,6 +42,7 @@ protected:
 
 private:
     friend class UxSecurityTest;
+    friend class AdaptiveUiGuardTest;
     void positionCenteredOnScreen(const QPoint &anchorGlobal);
     void reloadCatalog();
     void rebuildCategoryBar();
@@ -66,9 +66,9 @@ private:
 
     QLineEdit *m_searchEdit = nullptr;
     QToolButton *m_clearBtn = nullptr;
-    QHBoxLayout *m_catLayout = nullptr;
+    AdaptiveUi::AdaptiveFlowLayout *m_catLayout = nullptr;
     QScrollArea *m_gridScroll = nullptr;
-    QGridLayout *m_gridLayout = nullptr;
+    AdaptiveUi::AdaptiveFlowLayout *m_gridLayout = nullptr;
     QLabel *m_footerLbl = nullptr;
 
     QString m_activeCategory = QStringLiteral("all");

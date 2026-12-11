@@ -1,4 +1,5 @@
 #include "systempopover.h"
+#include "uilanguage.h"
 #include "systempopover_ui.h"
 #include "systempopover_widgets.h"
 #include "systemstatus.h"
@@ -33,7 +34,7 @@ QWidget *SystemPopover::buildHotspotPage(QWidget *parent)
     v->setSpacing(8);
 
     // Pure iOS Hotspot capsule toggle row
-    v->addWidget(makeIosSwitchCard(page, QStringLiteral("个人热点"), &m_hsToggle, QColor("#34c759")));
+    v->addWidget(makeIosSwitchCard(page, UiLanguage::text("个人热点"), &m_hsToggle, QColor("#34c759")));
     m_hsToggle->onToggled = [this] { toggleHotspot(); };
 
     // ---- View Mode Card (Default: SSID / Band / Security / Password + Edit button + Live Traffic) ----
@@ -47,27 +48,30 @@ QWidget *SystemPopover::buildHotspotPage(QWidget *parent)
     vh->setSpacing(6);
     m_hsInfoTitle = new QLabel(m_hsViewCard);
     m_hsInfoTitle->setObjectName(QStringLiteral("rowTitle"));
+    m_hsInfoTitle->setProperty("systemPopoverDataLabel", true);
     vh->addWidget(m_hsInfoTitle, 1);
     auto *editBtn = new QToolButton(m_hsViewCard);
     editBtn->setObjectName(QStringLiteral("tabBtn"));
-    editBtn->setText(QStringLiteral("编辑"));
+    editBtn->setText(UiLanguage::text("编辑"));
     editBtn->setCursor(Qt::PointingHandCursor);
     connect(editBtn, &QToolButton::clicked, this, [this] { setHotspotEditMode(true); });
     vh->addWidget(editBtn);
     vv->addLayout(vh);
 
-    auto *vp = new QHBoxLayout();
+    auto *vp = new AdaptiveUi::AdaptiveFlowLayout();
     vp->setSpacing(6);
-    auto *pTag = new QLabel(QStringLiteral("密码"), m_hsViewCard);
+    auto *pTag = new QLabel(UiLanguage::text("密码"), m_hsViewCard);
     pTag->setObjectName(QStringLiteral("sliderTag"));
+    AdaptiveUi::configureWrapLabel(pTag);
+    vv->addWidget(pTag);
     m_hsPassValueLbl = new QLabel(QStringLiteral("••••••••"), m_hsViewCard);
     m_hsPassValueLbl->setObjectName(QStringLiteral("ccMeta"));
-    vp->addWidget(pTag);
-    vp->addWidget(m_hsPassValueLbl, 1);
+    m_hsPassValueLbl->setProperty("systemPopoverDataLabel", true);
+    vv->addWidget(m_hsPassValueLbl);
 
     m_hsViewEyeBtn = new QToolButton(m_hsViewCard);
     m_hsViewEyeBtn->setObjectName(QStringLiteral("tabBtn"));
-    m_hsViewEyeBtn->setText(QStringLiteral("显示"));
+    m_hsViewEyeBtn->setText(UiLanguage::text("显示"));
     m_hsViewEyeBtn->setCursor(Qt::PointingHandCursor);
     connect(m_hsViewEyeBtn, &QToolButton::clicked, this, [this] {
         m_hsPassRevealed = !m_hsPassRevealed;
@@ -77,17 +81,17 @@ QWidget *SystemPopover::buildHotspotPage(QWidget *parent)
 
     auto *copyBtn = new QToolButton(m_hsViewCard);
     copyBtn->setObjectName(QStringLiteral("tabBtn"));
-    copyBtn->setText(QStringLiteral("复制"));
+    copyBtn->setText(UiLanguage::text("复制"));
     copyBtn->setCursor(Qt::PointingHandCursor);
     connect(copyBtn, &QToolButton::clicked, this, [this] {
         if (m_hsPassword.isEmpty()) return;
         if (QClipboard *cb = QGuiApplication::clipboard()) cb->setText(m_hsPassword);
-        showStatusBanner(QStringLiteral("✓ 已复制热点密码"));
+        showStatusBanner(UiLanguage::text("✓ 已复制热点密码"));
     });
     vp->addWidget(copyBtn);
     vv->addLayout(vp);
 
-    m_hsTrafficLbl = new QLabel(QStringLiteral("速率  ↓ 0 B/s · ↑ 0 B/s   |   累计  ↓ 0 B · ↑ 0 B"), m_hsViewCard);
+    m_hsTrafficLbl = new QLabel(UiLanguage::text("速率  ↓ 0 B/s · ↑ 0 B/s   |   累计  ↓ 0 B · ↑ 0 B"), m_hsViewCard);
     m_hsTrafficLbl->setObjectName(QStringLiteral("ccSub"));
     m_hsTrafficLbl->setWordWrap(true);
     vv->addWidget(m_hsTrafficLbl);
@@ -100,41 +104,46 @@ QWidget *SystemPopover::buildHotspotPage(QWidget *parent)
     ev->setContentsMargins(11, 9, 11, 10);
     ev->setSpacing(7);
 
-    auto *ssidRow = new QHBoxLayout();
+    auto *ssidRow = new QVBoxLayout();
     ssidRow->setSpacing(6);
-    auto *ssidLbl = new QLabel(QStringLiteral("名称"), m_hsEditCard);
+    auto *ssidLbl = new QLabel(UiLanguage::text("名称"), m_hsEditCard);
     ssidLbl->setObjectName(QStringLiteral("sliderTag"));
-    ssidLbl->setFixedWidth(44);
+    AdaptiveUi::configureWrapLabel(ssidLbl);
     m_hsSsidEdit = new QLineEdit(m_hsSsid, m_hsEditCard);
     m_hsSsidEdit->setObjectName(QStringLiteral("hsInput"));
-    m_hsSsidEdit->setPlaceholderText(defaultHotspotSsid());
+    m_hsSsidEdit->setPlaceholderText(QStringLiteral("SSID"));
+    m_hsSsidEdit->setToolTip(defaultHotspotSsid());
+    m_hsSsidEdit->setAccessibleDescription(m_hsSsidEdit->toolTip());
     ssidRow->addWidget(ssidLbl);
     ssidRow->addWidget(m_hsSsidEdit, 1);
     ev->addLayout(ssidRow);
 
-    auto *passRow = new QHBoxLayout();
+    auto *passRow = new QVBoxLayout();
     passRow->setSpacing(6);
-    auto *passLbl = new QLabel(QStringLiteral("密码"), m_hsEditCard);
+    auto *passLbl = new QLabel(UiLanguage::text("密码"), m_hsEditCard);
     passLbl->setObjectName(QStringLiteral("sliderTag"));
-    passLbl->setFixedWidth(44);
+    AdaptiveUi::configureWrapLabel(passLbl);
     m_hsPassEdit = new QLineEdit(m_hsPassword, m_hsEditCard);
     m_hsPassEdit->setObjectName(QStringLiteral("hsInput"));
-    m_hsPassEdit->setPlaceholderText(QStringLiteral("至少 8 位密码"));
+    m_hsPassEdit->setEchoMode(QLineEdit::Password);
+    m_hsPassEdit->setPlaceholderText(UiLanguage::text("至少 8 位"));
+    m_hsPassEdit->setToolTip(UiLanguage::text("至少 8 位密码"));
+    m_hsPassEdit->setAccessibleDescription(m_hsPassEdit->toolTip());
     passRow->addWidget(passLbl);
     passRow->addWidget(m_hsPassEdit, 1);
     ev->addLayout(passRow);
 
-    auto *secRow = new QHBoxLayout();
+    auto *secRow = new AdaptiveUi::AdaptiveFlowLayout();
     secRow->setSpacing(6);
-    auto *secLbl = new QLabel(QStringLiteral("加密"), m_hsEditCard);
+    auto *secLbl = new QLabel(UiLanguage::text("加密"), m_hsEditCard);
     secLbl->setObjectName(QStringLiteral("sliderTag"));
-    secLbl->setFixedWidth(44);
-    secRow->addWidget(secLbl);
+    AdaptiveUi::configureWrapLabel(secLbl);
+    ev->addWidget(secLbl);
     static const char *kSecLabels[2]{"WPA3 (推荐)", "WPA2 兼容"};
     for (int i = 0; i < 2; ++i) {
         auto *b = new QToolButton(m_hsEditCard);
         b->setObjectName(QStringLiteral("modeBtn"));
-        b->setText(QString::fromUtf8(kSecLabels[i]));
+        b->setText(UiLanguage::text(kSecLabels[i]));
         b->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
         b->setMinimumHeight(28);
         b->setCursor(Qt::PointingHandCursor);
@@ -148,11 +157,11 @@ QWidget *SystemPopover::buildHotspotPage(QWidget *parent)
     }
     ev->addLayout(secRow);
 
-    auto *actRow = new QHBoxLayout();
+    auto *actRow = new AdaptiveUi::AdaptiveFlowLayout();
     actRow->setSpacing(8);
     auto *cancelBtn = new QToolButton(m_hsEditCard);
     cancelBtn->setObjectName(QStringLiteral("footBtn"));
-    cancelBtn->setText(QStringLiteral("取消"));
+    cancelBtn->setText(UiLanguage::text("取消"));
     cancelBtn->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
     cancelBtn->setMinimumHeight(30);
     cancelBtn->setCursor(Qt::PointingHandCursor);
@@ -160,21 +169,22 @@ QWidget *SystemPopover::buildHotspotPage(QWidget *parent)
 
     auto *saveBtn = new QToolButton(m_hsEditCard);
     saveBtn->setObjectName(QStringLiteral("primaryBtn"));
-    saveBtn->setText(QStringLiteral("保存"));
+    saveBtn->setText(UiLanguage::text("保存"));
     saveBtn->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
     saveBtn->setMinimumHeight(30);
     saveBtn->setCursor(Qt::PointingHandCursor);
     connect(saveBtn, &QToolButton::clicked, this, [this] { applyHotspotConfig(m_hsActive); });
-    actRow->addWidget(cancelBtn, 1);
-    actRow->addWidget(saveBtn, 1);
+    actRow->addWidget(cancelBtn);
+    actRow->addWidget(saveBtn);
     ev->addLayout(actRow);
 
     m_hsEditCard->hide();
     v->addWidget(m_hsEditCard);
 
     // Connected hotspot clients section
-    m_hsClientsHeader = new QLabel(QStringLiteral("已连接客户端 (0)"), page);
+    m_hsClientsHeader = new QLabel(UiLanguage::text("已连接客户端 (0)"), page);
     m_hsClientsHeader->setObjectName(QStringLiteral("sliderTag"));
+    AdaptiveUi::configureWrapLabel(m_hsClientsHeader);
     v->addWidget(m_hsClientsHeader);
 
     auto *scroll = makeTouchScrollArea(page, &m_hsClientsLayout);
@@ -238,8 +248,8 @@ void SystemPopover::markSkip5gHotspotFor(const QString &wifiDev, bool skip)
 
 void SystemPopover::refreshHotspot()
 {
-#ifdef Q_OS_LINUX
     if (QGuiApplication::platformName() == QLatin1String("offscreen")) return;
+#ifdef Q_OS_LINUX
     const QString nm = QStandardPaths::findExecutable(QStringLiteral("nmcli"));
     if (nm.isEmpty()) return;
 
@@ -340,6 +350,7 @@ void SystemPopover::setHotspotEditMode(bool editing)
 {
     m_hsEditing = editing;
     if (editing) {
+        m_hsPassRevealed = false;
         if (m_hsSsidEdit) m_hsSsidEdit->setText(m_hsSsid);
         if (m_hsPassEdit) {
             m_hsPassEdit->setText(m_hsPassword);
@@ -362,17 +373,18 @@ void SystemPopover::rebuildHotspotView()
     if (m_hsInfoTitle) {
         const QString bandPart = (m_hsActive && !m_hsActiveBand.isEmpty())
             ? (QStringLiteral(" · ") + m_hsActiveBand) : QString();
-        const QString stateTxt = m_hsBusy ? QStringLiteral("切换中…")
-                                          : (m_hsActive ? QStringLiteral("运行中") : QStringLiteral("已关闭"));
-        m_hsInfoTitle->setText(QStringLiteral("%1 · %2%3 (%4)")
+        const QString stateTxt = m_hsBusy ? UiLanguage::text("切换中…")
+                                          : (m_hsActive ? UiLanguage::text("运行中") : UiLanguage::text("已关闭"));
+        AdaptiveUi::configureElidedDataLabel(m_hsInfoTitle, QStringLiteral("%1 · %2%3 (%4)")
                                    .arg(m_hsSsid, secTxt, bandPart, stateTxt));
     }
     if (m_hsPassValueLbl) {
-        m_hsPassValueLbl->setText(m_hsPassRevealed ? m_hsPassword
+        // Supply only the mask while hidden, including tooltip/accessibility data.
+        AdaptiveUi::configureElidedDataLabel(m_hsPassValueLbl, m_hsPassRevealed ? m_hsPassword
                                                    : QString(qMin(10, qMax(8, m_hsPassword.size())), QChar(0x2022)));
     }
     if (m_hsViewEyeBtn) {
-        m_hsViewEyeBtn->setText(m_hsPassRevealed ? QStringLiteral("隐藏") : QStringLiteral("显示"));
+        m_hsViewEyeBtn->setText(m_hsPassRevealed ? UiLanguage::text("隐藏") : UiLanguage::text("显示"));
     }
 
     if (m_hsSecBtns[0] && m_hsSecBtns[1]) {
@@ -383,32 +395,34 @@ void SystemPopover::rebuildHotspotView()
     }
 
     if (m_hsClientsHeader) {
-        m_hsClientsHeader->setText(QStringLiteral("已连接客户端 (%1)").arg(m_hsClients.size()));
+        m_hsClientsHeader->setText(UiLanguage::text("已连接客户端 (%1)").arg(m_hsClients.size()));
     }
 
     clearLayout(m_hsClientsLayout);
     if (!m_hsActive) {
-        auto *lbl = new QLabel(QStringLiteral("开启热点后将在此显示接入设备"), m_hsClientsLayout->parentWidget());
+        auto *lbl = new QLabel(UiLanguage::text("开启热点后将在此显示接入设备"), m_hsClientsLayout->parentWidget());
         lbl->setWordWrap(true);
         lbl->setAlignment(Qt::AlignCenter);
+        AdaptiveUi::configureWrapLabel(lbl);
         m_hsClientsLayout->addWidget(lbl);
         m_hsClientsLayout->addStretch(1);
     } else if (m_hsClients.isEmpty()) {
-        auto *lbl = new QLabel(QStringLiteral("热点已广播（10.42.0.1/24），等待设备连接…"), m_hsClientsLayout->parentWidget());
+        auto *lbl = new QLabel(UiLanguage::text("热点已广播（10.42.0.1/24），等待设备连接…"), m_hsClientsLayout->parentWidget());
         lbl->setAlignment(Qt::AlignCenter);
+        AdaptiveUi::configureWrapLabel(lbl);
         m_hsClientsLayout->addWidget(lbl);
         m_hsClientsLayout->addStretch(1);
     } else {
         for (const HotspotClient &c : m_hsClients) {
-            auto *row = new QPushButton(m_hsClientsLayout->parentWidget());
+            auto *row = new LayoutButton(m_hsClientsLayout->parentWidget());
             row->setObjectName(QStringLiteral("rowBtn"));
             row->setProperty("connected", true);
             row->setMinimumHeight(38);
             const QString title = c.host.isEmpty() ? c.ip : QStringLiteral("%1 (%2)").arg(c.host, c.ip);
-            row->setText(QStringLiteral("📱 %1 · %2").arg(title, c.mac));
+            setDataButtonText(row, QStringLiteral("📱 %1 · %2").arg(title, c.mac));
             connect(row, &QPushButton::clicked, this, [this, c] {
                 if (QClipboard *cb = QGuiApplication::clipboard()) cb->setText(c.ip);
-                showStatusBanner(QStringLiteral("✓ 已复制设备 IP: %1").arg(c.ip));
+                showStatusBanner(UiLanguage::text("✓ 已复制设备 IP: %1").arg(c.ip));
             });
             attachTouchScroll(m_hsClientsLayout, row);
             m_hsClientsLayout->addWidget(row);

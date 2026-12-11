@@ -1,4 +1,6 @@
 #include "systempopover.h"
+#include "uilanguage.h"
+#include "adaptive_ui.h"
 #include "floatingwindow.h"
 #include "panelbackdrop.h"
 #include "systemstatus.h"
@@ -7,6 +9,7 @@
 #include <QFontMetrics>
 #include <QKeyEvent>
 #include <QLabel>
+#include <QLayout>
 #include <QNetworkAccessManager>
 #include <QPainter>
 #include <QPointer>
@@ -23,11 +26,12 @@ SystemPopover::SystemPopover(SystemStatusMonitor *monitor, QWidget *parent)
 {
     setObjectName(QStringLiteral("systemPopover"));
     setProperty("floatingballSurface", true);
-    setWindowTitle(QStringLiteral("FloatingBall · 控制中心"));
+    setWindowTitle(UiLanguage::text("FloatingBall · 控制中心"));
     setWindowFlags(Qt::Tool | Qt::FramelessWindowHint | Qt::WindowStaysOnTopHint);
     setAttribute(Qt::WA_MacAlwaysShowToolWindow);
     setAttribute(Qt::WA_TranslucentBackground);
-    setFixedSize(358, 266);
+    resize(360, 396);
+    setMinimumSize(0, 0);
     setProperty("panelBlurInset", 10);
     setProperty("panelBlurRadius", 24);
 
@@ -79,6 +83,7 @@ SystemPopover::SystemPopover(SystemStatusMonitor *monitor, QWidget *parent)
     }
 
     FloatingWindow::prepare(this, true);
+    setAutoFillBackground(false);
     syncHomeFromSnapshot();
 }
 
@@ -116,14 +121,16 @@ void SystemPopover::changeEvent(QEvent *event)
 
 void SystemPopover::positionNear(const QPoint &anchorGlobal)
 {
-    adjustSize();
     QScreen *screen = QGuiApplication::screenAt(anchorGlobal);
     if (!screen) screen = QGuiApplication::primaryScreen();
     if (!screen) return;
     setProperty("floatingballAssignedScreen", QVariant::fromValue(screen));
     const QRect b = screen->availableGeometry();
     const int margin = 12;
-    const int h = qMax(height(), sizeHint().height());
+    resize(qMin(qMax(360, width()), qMax(1, b.width() - 2 * margin)),
+           qMin(height(), qMax(1, b.height() - 2 * margin)));
+    updatePopoverHeight();
+    const int h = height();
     int x = (anchorGlobal.x() > b.center().x())
         ? (anchorGlobal.x() - width() - 26)
         : (anchorGlobal.x() + 28);
@@ -158,7 +165,17 @@ void SystemPopover::hideEvent(QHideEvent *event)
     removeOutsideDismissMonitor();
     if (m_netStatsTimer) m_netStatsTimer->stop();
     m_hasLastStats = false;
+    if (m_hsPassRevealed) {
+        m_hsPassRevealed = false;
+        rebuildHotspotView();
+    }
     QWidget::hideEvent(event);
+}
+
+void SystemPopover::resizeEvent(QResizeEvent *event)
+{
+    QWidget::resizeEvent(event);
+    if (m_statusBanner && m_statusBanner->isVisible()) positionStatusBanner();
 }
 
 void SystemPopover::paintEvent(QPaintEvent *)
@@ -169,20 +186,15 @@ void SystemPopover::paintEvent(QPaintEvent *)
 
 void SystemPopover::updatePopoverHeight()
 {
-    int targetH = 396;
-    if (m_currentPage == PageHome) {
-        const bool hasWwan = m_wwanAvailable || (m_homeWwanRow && m_homeWwanRow->isVisible());
-        const bool hasNotif = m_notifHomeCard && !m_notifHomeCard->isHidden();
-        const bool hasMpris = m_mprisVisible && m_mprisCard && !m_mprisCard->isHidden();
-        targetH = (hasWwan ? 314 : 276)
-                + (hasNotif ? 54 : 0)
-                + (hasMpris ? 56 : 0);
-    }
-    if (height() == targetH) {
-        if (m_statusBanner && m_statusBanner->isVisible()) positionStatusBanner();
-        return;
-    }
-    setFixedHeight(targetH);
+    // Page content scrolls independently of the available screen height. Respect
+    // the selected screen even before the tool window has been shown there.
+    QScreen *scr = property("floatingballAssignedScreen").value<QScreen *>();
+    if (!FloatingWindow::isValidScreen(scr)) scr = screen();
+    const int available = FloatingWindow::isValidScreen(scr)
+        ? qMax(1, scr->availableGeometry().height() - 24) : 600;
+    const int preferred = m_currentPage == PageHome ? 440 : 500;
+    const int targetH = qMin(available, qMax(preferred, fontMetrics().height() * 22));
+    resize(width(), targetH);
     if (m_statusBanner && m_statusBanner->isVisible()) positionStatusBanner();
     if (isVisible()) {
         QScreen *scr = QGuiApplication::screenAt(geometry().center());
@@ -199,11 +211,9 @@ void SystemPopover::updatePopoverHeight()
 void SystemPopover::positionStatusBanner()
 {
     if (!m_statusBanner) return;
-    m_statusBanner->adjustSize();
-    const int maxW = qMax(120, width() - 40);
-    const int w = qMin(maxW, qMax(84, m_statusBanner->sizeHint().width() + 4));
-    const int h = qMax(26, m_statusBanner->sizeHint().height());
-    m_statusBanner->setGeometry((width() - w) / 2, height() - h - 18, w, h);
+    const int w = qMax(1, width() - 40);
+    const int h = qMax(26, m_statusBanner->heightForWidth(w));
+    m_statusBanner->setGeometry((width() - w) / 2, qMax(0, height() - h - 18), w, h);
     m_statusBanner->raise();
 }
 
@@ -218,13 +228,13 @@ void SystemPopover::showStatusBanner(const QString &msg, bool isError)
     m_statusBanner->setStyleSheet(isError
         ? QStringLiteral("QLabel#floatingStatusPill { background:rgba(44,16,24,242); color:#fda4af;"
                          " border:1px solid rgba(251,113,133,130); border-radius:13px;"
-                         " padding:4px 12px; font-size:11.5px; font-weight:600; }")
+                         " padding:4px 12px; font-weight:600; }")
         : QStringLiteral("QLabel#floatingStatusPill { background:rgba(16,20,28,240); color:#93d5ff;"
                          " border:1px solid rgba(124,200,255,105); border-radius:13px;"
-                         " padding:4px 12px; font-size:11.5px; font-weight:600; }"));
-    const QFontMetrics fm(m_statusBanner->font());
-    const QString clipped = fm.elidedText(msg.simplified(), Qt::ElideRight, qMax(100, width() - 68));
-    m_statusBanner->setText(clipped);
+                         " padding:4px 12px; font-weight:600; }"));
+    m_statusBanner->setTextFormat(Qt::PlainText);
+    m_statusBanner->setText(msg.simplified());
+    m_statusBanner->ensurePolished();
     positionStatusBanner();
     m_statusBanner->show();
     m_statusBanner->raise();
@@ -268,6 +278,10 @@ void SystemPopover::showPage(Page page)
         if (m_hsViewCard) m_hsViewCard->show();
         if (m_hsEditCard) m_hsEditCard->hide();
     }
+    if (page != PageHotspot && m_hsPassRevealed) {
+        m_hsPassRevealed = false;
+        rebuildHotspotView();
+    }
     if (page != PageWifi) {
         hideWifiPasswordPrompt();
     }
@@ -282,19 +296,15 @@ void SystemPopover::syncHeaderForPage()
     const bool isHome = (m_currentPage == PageHome);
     m_backBtn->setVisible(!isHome);
     m_titleLbl->setVisible(!isHome);
+    if (m_headerUtilities) m_headerUtilities->setVisible(isHome);
     if (m_powerPill) m_powerPill->setVisible(isHome);
-    if (m_hdrNotifBtn) m_hdrNotifBtn->setVisible(isHome);
-    if (m_hdrOrbSettingsBtn) m_hdrOrbSettingsBtn->setVisible(isHome);
-    if (m_hdrSettingsBtn) m_hdrSettingsBtn->setVisible(isHome);
-    if (m_hdrLockBtn) m_hdrLockBtn->setVisible(isHome);
-    if (m_hdrPowerBtn) m_hdrPowerBtn->setVisible(isHome);
     if (m_refreshBtn) m_refreshBtn->setVisible(!isHome && m_currentPage != PageNotifications);
     if (m_currentPage == PageWifi) m_titleLbl->setText(QStringLiteral("Wi-Fi"));
-    else if (m_currentPage == PageCellular) m_titleLbl->setText(QStringLiteral("4G 网络"));
-    else if (m_currentPage == PageHotspot) m_titleLbl->setText(QStringLiteral("个人热点"));
-    else if (m_currentPage == PageBluetooth) m_titleLbl->setText(QStringLiteral("蓝牙"));
+    else if (m_currentPage == PageCellular) m_titleLbl->setText(UiLanguage::text("4G 网络"));
+    else if (m_currentPage == PageHotspot) m_titleLbl->setText(UiLanguage::text("个人热点"));
+    else if (m_currentPage == PageBluetooth) m_titleLbl->setText(UiLanguage::text("蓝牙"));
     else if (m_currentPage == PageMihomo) m_titleLbl->setText(QStringLiteral("Mihomo"));
-    else if (m_currentPage == PageNotifications) m_titleLbl->setText(QStringLiteral("通知中心"));
+    else if (m_currentPage == PageNotifications) m_titleLbl->setText(UiLanguage::text("通知中心"));
 }
 
 void SystemPopover::refreshCurrentPage()

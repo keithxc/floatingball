@@ -1,4 +1,5 @@
 #include "systempopover.h"
+#include "uilanguage.h"
 #include "systempopover_ui.h"
 #include "desktopactions.h"
 #include "statusorbrenderer.h"
@@ -14,10 +15,10 @@ void SystemPopover::initializePowerPill(QWidget *parent)
     // Clickable Battery + Power Profile Pill (cycles power-saver / balanced / performance)
     m_powerPill = new QToolButton(parent);
     m_powerPill->setObjectName(QStringLiteral("powerPill"));
-    m_powerPill->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
-    m_powerPill->setFixedHeight(28);
-    m_powerPill->setText(QStringLiteral("平衡"));
-    m_powerPill->setToolTip(QStringLiteral("点击切换功耗模式（节能 / 平衡 / 性能）"));
+    m_powerPill->setToolButtonStyle(Qt::ToolButtonTextOnly);
+    m_powerPill->setText(UiLanguage::text("平衡"));
+    AdaptiveUi::fitButton(m_powerPill);
+    m_powerPill->setToolTip(UiLanguage::text("点击切换功耗模式（节能 / 平衡 / 性能）"));
     m_powerPill->setCursor(Qt::PointingHandCursor);
     connect(m_powerPill, &QToolButton::clicked, this, [this] {
         if (!m_monitor) return;
@@ -31,14 +32,14 @@ void SystemPopover::initializePowerPill(QWidget *parent)
     });
 }
 
-void SystemPopover::initializeHeaderPowerButtons(QWidget *parent, QHBoxLayout *hdrRow)
+void SystemPopover::initializeHeaderPowerButtons(QWidget *parent, AdaptiveUi::AdaptiveOverflowBar *bar)
 {
-    m_hdrLockBtn = makeHeaderButton(parent, QStringLiteral("hdrIconBtn"), FloatingIcons::Lock, QColor("#e2e8f0"), QStringLiteral("锁屏"));
+    m_hdrLockBtn = makeHeaderButton(parent, QStringLiteral("hdrIconBtn"), FloatingIcons::Lock, QColor("#e2e8f0"), UiLanguage::text("锁屏"));
     connect(m_hdrLockBtn, &QToolButton::clicked, this, [this] { hide(); if (m_monitor) m_monitor->lockScreen(); });
-    hdrRow->addWidget(m_hdrLockBtn);
-    m_hdrPowerBtn = makeHeaderButton(parent, QStringLiteral("hdrDangerBtn"), FloatingIcons::Power, QColor("#fda4af"), QStringLiteral("关机 / 休眠"));
+    bar->addButton(m_hdrLockBtn);
+    m_hdrPowerBtn = makeHeaderButton(parent, QStringLiteral("hdrDangerBtn"), FloatingIcons::Power, QColor("#fda4af"), UiLanguage::text("关机 / 休眠"));
     connect(m_hdrPowerBtn, &QToolButton::clicked, this, [this] { hide(); if (m_monitor) m_monitor->openPowerMenu(); });
-    hdrRow->addWidget(m_hdrPowerBtn);
+    bar->addButton(m_hdrPowerBtn);
 }
 
 void SystemPopover::syncPowerPill(const SystemStatusSnapshot &st)

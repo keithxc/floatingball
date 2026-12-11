@@ -828,6 +828,10 @@ New notifications appear automatically on the main ball and here</translation>
       <translation>No notifications</translation>
     </message>
     <message>
+      <source>更多操作</source>
+      <translation>More actions</translation>
+    </message>
+    <message>
       <source>最小化</source>
       <translation>Minimize</translation>
     </message>

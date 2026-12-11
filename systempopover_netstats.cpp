@@ -1,4 +1,6 @@
 #include "systempopover.h"
+#include "uilanguage.h"
+#include "systempopover_ui.h"
 #include "systemstatus.h"
 #include <QFile>
 #include <QLabel>
@@ -65,10 +67,10 @@ void SystemPopover::pollLiveNetStats()
 
     if (iface.isEmpty()) {
         if (m_currentPage == PageCellular) {
-            if (m_cellSpeedLbl) m_cellSpeedLbl->setText(QStringLiteral("↓ 0 B/s  ·  ↑ 0 B/s"));
-            if (m_cellTrafficLbl) m_cellTrafficLbl->setText(QStringLiteral("↓ 0 B  ·  ↑ 0 B"));
+            if (m_cellSpeedLbl) SystemPopoverUi::setStatusText(m_cellSpeedLbl, QStringLiteral("↓ 0 B/s  ·  ↑ 0 B/s"));
+            if (m_cellTrafficLbl) SystemPopoverUi::setStatusText(m_cellTrafficLbl, QStringLiteral("↓ 0 B  ·  ↑ 0 B"));
         } else if (m_currentPage == PageHotspot && m_hsTrafficLbl) {
-            m_hsTrafficLbl->setText(QStringLiteral("速率  ↓ 0 B/s · ↑ 0 B/s  |  累计  ↓ 0 B · ↑ 0 B"));
+            SystemPopoverUi::setStatusText(m_hsTrafficLbl, UiLanguage::text("速率  ↓ 0 B/s · ↑ 0 B/s  |  累计  ↓ 0 B · ↑ 0 B"));
         }
         return;
     }
@@ -87,18 +89,18 @@ void SystemPopover::pollLiveNetStats()
     m_hasLastStats = true;
 
     if (m_currentPage == PageWifi && m_wifiSpeedLbl) {
-        m_wifiSpeedLbl->setText(QStringLiteral("实时网速  ↓ %1  ·  ↑ %2")
+        SystemPopoverUi::setStatusText(m_wifiSpeedLbl, UiLanguage::text("实时网速  ↓ %1  ·  ↑ %2")
                                     .arg(formatByteRate(rxRate), formatByteRate(txRate)));
     } else if (m_currentPage == PageCellular) {
         if (m_cellSpeedLbl)
-            m_cellSpeedLbl->setText(QStringLiteral("↓ %1  ·  ↑ %2")
+            SystemPopoverUi::setStatusText(m_cellSpeedLbl, QStringLiteral("↓ %1  ·  ↑ %2")
                                         .arg(formatByteRate(rxRate), formatByteRate(txRate)));
         if (m_cellTrafficLbl)
-            m_cellTrafficLbl->setText(QStringLiteral("↓ %1  ·  ↑ %2")
+            SystemPopoverUi::setStatusText(m_cellTrafficLbl, QStringLiteral("↓ %1  ·  ↑ %2")
                                           .arg(formatByteCount(rx), formatByteCount(tx)));
     } else if (m_currentPage == PageHotspot && m_hsTrafficLbl) {
         // On AP interface, tx_bytes = downstream delivered to clients, rx_bytes = upstream from clients
-        m_hsTrafficLbl->setText(QStringLiteral("速率  ↓ %1 · ↑ %2\n累计  ↓ %3 · ↑ %4")
+        SystemPopoverUi::setStatusText(m_hsTrafficLbl, UiLanguage::text("速率  ↓ %1 · ↑ %2\n累计  ↓ %3 · ↑ %4")
                                     .arg(formatByteRate(txRate), formatByteRate(rxRate),
                                          formatByteCount(tx), formatByteCount(rx)));
     }
@@ -116,7 +118,7 @@ void SystemPopover::pollLiveNetStats()
     m_lastTxBytes = tx;
     m_hasLastStats = true;
     if (m_wifiSpeedLbl) {
-        m_wifiSpeedLbl->setText(QStringLiteral("实时网速  ↓ %1  ·  ↑ %2")
+        SystemPopoverUi::setStatusText(m_wifiSpeedLbl, UiLanguage::text("实时网速  ↓ %1  ·  ↑ %2")
                                     .arg(formatByteRate(rxRate), formatByteRate(txRate)));
     }
 #endif

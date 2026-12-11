@@ -1,4 +1,5 @@
 #include "systempopover.h"
+#include "uilanguage.h"
 #include "nmcliactions_p.h"
 #include "systempopover_ui.h"
 #include "systempopover_widgets.h"
@@ -34,7 +35,7 @@ void SystemPopover::toggleWifiRadio()
         m_wifiToggle->setEnabled(false);
     }
     syncHomeFromSnapshot();
-    showStatusBanner(turnOn ? QStringLiteral("正在开启 Wi-Fi…") : QStringLiteral("正在关闭 Wi-Fi…"));
+    showStatusBanner(turnOn ? UiLanguage::text("正在开启 Wi-Fi…") : UiLanguage::text("正在关闭 Wi-Fi…"));
 
     auto *proc = new QProcess(this);
     QPointer<SystemPopover> self(this);
@@ -49,12 +50,12 @@ void SystemPopover::toggleWifiRadio()
             self->m_wifiRadioEnabled = !turnOn;
             if (self->m_wifiToggle) self->m_wifiToggle->setChecked(self->m_wifiRadioEnabled);
             self->syncHomeFromSnapshot();
-            self->showStatusBanner(err.isEmpty() ? QStringLiteral("切换 Wi-Fi 失败")
-                                                 : QStringLiteral("切换 Wi-Fi 失败: %1").arg(err.left(60)),
+            self->showStatusBanner(err.isEmpty() ? UiLanguage::text("切换 Wi-Fi 失败")
+                                                 : UiLanguage::text("切换 Wi-Fi 失败: %1").arg(err),
                                    true);
             return;
         }
-        self->showStatusBanner(turnOn ? QStringLiteral("✓ Wi-Fi 已开启") : QStringLiteral("✓ Wi-Fi 已关闭"));
+        self->showStatusBanner(turnOn ? UiLanguage::text("✓ Wi-Fi 已开启") : UiLanguage::text("✓ Wi-Fi 已关闭"));
         if (self->m_monitor) self->m_monitor->refreshNow();
         QTimer::singleShot(1200, self, [self] {
             if (!self) return;
@@ -79,14 +80,14 @@ void SystemPopover::showWifiPasswordPrompt(const WifiEntry &entry, const QString
 {
     m_pendingWifiEntry = entry;
     if (m_wifiPassTitle) {
-        m_wifiPassTitle->setText(hint.isEmpty()
-            ? QStringLiteral("输入「%1」的密码").arg(elideText(entry.ssid, 20))
-            : QStringLiteral("%1 · %2").arg(elideText(entry.ssid, 14), hint));
+        AdaptiveUi::configureElidedDataLabel(m_wifiPassTitle, hint.isEmpty()
+            ? UiLanguage::text("输入「%1」的密码").arg(entry.ssid)
+            : QStringLiteral("%1 · %2").arg(entry.ssid, hint));
     }
     if (m_wifiPassEdit) {
         m_wifiPassEdit->clear();
         m_wifiPassEdit->setEchoMode(QLineEdit::Password);
-        if (m_wifiPassEyeBtn) m_wifiPassEyeBtn->setText(QStringLiteral("显示"));
+        if (m_wifiPassEyeBtn) m_wifiPassEyeBtn->setText(UiLanguage::text("显示"));
     }
     if (m_wifiPassCard) m_wifiPassCard->show();
     if (m_wifiPassEdit) m_wifiPassEdit->setFocus(Qt::ActiveWindowFocusReason);
@@ -102,11 +103,11 @@ void SystemPopover::connectWifi(const WifiEntry &entry)
 {
 #ifdef Q_OS_LINUX
     if (entry.active) {
-        showStatusBanner(QStringLiteral("当前已连接 %1").arg(entry.ssid));
+        showStatusBanner(UiLanguage::text("当前已连接 %1").arg(entry.ssid));
         return;
     }
     if (m_wifiConnecting) {
-        showStatusBanner(QStringLiteral("正在连接网络，请稍候…"));
+        showStatusBanner(UiLanguage::text("正在连接网络，请稍候…"));
         return;
     }
     const bool secured = !entry.security.isEmpty() && entry.security != QLatin1String("--");
@@ -117,10 +118,10 @@ void SystemPopover::connectWifi(const WifiEntry &entry)
     connectWifiWithPassword(entry, QString());
 #elif defined(Q_OS_MACOS)
     if (entry.active) {
-        showStatusBanner(QStringLiteral("当前已连接 %1").arg(entry.ssid));
+        showStatusBanner(UiLanguage::text("当前已连接 %1").arg(entry.ssid));
         return;
     }
-    showStatusBanner(QStringLiteral("正在连接 %1…").arg(entry.ssid));
+    showStatusBanner(UiLanguage::text("正在连接 %1…").arg(entry.ssid));
     QPointer<SystemPopover> self(this);
     SystemStatusMac::connectWifiAsync(this, entry.ssid, QString(), [self, entry](bool ok, const QString &msg) {
         if (!self) return;
@@ -128,7 +129,7 @@ void SystemPopover::connectWifi(const WifiEntry &entry)
             self->showStatusBanner(msg);
             self->refreshWifi(false);
         } else {
-            self->showStatusBanner(QStringLiteral("需输入密码，正在打开 macOS Wi-Fi 设置…"), true);
+            self->showStatusBanner(UiLanguage::text("需输入密码，正在打开 macOS Wi-Fi 设置…"), true);
             SystemStatusMac::openSystemSettings(QStringLiteral("wifi"));
         }
     });
@@ -149,17 +150,17 @@ void SystemPopover::connectWifiWithPassword(const WifiEntry &entry, const QStrin
     if (!password.isEmpty()) {
         if (keyMgmt.isEmpty()) {
             delete proc;
-            showStatusBanner(QStringLiteral("请在系统网络设置中配置此认证方式"), true);
+            showStatusBanner(UiLanguage::text("请在系统网络设置中配置此认证方式"), true);
             return;
         }
         if (!NmcliActions::setPasswordInput(proc, password, keyMgmt == QStringLiteral("none"))) {
             delete proc;
-            showStatusBanner(QStringLiteral("无法安全传递 Wi-Fi 密码"), true);
+            showStatusBanner(UiLanguage::text("无法安全传递 Wi-Fi 密码"), true);
             return;
         }
     }
     m_wifiConnecting = true;
-    showStatusBanner(QStringLiteral("正在连接 %1…").arg(entry.ssid));
+    showStatusBanner(UiLanguage::text("正在连接 %1…").arg(entry.ssid));
     QProcessEnvironment env = QProcessEnvironment::systemEnvironment();
     env.insert(QStringLiteral("FB_WIFI_SSID"), entry.ssid);
     env.insert(QStringLiteral("FB_WIFI_UUID"), entry.saved ? entry.savedUuid : QString());
@@ -181,7 +182,7 @@ void SystemPopover::connectWifiWithPassword(const WifiEntry &entry, const QStrin
         if (st == QProcess::NormalExit && code == 0) {
             self->m_hsActive = false;
             self->hideWifiPasswordPrompt();
-            self->showStatusBanner(QStringLiteral("✓ 已连接到 %1").arg(entry.ssid));
+            self->showStatusBanner(UiLanguage::text("✓ 已连接到 %1").arg(entry.ssid));
             if (self->m_monitor) self->m_monitor->refreshNow();
             self->refreshWifi(false);
             self->refreshHotspot();
@@ -193,19 +194,18 @@ void SystemPopover::connectWifiWithPassword(const WifiEntry &entry, const QStrin
                                  combined.contains(QLatin1String("invalid password")) ||
                                  combined.contains(QLatin1String("psk"));
             if (authErr) {
-                self->showWifiPasswordPrompt(entry, QStringLiteral("密码错误或需要密码"));
-                self->showStatusBanner(QStringLiteral("请输入「%1」的密码").arg(entry.ssid), true);
+                self->showWifiPasswordPrompt(entry, UiLanguage::text("密码错误或需要密码"));
+                self->showStatusBanner(UiLanguage::text("请输入「%1」的密码").arg(entry.ssid), true);
             } else if (combined.contains(QLatin1String("timeout")) || combined.contains(QLatin1String("timed out"))) {
-                self->showStatusBanner(QStringLiteral("连接 %1 超时，请重试").arg(entry.ssid), true);
+                self->showStatusBanner(UiLanguage::text("连接 %1 超时，请重试").arg(entry.ssid), true);
             } else if (combined.contains(QLatin1String("no network with ssid"))) {
-                self->showStatusBanner(QStringLiteral("未找到 %1，请刷新列表").arg(entry.ssid), true);
+                self->showStatusBanner(UiLanguage::text("未找到 %1，请刷新列表").arg(entry.ssid), true);
             } else {
                 QString detail = err.isEmpty() ? out : err;
                 detail.remove(QStringLiteral("Error: "));
-                if (detail.size() > 54) detail = detail.left(54) + QStringLiteral("…");
                 self->showStatusBanner(detail.isEmpty()
-                    ? QStringLiteral("连接 %1 失败").arg(entry.ssid)
-                    : QStringLiteral("连接失败: %1").arg(detail), true);
+                    ? UiLanguage::text("连接 %1 失败").arg(entry.ssid)
+                    : UiLanguage::text("连接失败: %1").arg(detail), true);
             }
             self->refreshWifi(false);
         }

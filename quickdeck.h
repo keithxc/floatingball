@@ -7,6 +7,7 @@
 
 class QLabel;
 class QSlider;
+class QScreen;
 class QTimer;
 class QToolButton;
 
@@ -33,7 +34,9 @@ protected:
 
 private:
     friend class UxSecurityTest;
+    friend class AdaptiveUiGuardTest;
     ForegroundAction::Target m_target;
+    void fitToScreen(QScreen *screen);
     void syncVolume();
     void acceptVolume(quint64 revision, int percent, bool muted, bool supported);
     void acceptBrightness(quint64 revision, int percent, bool supported);

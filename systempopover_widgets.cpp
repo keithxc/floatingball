@@ -1,4 +1,7 @@
 #include "systempopover_widgets.h"
+#include "adaptive_ui.h"
+#include <QEvent>
+#include <QFontMetrics>
 #include <QMouseEvent>
 #include <QPainter>
 #include <QPainterPath>
@@ -11,10 +14,20 @@ CapsuleSlider::CapsuleSlider(FloatingIcons::Icon icon, const QColor &fillColor,
     , m_fillColor(fillColor)
     , m_emptyIconColor(emptyIconColor)
 {
-    setMinimumSize(52, 118);
+    updateBadgeMinimum();
     setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
     setCursor(Qt::PointingHandCursor);
     setAttribute(Qt::WA_Hover);
+}
+
+void CapsuleSlider::changeEvent(QEvent *event)
+{
+    QWidget::changeEvent(event);
+    if (event->type() == QEvent::FontChange || event->type() == QEvent::ApplicationFontChange) {
+        updateBadgeMinimum();
+        updateGeometry();
+        update();
+    }
 }
 
 void CapsuleSlider::setRange(int minVal, int maxVal)
@@ -41,10 +54,35 @@ void CapsuleSlider::setIcon(FloatingIcons::Icon icon)
     update();
 }
 
+QFont CapsuleSlider::badgeFont() const
+{
+    QFont f = font();
+    f.setWeight(m_dragging ? QFont::Bold : QFont::DemiBold);
+    return f;
+}
+
+QRectF CapsuleSlider::badgeRect() const
+{
+    const QFontMetricsF metrics(badgeFont(), this);
+    return QRectF(2.5, 8.5, width() - 5.0,
+                  qCeil(metrics.boundingRect(QRectF(), Qt::TextSingleLine, m_badgeText).height()) + 4);
+}
+
+void CapsuleSlider::updateBadgeMinimum()
+{
+    QFont f = font();
+    f.setWeight(QFont::Bold);
+    const QFontMetricsF metrics(f, this);
+    const auto readout = metrics.boundingRect(QRectF(), Qt::TextSingleLine, m_badgeText);
+    setMinimumSize(qMax(52, qCeil(qMax(readout.width(), metrics.horizontalAdvance(QStringLiteral("100%")))) + 12),
+                   qMax(118, qCeil(qMax(readout.height(), metrics.height()) * 6)));
+}
+
 void CapsuleSlider::setBadgeText(const QString &text)
 {
     if (m_badgeText == text) return;
     m_badgeText = text;
+    updateBadgeMinimum();
     update();
 }
 
@@ -126,17 +164,13 @@ void CapsuleSlider::paintEvent(QPaintEvent *)
 
     // Top numeric readout (clean ice-white typography; never flips to harsh black)
     if (!m_badgeText.isEmpty()) {
-        QFont f = font();
-        f.setPointSize(m_dragging ? 10 : 9);
-        f.setWeight(m_dragging ? QFont::Bold : QFont::DemiBold);
-        p.setFont(f);
+        p.setFont(badgeFont());
         const QColor txtColor = m_muted
             ? QColor("#fda4af")
             : (m_dragging ? QColor("#ffffff")
                           : (frac <= 0.01 ? QColor(186, 196, 210, 170) : QColor(242, 246, 252, 225)));
         p.setPen(txtColor);
-        p.drawText(QRectF(r.left() + 2.0, r.top() + 8.0, r.width() - 4.0, 20.0),
-                   Qt::AlignCenter, m_badgeText);
+        p.drawText(badgeRect(), Qt::AlignCenter, m_badgeText);
     }
 
     // Bottom centered vector icon tinted smoothly to match liquid fill
@@ -233,8 +267,18 @@ void CapsuleSlider::updateFromY(qreal y)
 IosToggleSwitch::IosToggleSwitch(QWidget *parent)
     : QWidget(parent)
 {
-    setFixedSize(44, 26);
+    const int h = qMax(26, AdaptiveUi::minControlHeight(font()));
+    setFixedSize(qRound(h * 44.0 / 26.0), h);
     setCursor(Qt::PointingHandCursor);
+}
+
+void IosToggleSwitch::changeEvent(QEvent *event)
+{
+    QWidget::changeEvent(event);
+    if (event->type() == QEvent::FontChange || event->type() == QEvent::ApplicationFontChange) {
+        const int h = qMax(26, AdaptiveUi::minControlHeight(font()));
+        setFixedSize(qRound(h * 44.0 / 26.0), h);
+    }
 }
 
 void IosToggleSwitch::setChecked(bool checked)

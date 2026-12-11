@@ -1,4 +1,5 @@
 #include "systempopover.h"
+#include "uilanguage.h"
 #include "systempopover_ui.h"
 #include "systemstatus.h"
 #include <QGuiApplication>
@@ -51,7 +52,9 @@ void SystemPopover::buildMediaCard(QWidget *page)
         auto *b = new QToolButton(m_mprisCard);
         b->setObjectName(QStringLiteral("mediaBtn"));
         b->setIcon(FloatingIcons::make(icon, QColor("#f1f5f9"), 14));
-        b->setFixedSize(30, 30);
+        AdaptiveUi::fitButton(b);
+        b->setToolTip(method);
+        b->setAccessibleName(method);
         b->setCursor(Qt::PointingHandCursor);
         connect(b, &QToolButton::clicked, this, [this, method] { triggerMprisAction(method); });
         return b;
@@ -78,9 +81,9 @@ void SystemPopover::applyMprisVisuals()
     if (!m_mprisCard) return;
     m_mprisCard->setVisible(m_mprisVisible);
     if (m_mprisVisible) {
-        const QString artist = m_mprisArtist.isEmpty() ? QStringLiteral("正在播放") : m_mprisArtist;
-        m_mprisTitleLbl->setText(m_mprisTitleLbl->fontMetrics().elidedText(m_mprisTitle, Qt::ElideRight, 130));
-        m_mprisArtistLbl->setText(m_mprisArtistLbl->fontMetrics().elidedText(artist, Qt::ElideRight, 130));
+        AdaptiveUi::configureElidedDataLabel(m_mprisTitleLbl, m_mprisTitle);
+        if (m_mprisArtist.isEmpty()) setStatusText(m_mprisArtistLbl, UiLanguage::text("正在播放"));
+        else AdaptiveUi::configureElidedDataLabel(m_mprisArtistLbl, m_mprisArtist);
         m_mprisPlayBtn->setIcon(FloatingIcons::make(
             m_mprisPlaying ? FloatingIcons::MediaPause : FloatingIcons::MediaPlay,
             QColor("#ffffff"), 14));

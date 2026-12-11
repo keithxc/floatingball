@@ -2,6 +2,8 @@
 #include "systempopover_widgets.h"
 #include "touchscroll.h"
 #include <QHBoxLayout>
+#include <QAbstractButton>
+#include <QLineEdit>
 #include <QLabel>
 #include <QScrollArea>
 #include <QStyle>
@@ -9,6 +11,36 @@
 #include <QVBoxLayout>
 
 namespace SystemPopoverUi {
+
+LayoutButton::LayoutButton(QWidget *parent) : QPushButton(parent)
+{
+    QSizePolicy policy(QSizePolicy::Expanding, QSizePolicy::Minimum);
+    policy.setHeightForWidth(true);
+    setSizePolicy(policy);
+}
+
+QSize LayoutButton::sizeHint() const
+{
+    return layout() ? layout()->totalSizeHint() : QPushButton::sizeHint();
+}
+
+QSize LayoutButton::minimumSizeHint() const
+{
+    return layout() ? layout()->totalMinimumSize() : QPushButton::minimumSizeHint();
+}
+
+bool LayoutButton::hasHeightForWidth() const
+{
+    return layout() ? layout()->hasHeightForWidth() : QPushButton::hasHeightForWidth();
+}
+
+int LayoutButton::heightForWidth(int width) const
+{
+    if (!layout()) return QPushButton::heightForWidth(width);
+    const int height = layout()->hasHeightForWidth()
+        ? layout()->totalHeightForWidth(width) : layout()->totalSizeHint().height();
+    return qMax(layout()->totalMinimumSize().height(), height);
+}
 
 QToolButton *makeHeaderButton(QWidget *parent, const QString &objName, FloatingIcons::Icon icon,
                             const QColor &ink, const QString &tip)
@@ -18,7 +50,8 @@ QToolButton *makeHeaderButton(QWidget *parent, const QString &objName, FloatingI
     b->setIcon(FloatingIcons::make(icon, ink, 14));
     b->setIconSize(QSize(14, 14));
     b->setToolTip(tip);
-    b->setFixedSize(28, 28);
+    AdaptiveUi::fitButton(b);
+    b->setAccessibleName(tip);
     b->setCursor(Qt::PointingHandCursor);
     return b;
 }
@@ -28,12 +61,13 @@ QWidget *makeIosSwitchCard(QWidget *parent, const QString &label, IosToggleSwitc
 {
     auto *card = new QWidget(parent);
     card->setObjectName(QStringLiteral("bentoGroup"));
-    card->setFixedHeight(46);
+    card->setMinimumHeight(AdaptiveUi::minControlHeight(card->font(), 16));
     auto *hl = new QHBoxLayout(card);
     hl->setContentsMargins(12, 6, 10, 6);
     hl->setSpacing(8);
     auto *lbl = new QLabel(label, card);
     lbl->setObjectName(QStringLiteral("rowTitle"));
+    AdaptiveUi::configureWrapLabel(lbl);
     hl->addWidget(lbl, 1);
     auto *sw = new IosToggleSwitch(card);
     sw->setOnColor(onColor);
@@ -66,6 +100,8 @@ QScrollArea *makeTouchScrollArea(QWidget *parent, QVBoxLayout **outInnerLayout)
 {
     auto *scroll = new QScrollArea(parent);
     scroll->setWidgetResizable(true);
+    scroll->setMinimumSize(0, 120);
+    scroll->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
     scroll->setFrameShape(QFrame::NoFrame);
     scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
     scroll->setStyleSheet(QStringLiteral(
@@ -74,11 +110,17 @@ QScrollArea *makeTouchScrollArea(QWidget *parent, QVBoxLayout **outInnerLayout)
         "QScrollBar::handle:vertical { background: rgba(255,255,255,46); border-radius: 3px; min-height: 24px; }"
         "QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical { height: 0; }"));
     auto *container = new QWidget(scroll);
-    container->setStyleSheet(QStringLiteral("background: transparent;"));
+    container->setObjectName(QStringLiteral("systemPopoverListContent"));
+    container->setStyleSheet(QStringLiteral("QWidget#systemPopoverListContent { background: transparent; }"));
     auto *vbox = new QVBoxLayout(container);
     vbox->setContentsMargins(0, 2, 4, 2);
     vbox->setSpacing(6);
     scroll->setWidget(container);
+    // setWidget() enables autoFillBackground on its content widget.
+    scroll->setAutoFillBackground(false);
+    scroll->viewport()->setAutoFillBackground(false);
+    container->setAutoFillBackground(false);
+    vbox->setSizeConstraint(QLayout::SetMinAndMaxSize);
     TouchScrollController::install(scroll);
     if (outInnerLayout) *outInnerLayout = vbox;
     return scroll;
@@ -115,6 +157,7 @@ void styleCircleOrbBtn(QToolButton *btn, FloatingIcons::Icon icon, const QColor 
                        bool active, int size)
 {
     if (!btn) return;
+    size = qMax(size, AdaptiveUi::minControlHeight(btn->font()));
     btn->setFixedSize(size, size);
     btn->setIcon(FloatingIcons::make(icon, fg, size - 14));
     btn->setIconSize(QSize(size - 14, size - 14));
@@ -129,10 +172,90 @@ void styleCircleOrbBtn(QToolButton *btn, FloatingIcons::Icon icon, const QColor 
                            .arg(rim));
 }
 
-QString elideText(const QString &text, int maxChars)
+void setStatusText(QLabel *label, const QString &text)
 {
-    if (text.size() <= maxChars) return text;
-    return text.left(maxChars - 1) + QStringLiteral("…");
+    label->setTextFormat(Qt::PlainText);
+    label->setText(text);
+    // This field may have displayed a longer user-supplied value in its prior state.
+    if (!label->wordWrap()) {
+        label->setToolTip({});
+        label->setAccessibleName({});
+        AdaptiveUi::configureWrapLabel(label);
+    }
+}
+
+void setDataButtonText(QAbstractButton *button, const QString &text)
+{
+    // Keep the data in a real label so its width follows the viewport. The
+    // enclosing button remains the sole action, with the complete accessible name.
+    if (auto *existing = button->findChild<QLabel *>(QStringLiteral("adaptiveDataText"), Qt::FindDirectChildrenOnly)) {
+        existing->setProperty("systemPopoverDataLabel", true);
+        AdaptiveUi::configureElidedDataLabel(existing, text);
+        button->setAccessibleName(text);
+        button->setToolTip(text);
+        return;
+    }
+    auto *label = new QLabel(button);
+    label->setObjectName(QStringLiteral("adaptiveDataText"));
+    label->setProperty("systemPopoverDataLabel", true);
+    label->setAttribute(Qt::WA_TransparentForMouseEvents);
+    AdaptiveUi::configureElidedDataLabel(label, text);
+    auto *row = new QHBoxLayout(button);
+    row->setContentsMargins(10, 8, 10, 8);
+    row->addWidget(label);
+    button->setAccessibleName(text);
+    button->setToolTip(text);
+    button->setMinimumWidth(0);
+    button->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Minimum);
+    button->setMinimumHeight(AdaptiveUi::minControlHeight(button->font(), 20));
+}
+
+void fitPageControls(QWidget *page)
+{
+    for (auto *button : page->findChildren<QAbstractButton *>()) {
+        if (auto *tool = qobject_cast<QToolButton *>(button); tool && !tool->text().isEmpty()) {
+            tool->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+        }
+        if (!button->layout()) AdaptiveUi::fitButton(button);
+    }
+    for (auto *label : page->findChildren<QLabel *>()) {
+        // Empty icon placeholders must retain their fixed badge geometry.
+        // Empty dynamic text labels are configured by their data setters later.
+        if (!label->pixmap().isNull() || label->text().isEmpty()) continue;
+        // Descriptive (or sensitive) tooltips are never a source of visible data.
+        // Only explicit data setters may install the elision binding.
+        if (!label->property("systemPopoverDataLabel").toBool())
+            AdaptiveUi::configureWrapLabel(label);
+        // Ignored drops the size hint entirely in forms and nested button rows.
+        QSizePolicy policy(QSizePolicy::Preferred, QSizePolicy::Preferred);
+        policy.setHeightForWidth(label->wordWrap());
+        label->setSizePolicy(policy);
+    }
+    for (auto *edit : page->findChildren<QLineEdit *>()) {
+        edit->setMinimumWidth(0);
+        edit->setMinimumHeight(AdaptiveUi::minControlHeight(edit->font(), 16));
+    }
+}
+
+QWidget *scrollablePage(QWidget *page)
+{
+    fitPageControls(page);
+    auto *scroll = new QScrollArea(page->parentWidget());
+    scroll->setObjectName(QStringLiteral("adaptiveSystemPageScroll"));
+    scroll->setFrameShape(QFrame::NoFrame);
+    scroll->setWidgetResizable(true);
+    scroll->setMinimumSize(0, 0);
+    scroll->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Ignored);
+    scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    scroll->setStyleSheet(QStringLiteral("QScrollArea { background:transparent; border:none; }"));
+    page->setMinimumWidth(0);
+    page->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
+    scroll->setWidget(page);
+    scroll->setAutoFillBackground(false);
+    scroll->viewport()->setAutoFillBackground(false);
+    page->setAutoFillBackground(false);
+    TouchScrollController::install(scroll);
+    return scroll;
 }
 
 } // namespace SystemPopoverUi

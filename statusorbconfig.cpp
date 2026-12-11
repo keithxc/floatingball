@@ -1,4 +1,5 @@
 #include "statusorbrenderer.h"
+#include "uilanguage.h"
 #include "systemstatus.h"
 
 #include <QSettings>
@@ -44,19 +45,19 @@ MetricSlot metricSlotFromId(const QString &id, MetricSlot fallback)
 QString metricSlotLabel(MetricSlot slot)
 {
     switch (slot) {
-    case MetricSlot::Auto:        return QStringLiteral("自动适配");
-    case MetricSlot::Battery:     return QStringLiteral("电量");
-    case MetricSlot::Memory:      return QStringLiteral("内存占用 (RAM)");
-    case MetricSlot::Brightness:  return QStringLiteral("屏幕亮度");
-    case MetricSlot::Cpu:         return QStringLiteral("CPU 负载");
-    case MetricSlot::Disk:        return QStringLiteral("系统盘占用");
-    case MetricSlot::Volume:      return QStringLiteral("音量");
-    case MetricSlot::Network:     return QStringLiteral("网络信号");
-    case MetricSlot::DayProgress: return QStringLiteral("今日时间进度");
-    case MetricSlot::DialTicks:   return QStringLiteral("12 点表盘刻度");
-    case MetricSlot::None:        return QStringLiteral("隐藏");
+    case MetricSlot::Auto:        return UiLanguage::text("自动适配");
+    case MetricSlot::Battery:     return UiLanguage::text("电量");
+    case MetricSlot::Memory:      return UiLanguage::text("内存占用 (RAM)");
+    case MetricSlot::Brightness:  return UiLanguage::text("屏幕亮度");
+    case MetricSlot::Cpu:         return UiLanguage::text("CPU 负载");
+    case MetricSlot::Disk:        return UiLanguage::text("系统盘占用");
+    case MetricSlot::Volume:      return UiLanguage::text("音量");
+    case MetricSlot::Network:     return UiLanguage::text("网络信号");
+    case MetricSlot::DayProgress: return UiLanguage::text("今日时间进度");
+    case MetricSlot::DialTicks:   return UiLanguage::text("12 点表盘刻度");
+    case MetricSlot::None:        return UiLanguage::text("隐藏");
     }
-    return QStringLiteral("自动适配");
+    return UiLanguage::text("自动适配");
 }
 
 QString centerModeId(CenterMode mode)
@@ -87,14 +88,14 @@ CenterMode centerModeFromId(const QString &id, CenterMode fallback)
 QString centerModeLabel(CenterMode mode)
 {
     switch (mode) {
-    case CenterMode::Clock24H:      return QStringLiteral("双行 24H 时钟（按键闪显输入法）");
-    case CenterMode::Clock24HNoIme: return QStringLiteral("双行 24H 纯时钟");
-    case CenterMode::ClockSingle:   return QStringLiteral("单行时钟 + 日期");
-    case CenterMode::ImeAlways:     return QStringLiteral("常驻输入法徽标（双 / EN）");
-    case CenterMode::CpuMemory:     return QStringLiteral("实时数字（CPU / 内存）");
-    case CenterMode::MinimalRing:   return QStringLiteral("经典双光环");
+    case CenterMode::Clock24H:      return UiLanguage::text("双行 24H 时钟（按键闪显输入法）");
+    case CenterMode::Clock24HNoIme: return UiLanguage::text("双行 24H 纯时钟");
+    case CenterMode::ClockSingle:   return UiLanguage::text("单行时钟 + 日期");
+    case CenterMode::ImeAlways:     return UiLanguage::text("常驻输入法徽标（双 / EN）");
+    case CenterMode::CpuMemory:     return UiLanguage::text("实时数字（CPU / 内存）");
+    case CenterMode::MinimalRing:   return UiLanguage::text("经典双光环");
     }
-    return QStringLiteral("双行 24H 时钟（切输入法闪显）");
+    return UiLanguage::text("双行 24H 时钟（切输入法闪显）");
 }
 
 QString accentThemeId(AccentTheme theme)
@@ -121,12 +122,12 @@ AccentTheme accentThemeFromId(const QString &id, AccentTheme fallback)
 QString accentThemeLabel(AccentTheme theme)
 {
     switch (theme) {
-    case AccentTheme::Obsidian: return QStringLiteral("黑曜冰白（默认）");
-    case AccentTheme::Emerald:  return QStringLiteral("翡翠薄荷");
-    case AccentTheme::Ocean:    return QStringLiteral("深海冰蓝");
-    case AccentTheme::Amber:    return QStringLiteral("琥珀暖光");
+    case AccentTheme::Obsidian: return UiLanguage::text("黑曜冰白（默认）");
+    case AccentTheme::Emerald:  return UiLanguage::text("翡翠薄荷");
+    case AccentTheme::Ocean:    return UiLanguage::text("深海冰蓝");
+    case AccentTheme::Amber:    return UiLanguage::text("琥珀暖光");
     }
-    return QStringLiteral("黑曜冰白（默认）");
+    return UiLanguage::text("黑曜冰白（默认）");
 }
 
 FaceConfig loadFaceConfig(const QSettings &settings)
@@ -186,20 +187,20 @@ FaceConfig presetConfig(const QString &presetId)
 HeaderPillState formatHeaderPill(const SystemStatusSnapshot &st)
 {
     if (st.batteryPresent) {
-        QString pwrTxt = QStringLiteral("平衡");
+        QString pwrTxt = UiLanguage::text("平衡");
         QString pwrAcc = QStringLiteral("blue");
         if (st.powerProfile == QLatin1String("power-saver")) {
-            pwrTxt = QStringLiteral("节能");
+            pwrTxt = UiLanguage::text("节能");
             pwrAcc = QStringLiteral("green");
         } else if (st.powerProfile == QLatin1String("performance")) {
-            pwrTxt = QStringLiteral("性能");
+            pwrTxt = UiLanguage::text("性能");
             pwrAcc = QStringLiteral("rose");
         }
         return {
             QStringLiteral("%1%%2 %3")
                 .arg(st.batteryPercent)
                 .arg(st.batteryPluggedIn ? QStringLiteral("⚡") : QString(), pwrTxt),
-            QStringLiteral("点击切换功耗模式（节能 / 平衡 / 性能）"),
+            UiLanguage::text("点击切换功耗模式（节能 / 平衡 / 性能）"),
             pwrAcc,
             false
         };
@@ -219,15 +220,15 @@ HeaderPillState formatHeaderPill(const SystemStatusSnapshot &st)
         if (st.cpuAvailable) tipParts.append(QStringLiteral("CPU %1%").arg(st.cpuPercent));
         if (st.memoryAvailable) {
             if (st.memoryTotalGiB > 0.1) {
-                tipParts.append(QStringLiteral("内存 %1% (%2/%3 GB)")
+                tipParts.append(UiLanguage::text("内存 %1% (%2/%3 GB)")
                                     .arg(st.memoryPercent)
                                     .arg(st.memoryUsedGiB, 0, 'f', 1)
                                     .arg(st.memoryTotalGiB, 0, 'f', 0));
             } else {
-                tipParts.append(QStringLiteral("内存 %1%").arg(st.memoryPercent));
+                tipParts.append(UiLanguage::text("内存 %1%").arg(st.memoryPercent));
             }
         }
-        tipParts.append(QStringLiteral("点击打开活动监视器"));
+        tipParts.append(UiLanguage::text("点击打开活动监视器"));
         const bool hot = (st.memoryAvailable && st.memoryPercent >= 88) ||
                          (st.cpuAvailable && st.cpuPercent >= 85);
         return {
@@ -238,16 +239,16 @@ HeaderPillState formatHeaderPill(const SystemStatusSnapshot &st)
         };
     }
 
-    QString pwrTxt = QStringLiteral("平衡");
+    QString pwrTxt = UiLanguage::text("平衡");
     QString pwrAcc = QStringLiteral("blue");
     if (st.powerProfile == QLatin1String("power-saver")) {
-        pwrTxt = QStringLiteral("节能");
+        pwrTxt = UiLanguage::text("节能");
         pwrAcc = QStringLiteral("green");
     } else if (st.powerProfile == QLatin1String("performance")) {
-        pwrTxt = QStringLiteral("性能");
+        pwrTxt = UiLanguage::text("性能");
         pwrAcc = QStringLiteral("rose");
     }
-    return {pwrTxt, QStringLiteral("点击切换功耗模式（节能 / 平衡 / 性能）"), pwrAcc, false};
+    return {pwrTxt, UiLanguage::text("点击切换功耗模式（节能 / 平衡 / 性能）"), pwrAcc, false};
 }
 
 } // namespace StatusOrbRenderer
