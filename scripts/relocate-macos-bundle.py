@@ -7,16 +7,37 @@ import shutil
 import subprocess
 import sys
 
-from package_security import MACHO_MAGIC, validate_bundle, write_directory
+from package_security import MACHO_MAGIC, audit_no_nix, validate_bundle, write_directory
 
 MAGIC = MACHO_MAGIC
 SYSTEM_ICONV = '/usr/lib/libiconv.2.dylib'
-FORBIDDEN_PREFIXES = ('/nix/', '/opt/homebrew/', '/usr/local/', '/Users/')
 
 
-def iter_machos(root):
+def development_path(path):
+    """Qt SDK framework build inputs are not runtime images or resources."""
+    return (any(part in ('Headers', 'PrivateHeaders', 'Modules') or part.endswith('.dSYM')
+                for part in path.parts) or
+            path.name.endswith(('_debug', '_debug.dylib', '.prl', '.la', '.a', '.pc', '.debug')))
+
+
+def prune_framework_development(app):
+    # Delete links themselves, never follow framework aliases into their targets.
+    validate_bundle(app)
+    for path in sorted(app.rglob('*'), key=lambda p: len(p.parts), reverse=True):
+        if not any(p.suffix == '.framework' for p in path.parents):
+            continue
+        if development_path(path.relative_to(app)):
+            if path.is_symlink() or path.is_file():
+                path.unlink()
+            elif path.is_dir():
+                shutil.rmtree(path)
+    validate_bundle(app)
+
+
+def iter_machos(root, skip_development=False):
     for path in sorted(root.rglob('*')):
-        if path.is_file() and not path.is_symlink():
+        if (path.is_file() and not path.is_symlink() and
+                not (skip_development and development_path(path.relative_to(root)))):
             with path.open('rb') as stream:
                 if stream.read(4) in MAGIC:
                     yield path
@@ -57,6 +78,10 @@ def system_dependency(dep):
     return dep.startswith(('/System/', '/usr/lib/'))
 
 
+def stale_absolute_rpath(path):
+    return path.startswith('/') and not (path in ('/System', '/usr/lib') or system_dependency(path))
+
+
 def expand_path(value, loader, executable):
     if value == '@loader_path' or value.startswith('@loader_path/'):
         return loader.parent / value[len('@loader_path'):].lstrip('/')
@@ -84,7 +109,7 @@ def framework_root(path):
     return next((p for p in path.parents if p.suffix == '.framework'), None)
 
 
-def dependency_graph(app):
+def dependency_graph(app, skip_development=False, extra_images=()):
     """Snapshot closures before mutations, including executable runpaths for plugins.
 
     Different loader chains must agree on every source dependency. Ambiguity is
@@ -93,7 +118,8 @@ def dependency_graph(app):
     executable = app / 'Contents/MacOS/FloatingBall'
     exe_paths = tuple(expand_path(p, executable, executable) for p in loader_rpaths(executable))
     metadata, graph = {}, {}
-    queue = [(p.resolve(), exe_paths, frozenset()) for p in iter_machos(app)]
+    queue = [(p.resolve(), exe_paths, frozenset())
+             for p in [*iter_machos(app, skip_development), *extra_images]]
     seen = set()
     frameworks_seen = set()
     while queue:
@@ -125,7 +151,8 @@ def dependency_graph(app):
             framework = framework_root(resolved)
             if framework and not framework.is_relative_to(app) and framework not in frameworks_seen:
                 frameworks_seen.add(framework)
-                queue.extend((p.resolve(), paths, ancestors | {source}) for p in iter_machos(framework))
+                queue.extend((p.resolve(), paths, ancestors | {source})
+                             for p in iter_machos(framework, skip_development))
         if source in graph and graph[source] != edges:
             raise RuntimeError(f'Conflicting loader chains for {source}')
         graph[source] = edges
@@ -182,16 +209,56 @@ def audit_bundle(app):
             if not target.is_relative_to(app):
                 raise RuntimeError(f'AUDIT FAILED: {binary} references external {dep}')
         for rpath in loader_rpaths(binary):
-            if rpath.startswith(FORBIDDEN_PREFIXES):
+            if stale_absolute_rpath(rpath):
                 raise RuntimeError(f'AUDIT FAILED: {binary} carries host LC_RPATH {rpath}')
 
 
-def relocate_app(app):
+def validate_standalone_source(app, sdk):
+    """Check the clean app's actual Qt closure against the supplied SDK."""
+    app, sdk = Path(app), Path(sdk)
+    if not app.is_absolute() or not sdk.is_absolute():
+        raise ValueError('Expected standalone absolute app and Qt SDK paths')
+    validate_bundle(app)
+    app, sdk = app.resolve(strict=True), sdk.resolve(strict=True)
+    if sdk == Path('/nix') or sdk.is_relative_to('/nix'):
+        raise ValueError('Standalone Qt SDK must not resolve into Nix')
+    if app.suffix != '.app' or not (app / 'Contents/Info.plist').is_file():
+        raise ValueError('Expected a clean CMake .app bundle')
+    executable = app / 'Contents/MacOS/FloatingBall'
+    tool = sdk / 'bin/macdeployqt'
+    plugin = sdk / 'plugins/platforms/libqcocoa.dylib'
+    core = sdk / 'lib/QtCore.framework/QtCore'
+    for path in (executable, tool, plugin, core):
+        if not path.is_file() or (path != executable and not path.resolve().is_relative_to(sdk)):
+            raise ValueError(f'Missing or escaping standalone Qt input: {path}')
+        with path.open('rb') as stream:
+            if stream.read(4) not in MAGIC:
+                raise ValueError(f'Expected real Mach-O input: {path}')
+        subprocess.run(['lipo', '-verify_arch', 'arm64', str(path)], check=True, capture_output=True)
+    if not os.access(tool, os.X_OK):
+        raise ValueError('Qt macdeployqt must be executable')
+    arches = subprocess.check_output(['lipo', '-archs', str(executable)], text=True).split()
+    if arches != ['arm64']:
+        raise ValueError('Standalone source app must be a clean arm64 CMake build')
+    _, graph = dependency_graph(app, skip_development=True, extra_images=(plugin,))
+    qt_sources = [p for p in graph if (framework_root(p) is not None and
+                  framework_root(p).name.startswith('Qt')) or p.name.startswith('libQt6')]
+    if not qt_sources or not any(framework_root(p) and framework_root(p).name == 'QtCore.framework'
+                                 for p in qt_sources):
+        raise ValueError('Source app has no resolvable standalone QtCore dependency')
+    if any(not p.is_relative_to((sdk / 'lib').resolve(strict=True)) for p in qt_sources):
+        raise ValueError('Source app Qt dependency roots do not match --qt-prefix')
+    audit_no_nix(app)
+
+
+def relocate_app(app, standalone=False):
     app = Path(app).absolute()
     validate_bundle(app)
     app = app.resolve(strict=True)
+    if standalone:
+        prune_framework_development(app)
     frameworks = write_directory(app, 'Contents/Frameworks')
-    metadata, graph = dependency_graph(app)
+    metadata, graph = dependency_graph(app, skip_development=standalone)
     targets = copy_sources(app, frameworks, graph)
     for source, edges in graph.items():
         binary = targets[source]
@@ -207,21 +274,33 @@ def relocate_app(app):
             if identity != desired:
                 edits.extend(['-id', desired])
         for rpath in rpaths:
-            if rpath.startswith(FORBIDDEN_PREFIXES):
+            if stale_absolute_rpath(rpath):
                 edits.extend(['-delete_rpath', rpath])
         if edits:
             subprocess.run(['install_name_tool', *edits, str(binary)], check=True)
+    if standalone:
+        prune_framework_development(app)
     audit_bundle(app)
+    if standalone:
+        audit_no_nix(app)
     print(f'Relocated & audited {len(graph)} Mach-O files in {app.name}')
 
 
 def main():
+    if len(sys.argv) == 4 and sys.argv[1] == '--validate-source':
+        if not all(Path(p).is_absolute() for p in sys.argv[2:]):
+            raise SystemExit('Standalone inputs must be absolute paths')
+        validate_standalone_source(*sys.argv[2:])
+        return
+    standalone = len(sys.argv) == 3 and sys.argv[1] == '--standalone'
+    if standalone:
+        sys.argv.pop(1)
     if len(sys.argv) != 2:
         raise SystemExit(f'Usage: {sys.argv[0]} /path/to/FloatingBall.app')
     app = Path(sys.argv[1]).absolute()
     if app.suffix != '.app' or not (app / 'Contents/Info.plist').is_file():
         raise SystemExit(f'Not a valid .app bundle: {app}')
-    relocate_app(app)
+    relocate_app(app, standalone=standalone)
 
 
 if __name__ == '__main__':

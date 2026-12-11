@@ -3,6 +3,7 @@
 
 #include <QApplication>
 #include <QCloseEvent>
+#include <QDebug>
 #include <QDir>
 #include <QEventLoop>
 #include <QLineF>
@@ -67,6 +68,18 @@ void settle(int milliseconds = 0)
     QCoreApplication::processEvents();
 }
 bool near(qreal a, qreal b) { return qAbs(a - b) < 0.01; }
+
+void checkScreen(SimulatedScreen *output, QRect geometry, QRect workArea, qreal dpr)
+{
+    QScreen *screen = output->screen();
+    if (screen->geometry() != geometry || screen->availableGeometry() != workArea)
+        qWarning() << screen->name() << "geometry" << screen->geometry()
+                   << "work area" << screen->availableGeometry()
+                   << "expected" << geometry << workArea;
+    check(screen->geometry() == geometry, "QScreen has the exact expected logical geometry");
+    check(screen->availableGeometry() == workArea, "QScreen has the exact expected logical work area");
+    check(near(screen->devicePixelRatio(), dpr), "QScreen retains the expected backing scale");
+}
 
 class Finger
 {
@@ -314,6 +327,7 @@ void adjacentSeam(FloatingBall &ball, SimulatedScreen *left, QScreen *right)
     // work area gives the orb a 64 DIP diameter on the left and 80 on the right.
     left->change(QRect(-1024, -1600, 1024, 640), 32);
     settle(480);
+    checkScreen(left, QRect(-1024, -1600, 1024, 640), QRect(-1024, -1568, 1024, 608), 1);
     QScreen *first = left->screen();
     const int seam = right->geometry().left();
     check(first->geometry().right() + 1 == seam, "adjacent displays share a gapless logical seam");
@@ -353,6 +367,7 @@ void adjacentSeam(FloatingBall &ball, SimulatedScreen *left, QScreen *right)
     }
     left->change(QRect(-2400, -1600, 1920, 1080), 32);
     settle(480);
+    checkScreen(left, QRect(-2400, -1600, 1920, 1080), QRect(-2400, -1568, 1920, 1048), 1);
 }
 
 void topology(FloatingBall &ball, MultiScreenFixture &fixture, SimulatedScreen *left,
@@ -390,6 +405,7 @@ void topology(FloatingBall &ball, MultiScreenFixture &fixture, SimulatedScreen *
     ball.tuckToEdgeCapsule(true, false);
     retina->change(QRect(0, -1600, 1600, 1200), 64);
     settle(480);
+    checkScreen(retina, QRect(0, -1600, 800, 600), QRect(0, -1568, 800, 568), 2);
     check(ball.isEdgeTucked(), "work-area/DPI layout update preserves manual capsule");
     check(retina->screen()->availableGeometry().contains(ball.geometry()), "capsule refits after physical resolution change");
     ball.expandFromEdge();
@@ -397,9 +413,11 @@ void topology(FloatingBall &ball, MultiScreenFixture &fixture, SimulatedScreen *
     // Tiny transient output used during reconnect must not invert qBound.
     retina->change(QRect(0, -1600, 64, 64), 0);
     settle(480);
+    checkScreen(retina, QRect(0, -1600, 32, 32), QRect(0, -1600, 32, 32), 2);
     check(retina->screen()->availableGeometry().contains(ball.geometry()), "tiny transient work area bounds diameter and docking padding");
     retina->change(QRect(0, -1600, 2560, 1600), 48);
     settle(480);
+    checkScreen(retina, QRect(0, -1600, 1280, 800), QRect(0, -1576, 1280, 776), 2);
     QCloseEvent closed;
     QCoreApplication::sendEvent(&ball, &closed);
     check(!closed.isAccepted(), "compositor output-close cannot terminate the orb");
@@ -422,6 +440,7 @@ int main(int argc, char **argv)
     qunsetenv("QT_FONT_DPI");
     QGuiApplication::setHighDpiScaleFactorRoundingPolicy(Qt::HighDpiScaleFactorRoundingPolicy::PassThrough);
     QApplication app(argc, argv);
+    std::printf("Qt headers: %s; runtime: %s\n", QT_VERSION_STR, qVersion());
     app.setQuitOnLastWindowClosed(false);
     check(argc == 3 && QDir::isAbsolutePath(QString::fromLocal8Bit(argv[1])), "external test output directory required");
     const QByteArray mode(argv[2]);
@@ -445,12 +464,9 @@ int main(int argc, char **argv)
     auto *retina = fixture.add("DPR-2-retina", QRect(0, -1600, 2560, 1600), 2, 48);
     auto *fractional = fixture.add("DPR-1.5-right", QRect(2000, -1400, 1536, 960), 1.5, 36);
     settle();
-    check(left->screen()->geometry() == QRect(-2400, -1600, 1920, 1080), "DPR 1 native size stays logical size");
-    check(retina->screen()->geometry() == QRect(0, -1600, 1280, 800), "Qt converts DPR 2 physical size while preserving origin");
-    check(fractional->screen()->geometry() == QRect(2000, -1400, 1024, 640), "Qt converts fractional DPR size while preserving origin");
-    check(near(retina->screen()->devicePixelRatio(), 2) && near(fractional->screen()->devicePixelRatio(), 1.5),
-          "fixture exposes truly different QScreen DPRs");
-    check(retina->screen()->availableGeometry() == QRect(0, -1576, 1280, 776), "Qt scales reserved work area in native pixels");
+    checkScreen(left, QRect(-2400, -1600, 1920, 1080), QRect(-2400, -1568, 1920, 1048), 1);
+    checkScreen(retina, QRect(0, -1600, 1280, 800), QRect(0, -1576, 1280, 776), 2);
+    checkScreen(fractional, QRect(2000, -1400, 1024, 640), QRect(2000, -1376, 1024, 616), 1.5);
     const QPoint gap(-250, -1000);
     check(QGuiApplication::screenAt(gap) == nullptr, "fixture contains real Qt virtual-desktop gap");
     {

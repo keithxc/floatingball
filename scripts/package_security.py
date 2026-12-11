@@ -118,6 +118,23 @@ def verify_developer_signature(path, team, application=True):
         raise RuntimeError(f'Expected Developer ID Application certificate: {path}')
 
 
+def audit_no_nix(root):
+    """Reject raw Nix references in every regular file, including non-Mach-O data."""
+    root = Path(root)
+    validate_bundle(root)
+    marker = b'/nix/store/'
+    for path in sorted(root.rglob('*')):
+        if path.is_symlink() or not path.is_file():
+            continue
+        tail = b''
+        with path.open('rb') as stream:
+            for chunk in iter(lambda: stream.read(65536), b''):
+                data = tail + chunk
+                if marker in data:
+                    raise RuntimeError(f'Raw Nix reference in final bundle: {path}')
+                tail = data[-(len(marker) - 1):]
+
+
 def publish_release(candidate, destination, verified_mount=None):
     """Publish a completed immutable run through an atomic per-version pointer.
 
@@ -151,19 +168,36 @@ def publish_release(candidate, destination, verified_mount=None):
         os.close(fd)
 
 
-if __name__ == '__main__':
+def main(argv=None):
+    import argparse
     import sys
-    action, *args = sys.argv[1:]
+    action, *args = sys.argv[1:] if argv is None else argv
     if action == 'bundle':
         validate_bundle(Path(args[0]))
         for relative in args[1:]:
             write_directory(Path(args[0]), relative)
     elif action == 'publish':
         from build_output_paths import BuildPaths
-        paths = BuildPaths('release-macos')
-        candidate, destination = map(Path, args)
-        if candidate.parent != paths.paths['dist'] or destination.parent != candidate.parent:
+        parser = argparse.ArgumentParser()
+        parser.add_argument('--task')
+        parser.add_argument('candidate', type=Path)
+        parser.add_argument('destination', type=Path)
+        options = parser.parse_args(args)
+        paths = BuildPaths(options.task or 'release-macos')
+        parent = paths.paths['dist'] / 'macos' if options.task else paths.paths['dist']
+        candidate, destination = options.candidate, options.destination
+        paths.validate(candidate)
+        paths.validate(parent)
+        if candidate.parent != parent or destination.parent != parent:
             raise ValueError('Publication must stay in the resolved release directory')
         publish_release(candidate, destination, paths.verified_mount)
+    elif action == 'no-nix':
+        if len(args) != 1:
+            raise SystemExit('Usage: package_security.py no-nix APP')
+        audit_no_nix(args[0])
     else:
         raise SystemExit('Unknown packaging guard action')
+
+
+if __name__ == '__main__':
+    main()

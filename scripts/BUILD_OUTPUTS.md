@@ -49,6 +49,41 @@ Failed runs and old releases are never automatically removed. Dependency
 relocation snapshots original loader chains and requires unambiguous source
 resolution, unique source destinations and arm64 in every detected Mach-O.
 
+`scripts/package-macos.sh` keeps its default Nix/ad-hoc `release-macos` task
+and `dist/release-vVERSION` publication, along with existing Developer ID and
+notarization options. For a local ad-hoc preflight, use:
+
+```sh
+bash scripts/package-macos.sh --adhoc \
+  --preflight-task sprint-dec12-w8-release-preflight \
+  --app /absolute/cmake.noindex/FloatingBall.app \
+  --qt-prefix /absolute/Qt/6.x/macos
+```
+
+The task is one safe path component. Its output still comes from the shared
+`BuildPaths(task)` resolver and verified volume policy; publication is an atomic
+`dist/macos/release-vVERSION` pointer to a retained sibling run. This task flag
+rejects Developer ID and notarization options.
+Without the paired source flags the preflight continues to use the Nix build.
+The paired `--app`/`--qt-prefix` flags require `--preflight-task`, reject
+`--nix-out`, and perform no Nix resolution. Supply a clean CMake-built arm64
+app linked against that exact standalone Qt SDK; pre-deployed Qt frameworks or
+an app linked to another SDK fail the dependency-root check. The SDK must have
+an executable Mach-O `bin/macdeployqt`, arm64-capable QtCore framework, and
+the Cocoa and offscreen platform plugins (universal SDK binaries are supported).
+
+The matching SDK's `macdeployqt -no-codesign -no-strip -always-overwrite` stages
+Qt with Qt/DYLD environment overrides cleared. The existing relocator then
+prunes framework Headers, PrivateHeaders, Modules and debug/development files,
+preserving runtime framework links, Info.plist and privacy resources. Original
+dependency paths resolve before all non-system absolute rpaths (including
+external-volume task paths) are removed. Ad-hoc signing, standalone smoke test,
+DMG/ZIP creation and hashes follow the existing flow. The paired mode scans
+every final app file for raw `/nix/store/` references after relocation and again after
+signing/smoke testing. Any match fails; embedded strings are never patched.
+This command creates local artifacts only; it does not install, upload or
+notarize a preflight build. Failed preflight stages remain available for review.
+
 The isolated standard-library regression suite is `tests/test_package_security.py`.
 Set `FLOATINGBALL_SECURITY_TEST_TMPDIR` to an existing private scratch directory
 and run `python3 -B tests/test_package_security.py`. It mocks Mach-O/signature

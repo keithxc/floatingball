@@ -27,6 +27,9 @@ SimulatedScreen *MultiScreenFixture::add(QString name, QRect nativeGeometry, qre
     auto *s = new SimulatedScreen(std::move(name), nativeGeometry, dpr, reservedTop);
     outputs.append(s);
     QWindowSystemInterface::handleScreenAdded(s, outputs.size() == 1);
+    // Announce the work area as a platform geometry event. Qt 6.11.2 initially
+    // scales the available size but leaves its origin in native pixels.
+    s->change(nativeGeometry, reservedTop);
     return s;
 }
 

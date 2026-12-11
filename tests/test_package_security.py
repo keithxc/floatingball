@@ -110,6 +110,13 @@ class PackagingSecurityTests(unittest.TestCase):
                     self.portable(target=value)
                 run.assert_not_called()
 
+    def test_invalid_preflight_task_rejected_before_resolver(self):
+        for value in ('/absolute', '../parent', 'two/components', '.', '..'):
+            with self.subTest(value=value), mock.patch.object(paths.runpy, 'run_path') as run:
+                with self.assertRaises(ValueError):
+                    self.portable(task=value)
+                run.assert_not_called()
+
     def test_explicit_missing_resolver_fails_closed(self):
         with mock.patch.object(paths.platform, 'node', return_value='portable-ci'), \
                 mock.patch.dict(os.environ, {'MYGIT_BUILD_PATHS_RESOLVER': str(self.root / 'absent')}):
@@ -285,6 +292,182 @@ class PackagingSecurityTests(unittest.TestCase):
             self.assertEqual(result.returncode, 2)
             self.assertIn('conflicts', result.stderr)
 
+    def test_preflight_flags_fail_before_resolver_or_tools(self):
+        cases = [(['--app', '/source.app'], 'together'),
+                 (['--qt-prefix', '/sdk'], 'together'),
+                 (['--app', '/source.app', '--qt-prefix', '/sdk'], 'require'),
+                 (['--preflight-task', '../escape'], 'safe'),
+                 (['--preflight-task', '/absolute'], 'safe'),
+                 (['--preflight-task', 'local', '--sign'], 'conflicts'),
+                 (['--notarize', '--preflight-task', 'local'], 'conflicts'),
+                 (['--preflight-task', 'local', '--identity', 'fixture'], 'conflicts'),
+                 (['--preflight-task', 'local', '--app', '/source.app', '--qt-prefix', '/sdk',
+                   '--nix-out', '/nix/store/fixture'], 'conflict'),
+                 (['--app'], 'Missing value')]
+        env = dict(os.environ, FLOATINGBALL_SIGN_IDENTITY='', FLOATINGBALL_NOTARY_PROFILE='')
+        for options, message in cases:
+            with self.subTest(options=options):
+                result = subprocess.run([shutil.which('bash'), str(SCRIPTS / 'package-macos.sh'), *options],
+                                        env=env, capture_output=True, text=True)
+                self.assertEqual(result.returncode, 2, result.stderr)
+                self.assertIn(message, result.stderr)
+
+    def test_standalone_dispatch_never_resolves_nix_before_source_validation(self):
+        # Stop at the actual standalone validation dispatch. Stubbed resolver
+        # creates no directories and no tool other than read-only sed runs.
+        command = '''python3() {
+case "$*" in
+  *build_output_paths.py*) echo "export MYGIT_WORK_DIR='$UNIT_ROOT'; export MYGIT_DIST_DIR='$UNIT_ROOT'" ;;
+  *--validate-source*) echo SOURCE_VALIDATION >&2; return 42 ;;
+  *) cat >/dev/null ;;
+esac
+}; uname() { echo Darwin; }; nix() { echo UNEXPECTED_NIX >&2; return 88; };
+export -f python3 uname nix;
+exec "$BASH" "$1" --preflight-task fixture --app /source.app --qt-prefix /sdk'''
+        env = dict(os.environ, UNIT_ROOT=str(self.home), FLOATINGBALL_SIGN_IDENTITY='',
+                   FLOATINGBALL_NOTARY_PROFILE='')
+        result = subprocess.run([shutil.which('bash'), '-c', command, 'unit',
+                                 str(SCRIPTS / 'package-macos.sh')], env=env, capture_output=True, text=True)
+        self.assertEqual(result.returncode, 42, result.stderr)
+        self.assertIn('SOURCE_VALIDATION', result.stderr)
+        self.assertNotIn('UNEXPECTED_NIX', result.stderr)
+        self.assertEqual(list(self.home.iterdir()), [])
+
+    def test_raw_nix_audit_reads_resources_and_chunk_boundaries(self):
+        app = self.app()
+        resource = app / 'Contents/Resources/data'
+        resource.parent.mkdir()
+        for payload in (b'ordinary runtime metadata', b'/nix/store/fixture',
+                        b'x' * 65534 + b'/nix/store/chunk-boundary'):
+            resource.write_bytes(payload)
+            if b'/nix' in payload:
+                with self.assertRaisesRegex(RuntimeError, 'Raw Nix'):
+                    security.audit_no_nix(app)
+            else:
+                security.audit_no_nix(app)
+
+    def test_framework_development_pruning_preserves_runtime_metadata(self):
+        app = self.app()
+        framework = app / 'Contents/Frameworks/QtCore.framework'
+        runtime = self.image(framework / 'Versions/A/QtCore', bytes.fromhex('cafebabe'))
+        self.image(framework / 'Versions/A/QtCore_debug', bytes.fromhex('cafebabe'))
+        (framework / 'Versions/A/Headers').mkdir()
+        (framework / 'Versions/A/Headers/QtCore.h').write_text('development header')
+        resources = framework / 'Versions/A/Resources'
+        resources.mkdir()
+        (resources / 'Info.plist').write_text('runtime metadata')
+        (resources / 'PrivacyInfo.xcprivacy').write_text('runtime privacy manifest')
+        (framework / 'Versions/Current').symlink_to('A')
+        (framework / 'QtCore').symlink_to('Versions/Current/QtCore')
+        (framework / 'Headers').symlink_to('Versions/Current/Headers')
+        (framework / 'Resources').symlink_to('Versions/Current/Resources')
+        (framework / 'QtCore_debug').symlink_to('Versions/Current/QtCore_debug')
+        (framework / 'QtCore.prl').write_text('development paths')
+        relocate.prune_framework_development(app)
+        self.assertEqual(runtime.read_bytes()[:4], bytes.fromhex('cafebabe'))
+        self.assertFalse((framework / 'Headers').is_symlink())
+        self.assertFalse((framework / 'Versions/A/Headers').exists())
+        self.assertFalse((framework / 'QtCore_debug').is_symlink())
+        self.assertFalse((framework / 'Versions/A/QtCore_debug').exists())
+        self.assertFalse((framework / 'QtCore.prl').exists())
+        self.assertEqual((framework / 'Resources/Info.plist').read_text(), 'runtime metadata')
+        self.assertTrue((framework / 'Resources/PrivacyInfo.xcprivacy').is_file())
+        security.validate_bundle(app)
+
+    def test_standalone_prunes_frameworks_copied_by_relocator(self):
+        app = self.app()
+        executable = app / 'Contents/MacOS/FloatingBall'
+        source = self.image(self.root / 'sdk/QtCore.framework/Versions/A/QtCore')
+        framework = relocate.framework_root(source)
+        (framework / 'Versions/A/Headers').mkdir()
+        (framework / 'Versions/A/Headers/QObject.h').write_text('development')
+        resources = framework / 'Versions/A/Resources'
+        resources.mkdir()
+        (resources / 'Info.plist').write_text('runtime')
+        (resources / 'PrivacyInfo.xcprivacy').write_text('privacy')
+        self.image(framework / 'Versions/A/QtCore_debug')
+        metadata = {executable: (None, [str(source)], ['/Volumes/build/qt/lib']),
+                    source: (str(source), [], [])}
+        graph = {executable: {str(source): source}, source: {}}
+        def audit(final):
+            installed = final / 'Contents/Frameworks/QtCore.framework/Versions/A'
+            self.assertFalse((installed / 'Headers').exists())
+            self.assertFalse((installed / 'QtCore_debug').exists())
+            self.assertTrue((installed / 'Resources/Info.plist').is_file())
+            self.assertTrue((installed / 'Resources/PrivacyInfo.xcprivacy').is_file())
+        with mock.patch.object(relocate, 'dependency_graph', return_value=(metadata, graph)), \
+                mock.patch.object(relocate.subprocess, 'run'), \
+                mock.patch.object(relocate, 'audit_bundle', side_effect=audit) as final_audit, \
+                contextlib.redirect_stdout(io.StringIO()):
+            relocate.relocate_app(app, standalone=True)
+            final_audit.assert_called_once_with(app)
+
+    def test_absolute_rpath_policy_covers_external_task_paths(self):
+        for rpath in ('/Volumes/mm4_2t/task/qt/lib', '/Applications/Qt/lib', '/nix/store/qt/lib',
+                      '/opt/vendor/lib'):
+            self.assertTrue(relocate.stale_absolute_rpath(rpath))
+        for rpath in ('/usr/lib', '/usr/lib/swift', '/System/Library/Frameworks',
+                      '@loader_path/../Frameworks', '@executable_path/../Frameworks'):
+            self.assertFalse(relocate.stale_absolute_rpath(rpath))
+        app = self.app()
+        with mock.patch.object(relocate, 'image_dependencies', return_value=(None, [])), \
+                mock.patch.object(relocate, 'loader_rpaths', return_value=['/Volumes/task/qt/lib']), \
+                mock.patch.object(relocate.subprocess, 'run'):
+            with self.assertRaisesRegex(RuntimeError, 'host LC_RPATH'):
+                relocate.audit_bundle(app)
+
+    def standalone_inputs(self):
+        app = self.app()
+        sdk = self.root / 'official-qt/macos'
+        tool = self.image(sdk / 'bin/macdeployqt', bytes.fromhex('cafebabe'))
+        tool.chmod(0o700)
+        self.image(sdk / 'plugins/platforms/libqcocoa.dylib', bytes.fromhex('cafebabe'))
+        core = self.image(sdk / 'lib/QtCore.framework/Versions/A/QtCore', bytes.fromhex('cafebabe'))
+        (core.parents[2] / 'QtCore').symlink_to('Versions/A/QtCore')
+        return app, sdk, core
+
+    def test_standalone_sdk_matches_resolved_qt_roots(self):
+        app, sdk, core = self.standalone_inputs()
+        for source, accepted in ((core, True),
+                                 (self.image(self.root / 'other-qt/QtCore.framework/QtCore'), False)):
+            with self.subTest(source=source), \
+                    mock.patch.object(relocate, 'dependency_graph', return_value=({}, {source: {}})), \
+                    mock.patch.object(relocate.subprocess, 'run') as run, \
+                    mock.patch.object(relocate.subprocess, 'check_output', return_value='arm64\n'):
+                if accepted:
+                    relocate.validate_standalone_source(app, sdk)
+                    self.assertEqual(run.call_count, 4)
+                else:
+                    with self.assertRaisesRegex(ValueError, 'do not match'):
+                        relocate.validate_standalone_source(app, sdk)
+
+    def test_standalone_rejects_non_macho_sdk_and_non_arm64_app(self):
+        app, sdk, _ = self.standalone_inputs()
+        with mock.patch.object(relocate.subprocess, 'run'), \
+                mock.patch.object(relocate.subprocess, 'check_output', return_value='x86_64 arm64\n'):
+            with self.assertRaisesRegex(ValueError, 'clean arm64'):
+                relocate.validate_standalone_source(app, sdk)
+        (sdk / 'plugins/platforms/libqcocoa.dylib').write_text('not a plugin')
+        with mock.patch.object(relocate.subprocess, 'run'):
+            with self.assertRaisesRegex(ValueError, 'real Mach-O'):
+                relocate.validate_standalone_source(app, sdk)
+
+    def test_task_publication_uses_only_resolved_dist_macos(self):
+        fake = mock.Mock(paths={'dist': self.root / 'dist'}, verified_mount=self.mount)
+        candidate = self.root / 'dist/macos/run-one'
+        destination = self.root / 'dist/macos/release-v1'
+        with mock.patch.object(paths, 'BuildPaths', return_value=fake) as resolver, \
+                mock.patch.object(security, 'publish_release') as publish:
+            security.main(['publish', '--task', 'fixture', str(candidate), str(destination)])
+            resolver.assert_called_once_with('fixture')
+            publish.assert_called_once_with(candidate, destination, self.mount)
+            with self.assertRaisesRegex(ValueError, 'resolved release'):
+                security.main(['publish', '--task', 'fixture', str(self.home / 'run'), str(self.home / 'release')])
+        with mock.patch.object(paths, 'BuildPaths', return_value=fake), \
+                mock.patch.object(security, 'publish_release') as publish:
+            security.main(['publish', str(self.root / 'dist/run'), str(self.root / 'dist/release')])
+            self.assertEqual(publish.call_args.args[0].parent, self.root / 'dist')
+
     def test_resolver_failure_stops_with_inherited_roots(self):
         # Shell functions provide only benign failure responses. No resolver,
         # signing, Nix, app execution or network command can run in this test.
@@ -354,7 +537,7 @@ exec "$BASH" "$1"'''
         library = self.image(app / 'Contents/Frameworks/Example.dylib')
         dependencies = {executable: ['@rpath/Example.dylib'], library: []}
         identities = {executable: None, library: str(library)}
-        rpaths = {executable: ['@executable_path/../Frameworks'], library: []}
+        rpaths = {executable: ['@executable_path/../Frameworks', '/Volumes/task/qt/lib'], library: []}
         commands = []
         def run(command, **kwargs):
             commands.append(command)
@@ -379,6 +562,7 @@ exec "$BASH" "$1"'''
             relocate.relocate_app(app)
         self.assertEqual(dependencies[executable], ['@loader_path/../Frameworks/Example.dylib'])
         self.assertEqual(identities[library], '@rpath/Example.dylib')
+        self.assertEqual(rpaths[executable], ['@executable_path/../Frameworks'])
         self.assertEqual(sum(c[0] == 'lipo' for c in commands), 4)
 
     def test_release_pointer_replacement_retains_previous(self):
