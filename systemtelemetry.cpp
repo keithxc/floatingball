@@ -20,6 +20,12 @@
 namespace SystemTelemetry {
 
 namespace {
+#ifdef Q_OS_MACOS
+struct HostPort {
+    const mach_port_t value = mach_host_self();
+    ~HostPort() { if (value != MACH_PORT_NULL) mach_port_deallocate(mach_task_self(), value); }
+};
+#endif
 constexpr double kGiB = 1024.0 * 1024.0 * 1024.0;
 constexpr double kCpuEmaAlpha = 0.45;
 } // namespace
@@ -120,12 +126,12 @@ bool Sampler::readCpuRaw(int *percentOut)
 {
     if (!percentOut) return false;
     CpuTickSnapshot now;
-    int logicalCpus = 1;
 
 #ifdef Q_OS_MACOS
+    const HostPort host;
     host_cpu_load_info_data_t cpuInfo{};
     mach_msg_type_number_t count = HOST_CPU_LOAD_INFO_COUNT;
-    if (host_statistics(mach_host_self(), HOST_CPU_LOAD_INFO,
+    if (host_statistics(host.value, HOST_CPU_LOAD_INFO,
                         reinterpret_cast<host_info_t>(&cpuInfo), &count) == KERN_SUCCESS) {
         const quint64 active = static_cast<quint64>(cpuInfo.cpu_ticks[CPU_STATE_USER]) +
                                static_cast<quint64>(cpuInfo.cpu_ticks[CPU_STATE_SYSTEM]) +
@@ -135,17 +141,11 @@ bool Sampler::readCpuRaw(int *percentOut)
         now.total = active + idle;
         now.valid = (now.total > 0);
     }
-    int ncpu = 0;
-    size_t sz = sizeof(ncpu);
-    if (sysctlbyname("hw.logicalcpu", &ncpu, &sz, nullptr, 0) == 0 && ncpu > 0)
-        logicalCpus = ncpu;
 #elif defined(Q_OS_LINUX)
     QFile f(QStringLiteral("/proc/stat"));
     if (f.open(QIODevice::ReadOnly)) {
         now = parseLinuxProcStatLine(f.readLine());
     }
-    const long ncpu = ::sysconf(_SC_NPROCESSORS_ONLN);
-    if (ncpu > 0) logicalCpus = static_cast<int>(ncpu);
 #endif
 
     if (!now.valid) return false;
@@ -159,15 +159,7 @@ bool Sampler::readCpuRaw(int *percentOut)
     }
 
     m_prevCpu = now;
-#if defined(Q_OS_MACOS) || defined(Q_OS_LINUX)
-    double load[1]{};
-    if (getloadavg(load, 1) == 1 && logicalCpus > 0) {
-        *percentOut = qBound(0, qRound(load[0] * 100.0 / static_cast<double>(logicalCpus)), 100);
-        return true;
-    }
-#endif
-    *percentOut = 0;
-    return true;
+    return false; // Baseline/reset samples are not CPU utilization.
 }
 
 bool Sampler::readMemory(int *percentOut, double *usedGiBOut, double *totalGiBOut) const
@@ -177,12 +169,13 @@ bool Sampler::readMemory(int *percentOut, double *usedGiBOut, double *totalGiBOu
     size_t sz = sizeof(totalBytes);
     if (sysctlbyname("hw.memsize", &totalBytes, &sz, nullptr, 0) != 0 || totalBytes == 0)
         return false;
+    const HostPort host;
     vm_size_t pageSize = 0;
-    if (host_page_size(mach_host_self(), &pageSize) != KERN_SUCCESS || pageSize == 0)
+    if (host_page_size(host.value, &pageSize) != KERN_SUCCESS || pageSize == 0)
         return false;
     vm_statistics64_data_t vm{};
     mach_msg_type_number_t count = HOST_VM_INFO64_COUNT;
-    if (host_statistics64(mach_host_self(), HOST_VM_INFO64,
+    if (host_statistics64(host.value, HOST_VM_INFO64,
                           reinterpret_cast<host_info64_t>(&vm), &count) != KERN_SUCCESS)
         return false;
     return computeMacMemoryUsage(totalBytes, static_cast<quint64>(pageSize),
@@ -210,8 +203,9 @@ bool Sampler::readDisk(int *percentOut, double *usedGiBOut, double *totalGiBOut)
     if (!storage.isValid() || storage.bytesTotal() <= 0) storage = QStorageInfo::root();
     if (!storage.isValid() || storage.bytesTotal() <= 0) return false;
     const qint64 total = storage.bytesTotal();
-    const qint64 avail = qMax<qint64>(0, storage.bytesAvailable());
-    const qint64 used = qMax<qint64>(0, total - avail);
+    const qint64 free = storage.bytesFree();
+    if (free < 0 || free > total) return false;
+    const qint64 used = total - free;
     const double totalGiB = static_cast<double>(total) / kGiB;
     const double usedGiB = static_cast<double>(used) / kGiB;
     const int pct = qBound(0, qRound(static_cast<double>(used) * 100.0 / static_cast<double>(total)), 100);
@@ -240,11 +234,12 @@ Sample Sampler::sample()
         out.memoryTotalGiB = totalGiB;
     }
     // Refresh disk statfs every ~25s (every 10 samples) to stay virtually zero-cost.
-    if (!m_hasDiskCache || (m_diskPollTick++ % 10) == 0) {
+    m_diskPollTick = (m_diskPollTick + 1) % 10;
+    if (!m_hasDiskCache || m_diskPollTick == 0) {
         int diskPct = 0;
         double dUsed = 0.0, dTotal = 0.0;
-        if (readDisk(&diskPct, &dUsed, &dTotal)) {
-            m_hasDiskCache = true;
+        m_hasDiskCache = readDisk(&diskPct, &dUsed, &dTotal);
+        if (m_hasDiskCache) {
             m_cachedDiskPct = diskPct;
             m_cachedDiskUsedGiB = dUsed;
             m_cachedDiskTotalGiB = dTotal;
@@ -279,7 +274,7 @@ QString openSystemMonitor()
 #ifdef Q_OS_MACOS
     if (QProcess::startDetached(QStringLiteral("/usr/bin/open"),
                                 {QStringLiteral("-a"), QStringLiteral("Activity Monitor")})) {
-        return QStringLiteral("✓ 已打开活动监视器");
+        return QStringLiteral("✓ 已请求打开活动监视器");
     }
     return QStringLiteral("无法打开活动监视器");
 #elif defined(Q_OS_LINUX)

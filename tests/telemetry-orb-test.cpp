@@ -18,6 +18,8 @@
 #include <QSystemTrayIcon>
 #include <QTabWidget>
 #include <QTimer>
+#include <QDeadlineTimer>
+#include <QThread>
 #include <QToolButton>
 #include <QtMath>
 #include <cstdio>
@@ -112,10 +114,15 @@ int main(int argc, char **argv)
     {
         SystemTelemetry::Sampler sampler;
         const auto sample1 = sampler.sample();
-        const auto sample2 = sampler.sample();
-        check(sample1.cpuAvailable && sample1.cpuPercent >= 0 && sample1.cpuPercent <= 100 &&
-                  sample2.cpuAvailable && sample2.cpuPercent >= 0 && sample2.cpuPercent <= 100,
-              "native SystemTelemetry::Sampler reads valid CPU load on current host");
+        check(!sample1.cpuAvailable, "first CPU tick reading establishes the sampling baseline");
+        SystemTelemetry::Sample sample2;
+        QDeadlineTimer deadline(2000);
+        do {
+            QThread::msleep(20);
+            sample2 = sampler.sample();
+        } while (!sample2.cpuAvailable && !deadline.hasExpired());
+        check(sample2.cpuAvailable && sample2.cpuPercent >= 0 && sample2.cpuPercent <= 100,
+              "native SystemTelemetry::Sampler calculates CPU usage between readings");
         check(sample1.memoryAvailable && sample1.memoryTotalGiB > 0.5 &&
                   sample1.memoryUsedGiB >= 0.0 && sample1.memoryUsedGiB <= sample1.memoryTotalGiB + 0.01 &&
                   sample1.memoryPercent >= 0 && sample1.memoryPercent <= 100,
