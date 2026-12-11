@@ -73,6 +73,7 @@ set(FLOATINGBALL_CORE_SOURCES
 
 qt_add_executable(FloatingBall MANUAL_FINALIZATION
     main.cpp
+    singleinstance.cpp
     ${FLOATINGBALL_CORE_SOURCES}
     ${TS_FILES}
 )
@@ -195,6 +196,11 @@ qt_finalize_executable(FloatingBall)
 option(FLOATINGBALL_BUILD_TESTS "Build touch radial, control center, launcher and platform checks" OFF)
 if(FLOATINGBALL_BUILD_TESTS)
     enable_testing()
+
+    add_executable(floatingball-instance-test tests/instance-test.cpp singleinstance.cpp)
+    target_include_directories(floatingball-instance-test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+    target_link_libraries(floatingball-instance-test PRIVATE Qt6::Network)
+    add_test(NAME single-instance-ipc COMMAND floatingball-instance-test)
 
     add_executable(floatingball-touch-ux-test
         tests/touch-ux-test.cpp

@@ -2,61 +2,15 @@
 #include "clipboardbubble.h"
 #include "panelbackdrop.h"
 #include "quickdeck.h"
+#include "singleinstance.h"
 
 #include <QApplication>
 #include <QCommandLineParser>
-#include <QDir>
-#include <QFile>
 #include <QIcon>
-#include <QLocalServer>
-#include <QLocalSocket>
 #include <QLocale>
 #include <QLoggingCategory>
-#include <QStandardPaths>
 #include <QTimer>
 #include <QTranslator>
-#ifdef Q_OS_UNIX
-#include <unistd.h>
-#endif
-
-namespace {
-
-QString singleInstanceServerName()
-{
-#ifdef Q_OS_MACOS
-    const QString dir = QDir::homePath() + QStringLiteral("/Library/Caches/dev.floatingball.FloatingBall");
-    QDir().mkpath(dir);
-    const QString path = dir + QStringLiteral("/instance.sock");
-    if (path.toUtf8().size() < 100) return path;
-    return QStringLiteral("/tmp/floatingball-%1.sock").arg(static_cast<qlonglong>(::getuid()));
-#elif defined(Q_OS_UNIX)
-    QString dir = QStandardPaths::writableLocation(QStandardPaths::RuntimeLocation);
-    if (dir.isEmpty()) dir = QStandardPaths::writableLocation(QStandardPaths::CacheLocation);
-    if (!dir.isEmpty()) {
-        QDir().mkpath(dir);
-        const QString path = dir + QStringLiteral("/floatingball.sock");
-        if (path.toUtf8().size() < 100) return path;
-    }
-    return QStringLiteral("/tmp/floatingball-%1.sock").arg(static_cast<qlonglong>(::getuid()));
-#else
-    return QStringLiteral("dev.floatingball.FloatingBall.instance");
-#endif
-}
-
-bool forwardToRunningInstance(const QString &serverName, const QByteArray &command)
-{
-    QLocalSocket probe;
-    probe.connectToServer(serverName, QIODevice::ReadWrite);
-    if (!probe.waitForConnected(250)) return false;
-    probe.write(command + '\n');
-    probe.flush();
-    probe.waitForBytesWritten(250);
-    probe.waitForReadyRead(400);
-    probe.disconnectFromServer();
-    return true;
-}
-
-} // namespace
 
 int main(int argc, char *argv[])
 {
@@ -108,17 +62,13 @@ int main(int argc, char *argv[])
 
     const bool singleInstance = !parser.isSet(newInstanceOption) &&
                                 qEnvironmentVariableIsEmpty("FLOATINGBALL_ALLOW_MULTI_INSTANCE");
-    const QString serverName = singleInstance ? singleInstanceServerName() : QString();
-    if (singleInstance && forwardToRunningInstance(serverName, launchCmd)) {
-        return 0;
-    }
-
-    QLocalServer instanceServer;
+    SingleInstance instance;
     if (singleInstance) {
-        instanceServer.setSocketOptions(QLocalServer::UserAccessOption);
-        if (!instanceServer.listen(serverName)) {
-            QLocalServer::removeServer(serverName);
-            instanceServer.listen(serverName);
+        const auto result = instance.start(SingleInstance::defaultEndpoint(), launchCmd);
+        if (result == SingleInstance::Result::Forwarded) return 0;
+        if (result == SingleInstance::Result::Failed) {
+            qCritical("Could not establish a private FloatingBall instance or confirm command delivery.");
+            return 1;
         }
     }
 
@@ -142,28 +92,7 @@ int main(int argc, char *argv[])
         }
     };
 
-    if (singleInstance && instanceServer.isListening()) {
-        QObject::connect(&instanceServer, &QLocalServer::newConnection, &w, [&instanceServer, dispatchCommand] {
-            while (QLocalSocket *client = instanceServer.nextPendingConnection()) {
-                auto handleRead = [client, dispatchCommand]() {
-                    if (client->property("fbHandled").toBool()) return;
-                    client->setProperty("fbHandled", true);
-                    const QByteArray cmd = client->readAll().trimmed();
-                    client->write("ok\n");
-                    client->flush();
-                    client->disconnectFromServer();
-                    dispatchCommand(cmd);
-                };
-                QObject::connect(client, &QLocalSocket::readyRead, client, handleRead);
-                QObject::connect(client, &QLocalSocket::disconnected, client, &QObject::deleteLater);
-                if (client->bytesAvailable() > 0) handleRead();
-            }
-        });
-        QObject::connect(&a, &QCoreApplication::aboutToQuit, [&instanceServer, serverName] {
-            instanceServer.close();
-            QLocalServer::removeServer(serverName);
-        });
-    }
+    if (singleInstance) instance.receive(&w, dispatchCommand);
 
     if (launchCmd != "show") {
         QTimer::singleShot(0, &w, [dispatchCommand, launchCmd] { dispatchCommand(launchCmd); });
