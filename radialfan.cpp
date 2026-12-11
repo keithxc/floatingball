@@ -82,18 +82,17 @@ void RadialFanOverlay::drillInto(const QString &key, const QString &title, const
 {
     if (!m_owner) return;
     cancelTrayDwell();
-    QScreen *screen = m_owner->assignedScreen();
-    if (!screen || !QGuiApplication::screens().contains(screen))
-        screen = QGuiApplication::screenAt(m_ballCenterGlobal.toPoint());
-    if (!screen) screen = QGuiApplication::primaryScreen();
+    QScreen *screen = m_owner->placementScreen();
     const QRect bounds = screen ? screen->availableGeometry() : geometry();
 
     const QPointF prevCenter = m_drillStack.isEmpty() ? m_ballCenterGlobal : m_drillStack.last().centerGlobal;
     // Clamp new center cleanly inside screen bounds so the full single ring fits comfortably!
     const qreal margin = 128.0 * m_owner->screenScale();
+    const qreal marginX = qMin(margin, (bounds.width() - 1) * 0.5);
+    const qreal marginY = qMin(margin, (bounds.height() - 1) * 0.5);
     const QPointF newCenter(
-        qBound(bounds.left() + margin, hubPos.x(), bounds.right() - margin),
-        qBound(bounds.top() + margin, hubPos.y(), bounds.bottom() - margin));
+        qBound(bounds.left() + marginX, hubPos.x(), bounds.right() - marginX),
+        qBound(bounds.top() + marginY, hubPos.y(), bounds.bottom() - marginY));
 
     // Place amber ← backtrack orb a crisp ~104px back toward prevCenter (clamped in-screen)
     QPointF backVec = prevCenter - newCenter;

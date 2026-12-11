@@ -167,6 +167,7 @@ private:
 
     // Unified pointer/touch state machine (Xiaomi Mi 5 + fooView fusion)
     friend class RadialFanOverlay;
+    friend class MultiScreenTestPeer;
     QPointF pointerGlobalPos(const QPointF &localPos, const QPointF &eventGlobalPos) const;
     void beginPointerInteraction(const QPointF &globalPos, Qt::KeyboardModifiers modifiers);
     void updatePointerInteraction(const QPointF &globalPos);
@@ -193,6 +194,8 @@ private:
     void watchScreen(QScreen *screen);
     void scheduleScreenAdaptation();
     void scheduleOutputRecovery(int delayMs = 80, bool scheduleSettle = true);
+    QScreen *placementScreen() const;
+    void dragToScreen(const QPointF &globalPos);
     void adaptToScreen();
     void recoverVisibleAfterOutputChange();
     void fitToScreen(const QRect &bounds, const QSize &screenSize = QSize());

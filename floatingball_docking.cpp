@@ -1,4 +1,5 @@
 #include "floatingball.h"
+#include "screengeometry_p.h"
 #include <QGuiApplication>
 #include <QMoveEvent>
 #include <QPainterPath>
@@ -57,11 +58,7 @@ void FloatingBall::snapToEdge(bool animate)
         if (!m_snapEnabled) m_dockSide = DockFree;
         return;
     }
-    QScreen *display = (m_multiScreenEnabled && m_assignedScreen && QGuiApplication::screens().size() > 1 &&
-                        QGuiApplication::screens().contains(m_assignedScreen))
-        ? m_assignedScreen.data()
-        : QGuiApplication::screenAt(geometry().center());
-    if (!display) display = screen();
+    QScreen *display = placementScreen();
     if (!display) return;
     const QRect bounds = display->availableGeometry();
     const int d = qMax(width(), height());
@@ -77,29 +74,29 @@ void FloatingBall::snapToEdge(bool animate)
     QRect targetRect;
     if (minDist == dTop) {
         m_dockSide = DockTop;
-        const int minX = bounds.left() + 8;
-        const int maxX = qMax(minX, bounds.right() - d - 8);
+        const auto span = ScreenGeometry::span(bounds.left(), bounds.width(), d);
+        const int minX = span.first, maxX = span.second;
         const int clampedX = qBound(minX, x(), maxX);
         m_verticalFraction = (maxX > minX) ? double(clampedX - minX) / double(maxX - minX) : 0.85;
         targetRect = QRect(clampedX, bounds.top(), d, d);
     } else if (minDist == dBottom) {
         m_dockSide = DockBottom;
-        const int minX = bounds.left() + 8;
-        const int maxX = qMax(minX, bounds.right() - d - 8);
+        const auto span = ScreenGeometry::span(bounds.left(), bounds.width(), d);
+        const int minX = span.first, maxX = span.second;
         const int clampedX = qBound(minX, x(), maxX);
         m_verticalFraction = (maxX > minX) ? double(clampedX - minX) / double(maxX - minX) : 0.50;
         targetRect = QRect(clampedX, bounds.bottom() - d + 1, d, d);
     } else if (minDist == dLeft) {
         m_dockSide = DockLeft;
-        const int minY = bounds.top() + 8;
-        const int maxY = qMax(minY, bounds.bottom() - d - 8);
+        const auto span = ScreenGeometry::span(bounds.top(), bounds.height(), d);
+        const int minY = span.first, maxY = span.second;
         const int clampedY = qBound(minY, y(), maxY);
         m_verticalFraction = (maxY > minY) ? double(clampedY - minY) / double(maxY - minY) : 0.58;
         targetRect = QRect(bounds.left(), clampedY, d, d);
     } else {
         m_dockSide = DockRight;
-        const int minY = bounds.top() + 8;
-        const int maxY = qMax(minY, bounds.bottom() - d - 8);
+        const auto span = ScreenGeometry::span(bounds.top(), bounds.height(), d);
+        const int minY = span.first, maxY = span.second;
         const int clampedY = qBound(minY, y(), maxY);
         m_verticalFraction = (maxY > minY) ? double(clampedY - minY) / double(maxY - minY) : 0.58;
         targetRect = QRect(bounds.right() - d + 1, clampedY, d, d);
@@ -128,8 +125,11 @@ void FloatingBall::tuckToEdgeCapsule(bool manual, bool animate)
     const int d = qMax(m_expandedDockGeometry.width(), m_expandedDockGeometry.height());
     // Supplement Edge Capsule morph: slim vertical capsule on Left/Right edges (~26x84),
     // slim horizontal capsule on Top/Bottom edges (~84x26).
-    const int capThick = qBound(24, qRound(d * 0.44), 30);
-    const int capLen = qBound(74, qRound(d * 1.38), 102);
+    const bool horizontal = m_dockSide == DockTop || m_dockSide == DockBottom;
+    const int capThick = qMin(qBound(24, qRound(d * 0.44), 30),
+                              horizontal ? bounds.height() : bounds.width());
+    const int capLen = qMin(qBound(74, qRound(d * 1.38), 102),
+                            horizontal ? bounds.width() : bounds.height());
 
     QRect target;
     if (m_dockSide == DockTop) {
@@ -150,6 +150,7 @@ void FloatingBall::tuckToEdgeCapsule(bool manual, bool animate)
         target = QRect(bounds.right() - capThick + 1, y, capThick, capLen);
     }
 
+    target.moveTopLeft(ScreenGeometry::clamp(target.topLeft(), target.size(), bounds));
     applyGeometry(target, animate);
     update();
 }

@@ -1,5 +1,6 @@
 #include "floatingball.h"
 #include "floatingwindow.h"
+#include "screengeometry_p.h"
 #include <QCloseEvent>
 #include <QGuiApplication>
 #include <QScopedValueRollback>
@@ -197,21 +198,60 @@ void FloatingBall::scheduleOutputRecovery(int delayMs, bool scheduleSettle)
     }
 }
 
+QScreen *FloatingBall::placementScreen() const
+{
+    const auto screens = QGuiApplication::screens();
+    auto usable = [&screens](QScreen *s) {
+        return screens.contains(s) && FloatingWindow::isValidScreen(s);
+    };
+    if (m_multiScreenEnabled && usable(m_assignedScreen)) return m_assignedScreen;
+    if (usable(m_currentScreen)) return m_currentScreen;
+    if (QScreen *at = QGuiApplication::screenAt(anchorCenterGlobal().toPoint())) {
+        if (usable(at)) return at;
+    }
+    if (usable(QGuiApplication::primaryScreen())) return QGuiApplication::primaryScreen();
+    for (QScreen *s : screens) if (usable(s)) return s;
+    return nullptr;
+}
+
+void FloatingBall::dragToScreen(const QPointF &globalPos)
+{
+    QScreen *display = placementScreen();
+    if (!m_multiScreenEnabled) {
+        // A gap is not a monitor: keep the last live output until the finger
+        // actually enters another one. Per-screen replicas always stay pinned.
+        QScreen *at = QGuiApplication::screenAt(globalPos.toPoint());
+        if (FloatingWindow::isValidScreen(at)) display = at;
+    }
+    if (!display) return;
+    const QRect bounds = display->availableGeometry();
+    const qreal nextScale = ScreenGeometry::scale(display->geometry().size());
+    const int d = ScreenGeometry::diameter(m_preferredDiameter, nextScale, bounds);
+    if (width() > 0 && height() > 0) {
+        m_dragOffset = QPointF(m_dragOffset.x() * d / width(), m_dragOffset.y() * d / height());
+    }
+    m_screenScale = nextScale;
+    m_screenBounds = bounds;
+    m_currentScreen = display;
+    if (!m_multiScreenEnabled) {
+        m_assignedScreen = display;
+        setProperty("floatingballAssignedScreen", QVariant::fromValue(display));
+    }
+    const QPoint target = ScreenGeometry::clamp((globalPos - m_dragOffset).toPoint(), QSize(d, d), bounds);
+    const QScopedValueRollback<bool> guard(m_adaptingScreen, true);
+    if (!m_multiScreenEnabled && windowHandle() && windowHandle()->screen() != display)
+        windowHandle()->setScreen(display);
+    applyGeometry(QRect(target, QSize(d, d)), false);
+    m_expandedDockGeometry = geometry();
+}
+
 void FloatingBall::adaptToScreen()
 {
-    QScreen *display = (m_multiScreenEnabled && m_assignedScreen &&
-                        QGuiApplication::screens().contains(m_assignedScreen) &&
-                        FloatingWindow::isValidScreen(m_assignedScreen))
-        ? m_assignedScreen.data()
-        : m_currentScreen.data();
-    if (!display || !QGuiApplication::screens().contains(display) || !FloatingWindow::isValidScreen(display))
-        display = QGuiApplication::primaryScreen();
-    if (!FloatingWindow::isValidScreen(display)) {
-        display = nullptr;
-        for (QScreen *cand : QGuiApplication::screens()) {
-            if (FloatingWindow::isValidScreen(cand)) { display = cand; break; }
-        }
+    if (m_gestureMode == GestureMoveBall) {
+        dragToScreen(m_lastGlobalPos);
+        return;
     }
+    QScreen *display = placementScreen();
     if (!display) return;
     m_currentScreen = display;
     if (m_multiScreenEnabled && !m_assignedScreen) m_assignedScreen = display;
@@ -241,6 +281,7 @@ void FloatingBall::recoverVisibleAfterOutputChange()
         QScreen *prim = QGuiApplication::primaryScreen();
         m_assignedScreen = FloatingWindow::isValidScreen(prim) ? prim : screens.first();
         setProperty("floatingballAssignedScreen", QVariant::fromValue(m_assignedScreen.data()));
+        m_currentScreen = m_assignedScreen;
         loadScreenPlacement();
     }
 
@@ -300,35 +341,35 @@ void FloatingBall::fitToScreen(const QRect &bounds, const QSize &screenSize)
 
     m_screenBounds = bounds;
     const QSize logicalSize = screenSize.isEmpty() ? bounds.size() : screenSize;
-    m_screenScale = qBound(0.6, qMin(logicalSize.width() / 1280.0, logicalSize.height() / 800.0), 1.0);
-    const int diameter = qBound(kMinDiameter, qRound(m_preferredDiameter * m_screenScale),
-                                qMin(bounds.width(), bounds.height()));
+    m_screenScale = ScreenGeometry::scale(logicalSize);
+    const int diameter = ScreenGeometry::diameter(m_preferredDiameter, m_screenScale, bounds);
 
     QPoint targetPos;
     if (m_snapEnabled && m_dockSide != DockFree) {
         if (m_dockSide == DockTop || m_dockSide == DockBottom) {
-            const int minX = bounds.left() + 8;
-            const int maxX = qMax(minX, bounds.right() - diameter - 8);
+            const auto span = ScreenGeometry::span(bounds.left(), bounds.width(), diameter);
+            const int minX = span.first, maxX = span.second;
             const int x = minX + qRound(m_verticalFraction * (maxX - minX));
             const int y = (m_dockSide == DockTop) ? bounds.top() : (bounds.bottom() - diameter + 1);
             targetPos = QPoint(x, y);
         } else {
-            const int minY = bounds.top() + 8;
-            const int maxY = qMax(minY, bounds.bottom() - diameter - 8);
+            const auto span = ScreenGeometry::span(bounds.top(), bounds.height(), diameter);
+            const int minY = span.first, maxY = span.second;
             const int y = minY + qRound(m_verticalFraction * (maxY - minY));
             const int x = (m_dockSide == DockLeft) ? bounds.left() : (bounds.right() - diameter + 1);
             targetPos = QPoint(x, y);
         }
     } else {
         const QPointF c = QRectF(geometry()).center();
-        targetPos = QPoint(qBound(bounds.left(), qRound(c.x() - diameter * 0.5), bounds.right() - diameter + 1),
-                           qBound(bounds.top(), qRound(c.y() - diameter * 0.5), bounds.bottom() - diameter + 1));
+        targetPos = ScreenGeometry::clamp(QPoint(qRound(c.x() - diameter * 0.5),
+                                                  qRound(c.y() - diameter * 0.5)),
+                                              QSize(diameter, diameter), bounds);
     }
 
     applyGeometry(QRect(targetPos, QSize(diameter, diameter)), false);
     m_expandedDockGeometry = geometry();
     if (m_orbitVisible && m_fanOverlay) m_fanOverlay->syncProgress(m_orbitProgress);
-    if (wasTucked) collapseToEdge();
+    if (wasTucked) tuckToEdgeCapsule(m_manualTucked, false);
 }
 
 void FloatingBall::showEvent(QShowEvent *event)

@@ -178,13 +178,7 @@ void FloatingBall::updatePointerInteraction(const QPointF &globalPos)
     }
 
     if (m_gestureMode == GestureMoveBall) {
-        QPoint target = (globalPos - m_dragOffset).toPoint();
-        if (m_multiScreenEnabled && m_assignedScreen && QGuiApplication::screens().size() > 1) {
-            const QRect b = m_assignedScreen->availableGeometry();
-            target.setX(qBound(b.left(), target.x(), qMax(b.left(), b.right() - width() + 1)));
-            target.setY(qBound(b.top(), target.y(), qMax(b.top(), b.bottom() - height() + 1)));
-        }
-        move(target);
+        dragToScreen(globalPos);
         return;
     }
 
@@ -319,6 +313,7 @@ void FloatingBall::endPointerInteraction(const QPointF &globalPos)
     }
 
     if (finishedMode == GestureMoveBall) {
+        dragToScreen(globalPos);
         snapToEdge(true);
         savePreferences();
         refreshBallOpacity();

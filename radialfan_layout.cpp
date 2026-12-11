@@ -15,10 +15,7 @@ void RadialFanOverlay::recomputeFanLayout()
     if (!m_owner) return;
 
     m_ballCenterGlobal = m_owner->anchorCenterGlobal();
-    QScreen *screen = m_owner->assignedScreen();
-    if (!screen || !QGuiApplication::screens().contains(screen))
-        screen = QGuiApplication::screenAt(m_ballCenterGlobal.toPoint());
-    if (!screen) screen = QGuiApplication::primaryScreen();
+    QScreen *screen = m_owner->placementScreen();
     if (!screen) return;
     setProperty("floatingballAssignedScreen", QVariant::fromValue(screen));
 

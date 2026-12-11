@@ -18,5 +18,6 @@ Updated: 2026-12-02. Reason: published standalone Developer ID signed & Apple no
 
 - [x] Windows backend for non-activating HWNDs, navigation and window chords through `SendInput`, and volume and mute on the default Core Audio endpoint.
 - [ ] Verify non-activation, shortcut delivery and endpoint changes in an interactive Windows 11 session.
+- [x] Offscreen CTest coverage for touch handoff, per-screen replicas, docking and radial fan hit testing at 1×, 1.5× and 2×, including display removal and reconnection.
 - [ ] Live multi-monitor mixed-DPI touchscreen drag acceptance across macOS, KDE Wayland, and Windows 11.
 - [x] Settings stores independent executable paths and literal argument lists for screenshots and recordings, with per-action reset and native fallback.
