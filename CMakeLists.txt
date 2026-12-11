@@ -241,6 +241,18 @@ if(FLOATINGBALL_BUILD_TESTS)
     endfunction()
 
     floatingball_add_check(adaptive-primitives tests/adaptive-primitives-test.cpp)
+    set(adaptive_test_dir "${CMAKE_CURRENT_BINARY_DIR}/adaptive-ui-data")
+    floatingball_add_check(adaptive-ui-zero-clip tests/adaptive-ui-guard-test.cpp "${adaptive_test_dir}" --dpi 1)
+    target_sources(floatingball-adaptive-ui-zero-clip-test PRIVATE tests/adaptive-ui-audit.cpp)
+    set_tests_properties(adaptive-ui-zero-clip PROPERTIES TIMEOUT 180
+        ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_SCALE_FACTOR=1")
+    foreach(scale IN ITEMS 1.5 2)
+        add_test(NAME adaptive-ui-zero-clip-dpr-${scale}
+            COMMAND floatingball-adaptive-ui-zero-clip-test "${adaptive_test_dir}" --dpi ${scale})
+        set_tests_properties(adaptive-ui-zero-clip-dpr-${scale} PROPERTIES TIMEOUT 180
+            ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_SCALE_FACTOR=${scale}")
+    endforeach()
+
     floatingball_add_check(panel-security tests/panel-security-test.cpp)
     floatingball_add_check(helper-security tests/helper-security-test.cpp)
     floatingball_add_check(dock-security tests/dock-security-test.cpp)
