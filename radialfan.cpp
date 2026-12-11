@@ -3,6 +3,7 @@
 #include <QGuiApplication>
 #include <QLineF>
 #include <QTimer>
+#include <algorithm>
 #include <cmath>
 
 RadialFanOverlay::RadialFanOverlay(FloatingBall *owner)
@@ -29,12 +30,18 @@ RadialFanOverlay::RadialFanOverlay(FloatingBall *owner)
         if (m_pendingTrayDwell.service.isEmpty() || m_pendingTrayDwell.menuPath.isEmpty()) return;
         if (!m_drillStack.isEmpty() && m_drillStack.last().key == QLatin1String("tray_menu")) return;
         const TrayItemInfo targetTray = m_pendingTrayDwell;
-        const QPointF targetPos = m_pendingTrayPos;
+        const quint64 request = m_trayDwellRevision;
         QPointer<RadialFanOverlay> self(this);
-        m_owner->statusMonitor()->fetchTrayMenuEntries(targetTray, [self, targetTray, targetPos](const QList<TrayMenuEntry> &entries) {
-            if (!self || entries.isEmpty()) return;
+        m_owner->statusMonitor()->fetchTrayMenuEntries(targetTray, [self, targetTray, request](const QList<TrayMenuEntry> &entries) {
+            if (!self || self->m_trayDwellRevision != request || entries.isEmpty()) return;
             if (self->m_mode != FlickFanMode && self->m_mode != TapFanMode) return;
-            if (!self->m_drillStack.isEmpty() && self->m_drillStack.last().key == QLatin1String("tray_menu")) return;
+            if (self->m_drillStack.isEmpty() || self->m_drillStack.last().key != QLatin1String("tray")) return;
+            auto slot = std::find_if(self->m_slots.cbegin(), self->m_slots.cend(), [&](const RadialSlotItem &s) {
+                return s.kind == RadialSlotItem::TraySlot && s.trayItem.service == targetTray.service &&
+                       s.trayItem.objectPath == targetTray.objectPath && s.trayItem.menuPath == targetTray.menuPath;
+            });
+            if (slot == self->m_slots.cend()) return;
+            const QPointF targetPos = slot->centerGlobal;
             self->drillInto(QStringLiteral("tray_menu"), targetTray.title.left(6), QColor("#66d9ff"), targetPos, targetTray);
             if (!self->m_drillStack.isEmpty()) {
                 self->m_drillStack.last().trayMenuItems = entries;
@@ -44,6 +51,13 @@ RadialFanOverlay::RadialFanOverlay(FloatingBall *owner)
             }
         });
     });
+}
+
+void RadialFanOverlay::cancelTrayDwell()
+{
+    m_trayDwellTimer->stop();
+    m_pendingTrayDwell = {};
+    ++m_trayDwellRevision;
 }
 
 QList<QRectF> RadialFanOverlay::slotGlobalRects() const
@@ -67,7 +81,7 @@ void RadialFanOverlay::drillInto(const QString &key, const QString &title, const
                                  const QPointF &hubPos, const TrayItemInfo &traySource)
 {
     if (!m_owner) return;
-    if (m_trayDwellTimer) m_trayDwellTimer->stop();
+    cancelTrayDwell();
     QScreen *screen = m_owner->assignedScreen();
     if (!screen || !QGuiApplication::screens().contains(screen))
         screen = QGuiApplication::screenAt(m_ballCenterGlobal.toPoint());
@@ -113,7 +127,7 @@ void RadialFanOverlay::drillInto(const QString &key, const QString &title, const
 
 void RadialFanOverlay::popDrill()
 {
-    if (m_trayDwellTimer) m_trayDwellTimer->stop();
+    cancelTrayDwell();
     if (m_drillStack.isEmpty()) return;
     m_drillStack.removeLast();
     m_drillCooldown.restart();
@@ -127,7 +141,7 @@ void RadialFanOverlay::popDrill()
 
 void RadialFanOverlay::clearDrill()
 {
-    if (m_trayDwellTimer) m_trayDwellTimer->stop();
+    cancelTrayDwell();
     if (m_drillStack.isEmpty()) return;
     m_drillStack.clear();
     m_highlightedSlot = -1;
@@ -163,22 +177,22 @@ void RadialFanOverlay::handleContinuousDragAt(const QPointF &globalPt)
             (!m_drillStack.isEmpty() && m_drillStack.last().key == QLatin1String("tray"))) {
             if (m_pendingTrayDwell.service != s.trayItem.service ||
                 m_pendingTrayDwell.objectPath != s.trayItem.objectPath ||
-                !m_trayDwellTimer->isActive()) {
+                m_pendingTrayDwell.menuPath != s.trayItem.menuPath) {
+                cancelTrayDwell();
                 m_pendingTrayDwell = s.trayItem;
-                m_pendingTrayPos = s.centerGlobal;
                 m_trayDwellTimer->start();
             }
             return;
         }
     }
-    if (m_trayDwellTimer && m_trayDwellTimer->isActive()) m_trayDwellTimer->stop();
+    cancelTrayDwell();
 }
 
 void RadialFanOverlay::openTapFan()
 {
     m_mode = TapFanMode;
     m_drillStack.clear();
-    if (m_trayDwellTimer) m_trayDwellTimer->stop();
+    cancelTrayDwell();
     m_highlightedSlot = -1;
     m_pressedTapSlot = -1;
     recomputeFanLayout();
@@ -193,7 +207,7 @@ void RadialFanOverlay::openFlickFan(const QPointF &fingerGlobal)
 {
     m_mode = FlickFanMode;
     m_drillStack.clear();
-    if (m_trayDwellTimer) m_trayDwellTimer->stop();
+    cancelTrayDwell();
     m_drillCooldown.invalidate();
     m_fingerGlobal = fingerGlobal;
     recomputeFanLayout();
@@ -266,7 +280,7 @@ void RadialFanOverlay::refreshLiveLayout()
 
 void RadialFanOverlay::dismissOverlay(bool immediate)
 {
-    if (m_trayDwellTimer) m_trayDwellTimer->stop();
+    cancelTrayDwell();
     if (immediate) {
         m_mode = HiddenMode;
         m_drillStack.clear();

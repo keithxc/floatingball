@@ -145,7 +145,9 @@ void FloatingBall::showSlotContextMenu(int slotIndex, const QPoint &globalPos)
     }
     if (item.kind == RadialSlotItem::NotificationSlot) {
         m_menuOpen = true;
-        QMenu menu(this);
+        QPointer<FloatingBall> owner(this);
+        QMenu menu;
+        connect(this, &QObject::destroyed, &menu, &QMenu::close);
         menu.addAction(tr("打开 %1").arg(item.notificationItem.displayAppName()), this, [this, item] {
             closeFan(true);
             openNotificationTarget(item.notificationItem);
@@ -165,6 +167,7 @@ void FloatingBall::showSlotContextMenu(int slotIndex, const QPoint &globalPos)
             openSystemPopover(SystemPopover::TabNotifications);
         });
         FloatingWindow::execPopupMenu(&menu, globalPos);
+        if (!owner) return;
         m_menuOpen = false;
         refreshBallOpacity();
         return;
@@ -175,7 +178,9 @@ void FloatingBall::showSlotContextMenu(int slotIndex, const QPoint &globalPos)
     }
 
     m_menuOpen = true;
-    QMenu menu(this);
+    QPointer<FloatingBall> owner(this);
+    QMenu menu;
+    connect(this, &QObject::destroyed, &menu, &QMenu::close);
     menu.addAction(tr("切换 / 打开 %1").arg(item.app.name), this, [this, item] {
         closeFan(true);
         executeSlotItem(item);
@@ -198,6 +203,7 @@ void FloatingBall::showSlotContextMenu(int slotIndex, const QPoint &globalPos)
         });
     }
     FloatingWindow::execPopupMenu(&menu, globalPos);
+    if (!owner) return;
     m_menuOpen = false;
     refreshBallOpacity();
 }
@@ -206,7 +212,9 @@ void FloatingBall::showContextMenu(const QPoint &globalPos)
 {
     m_menuOpen = true;
     refreshBallOpacity();
-    QMenu menu(this);
+    QPointer<FloatingBall> owner(this);
+    QMenu menu;
+    connect(this, &QObject::destroyed, &menu, &QMenu::close);
 #ifdef Q_OS_LINUX
     menu.addAction(tr("截屏 / 录屏"), this, &FloatingBall::captureRegion);
 #else
@@ -246,6 +254,7 @@ void FloatingBall::showContextMenu(const QPoint &globalPos)
     menu.addSeparator();
     menu.addAction(tr("退出悬浮球"), qApp, &QApplication::quit);
     FloatingWindow::execPopupMenu(&menu, globalPos);
+    if (!owner) return;
     m_menuOpen = false;
     refreshBallOpacity();
 }

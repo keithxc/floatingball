@@ -59,7 +59,7 @@ bool RadialFanOverlay::event(QEvent *ev)
                     update();
                 }
             } else if (ev->type() == QEvent::TouchEnd) {
-                if (m_trayDwellTimer) m_trayDwellTimer->stop();
+                cancelTrayDwell();
                 const int target = m_tapDragged ? hitSlotAtGlobal(globalPt, true)
                                                 : (slot >= 0 ? slot : m_highlightedSlot);
                 m_highlightedSlot = -1;
@@ -164,7 +164,7 @@ void RadialFanOverlay::mouseReleaseEvent(QMouseEvent *event)
         return;
     }
     if (m_mode == TapFanMode && event->button() == Qt::LeftButton) {
-        if (m_trayDwellTimer) m_trayDwellTimer->stop();
+        cancelTrayDwell();
         const QPointF globalPt = pointerGlobalPos(event->position(), event->globalPosition());
         const int slot = m_tapDragged ? hitSlotAtGlobal(globalPt, true) : hitSlotAtGlobal(globalPt, false);
         m_highlightedSlot = -1;
@@ -205,6 +205,7 @@ void RadialFanOverlay::leaveEvent(QEvent *event)
         updateHitMask();
         update();
     }
+    cancelTrayDwell();
     QWidget::leaveEvent(event);
 }
 

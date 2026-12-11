@@ -128,6 +128,7 @@ protected:
 
 private:
     QPointF pointerGlobalPos(const QPointF &localPos, const QPointF &eventGlobalPos) const;
+    void cancelTrayDwell();
     void recomputeFanLayout();
     void recomputeDrilledLayout(const QRect &bounds, qreal scale);
     void paintSlots(QPainter &p, const QPointF &origin, qreal reveal);
@@ -142,7 +143,7 @@ private:
     QPointF m_tapPressGlobal;
     bool m_tapDragged = false;
     TrayItemInfo m_pendingTrayDwell;
-    QPointF m_pendingTrayPos;
+    quint64 m_trayDwellRevision = 0;
     qreal m_progress = 0.0;
     int m_highlightedSlot = -1;
     int m_pressedTapSlot = -1;
