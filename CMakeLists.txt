@@ -15,9 +15,8 @@ if(APPLE AND NOT IOS)
     enable_language(OBJCXX)
 endif()
 
-set(TS_FILES FloatingBall_zh_CN.ts)
-
 set(FLOATINGBALL_CORE_SOURCES
+    ui_language.cpp uilanguage.h
     adaptive_ui.cpp adaptive_ui.h
     adaptive_overflow_bar.cpp
     adaptive_flow_layout.cpp adaptive_flow_layout.h
@@ -81,11 +80,16 @@ set(FLOATINGBALL_CORE_SOURCES
 qt_add_executable(FloatingBall MANUAL_FINALIZATION
     main.cpp
     singleinstance.cpp
-    ${TS_FILES}
 )
-qt_create_translation(QM_FILES ${CMAKE_SOURCE_DIR} ${TS_FILES})
 
 add_library(floatingball-core STATIC ${FLOATINGBALL_CORE_SOURCES})
+qt_add_lrelease(TS_FILES
+    translations/floatingball_en.ts translations/floatingball_zh_TW.ts
+    translations/floatingball_ja.ts translations/floatingball_ko.ts
+    translations/floatingball_de.ts
+    QM_FILES_OUTPUT_VARIABLE ui_qm_files)
+qt_add_resources(floatingball-core floatingball_ui_catalogs
+    PREFIX "/i18n" BASE "${CMAKE_CURRENT_BINARY_DIR}" FILES ${ui_qm_files})
 target_include_directories(floatingball-core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(floatingball-core PUBLIC Qt6::Widgets Qt6::Network)
 target_sources(floatingball-core PRIVATE

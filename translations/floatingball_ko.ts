@@ -1,0 +1,1381 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!DOCTYPE TS>
+<TS version="2.1" language="ko" sourcelanguage="zh_CN">
+  <context>
+    <name>FloatingBallUi</name>
+    <message>
+      <source> [自动]</source>
+      <translation> [자동]</translation>
+    </message>
+    <message>
+      <source> · 超时</source>
+      <translation> · 시간 초과</translation>
+    </message>
+    <message>
+      <source>%1 · %2台</source>
+      <translation>%1 · %2대</translation>
+    </message>
+    <message>
+      <source>%1 · 亮度 %2%</source>
+      <translation>%1 · 밝기 %2%</translation>
+    </message>
+    <message>
+      <source>%1 · 今日进度</source>
+      <translation>%1 · 오늘 진행률</translation>
+    </message>
+    <message>
+      <source>%1 · 内存 %2%</source>
+      <translation>%1 · 메모리 %2%</translation>
+    </message>
+    <message>
+      <source>%1 · 刻度环</source>
+      <translation>%1 · 눈금 링</translation>
+    </message>
+    <message>
+      <source>%1 · 电量 %2%</source>
+      <translation>%1 · 배터리 %2%</translation>
+    </message>
+    <message>
+      <source>%1 · 磁盘 %2%</source>
+      <translation>%1 · 디스크 %2%</translation>
+    </message>
+    <message>
+      <source>%1 · 离线</source>
+      <translation>%1 · 오프라인</translation>
+    </message>
+    <message>
+      <source>%1 · 网络</source>
+      <translation>%1 · 네트워크</translation>
+    </message>
+    <message>
+      <source>%1 · 隐藏</source>
+      <translation>%1 · 숨김</translation>
+    </message>
+    <message>
+      <source>%1 · 静音</source>
+      <translation>%1 · 음소거</translation>
+    </message>
+    <message>
+      <source>%1 · 音量 %2%</source>
+      <translation>%1 · 음량 %2%</translation>
+    </message>
+    <message>
+      <source>%1 为 %2 自动策略组，点「测速」可刷新延迟</source>
+      <translation>%1은(는) %2 자동 정책 그룹입니다. “지연 시간 측정”을 눌러 지연 시간을 갱신하세요</translation>
+    </message>
+    <message>
+      <source>%1 条历史通知 · 全部已读</source>
+      <translation>이전 알림 %1개 · 모두 읽음</translation>
+    </message>
+    <message>
+      <source>%1 条未读消息 · 点按查看全部</source>
+      <translation>읽지 않은 알림 %1개 · 클릭하여 모두 보기</translation>
+    </message>
+    <message>
+      <source>%1 条通知 · %2 条未读</source>
+      <translation>알림 %1개 · 읽지 않음 %2개</translation>
+    </message>
+    <message>
+      <source>%1分钟前</source>
+      <translation>%1분 전</translation>
+    </message>
+    <message>
+      <source>0 个匹配 · 右键悬浮球「开始」可呼出 KRunner</source>
+      <translation>일치 항목 0개 · 플로팅 볼의 ‘시작’을 오른쪽 클릭하여 KRunner 열기</translation>
+    </message>
+    <message>
+      <source>12 点表盘刻度</source>
+      <translation>12개 다이얼 눈금</translation>
+    </message>
+    <message>
+      <source>2 条未读消息</source>
+      <translation>읽지 않은 메시지 2개</translation>
+    </message>
+    <message>
+      <source>24 小时时钟</source>
+      <translation>24시간 시계</translation>
+    </message>
+    <message>
+      <source>4G 移动网络</source>
+      <translation>4G 모바일 네트워크</translation>
+    </message>
+    <message>
+      <source>4G 网络</source>
+      <translation>4G 네트워크</translation>
+    </message>
+    <message>
+      <source>CPU 负载</source>
+      <translation>CPU 부하</translation>
+    </message>
+    <message>
+      <source>FloatingBall · 应用启动器</source>
+      <translation>FloatingBall · 앱 실행기</translation>
+    </message>
+    <message>
+      <source>FloatingBall · 悬浮球设置</source>
+      <translation>FloatingBall · 설정</translation>
+    </message>
+    <message>
+      <source>FloatingBall · 控制中心</source>
+      <translation>FloatingBall · 제어 센터</translation>
+    </message>
+    <message>
+      <source>FloatingBall · 触控剪贴板</source>
+      <translation>FloatingBall · 터치 클립보드</translation>
+    </message>
+    <message>
+      <source>FloatingBall · 触控甲板</source>
+      <translation>FloatingBall · 터치 패널</translation>
+    </message>
+    <message>
+      <source>IP / 接口</source>
+      <translation>IP / 인터페이스</translation>
+    </message>
+    <message>
+      <source>Mihomo 未响应 (%1)</source>
+      <translation>Mihomo가 응답하지 않습니다 (%1)</translation>
+    </message>
+    <message>
+      <source>TUN 开</source>
+      <translation>TUN 켜짐</translation>
+    </message>
+    <message>
+      <source>TUN 透明代理</source>
+      <translation>TUN 투명 프록시</translation>
+    </message>
+    <message>
+      <source>TUN 透明代理 · 已关闭</source>
+      <translation>TUN 투명 프록시 · 꺼짐</translation>
+    </message>
+    <message>
+      <source>TUN 透明代理 · 已开启</source>
+      <translation>TUN 투명 프록시 · 켜짐</translation>
+    </message>
+    <message>
+      <source>WPA2 兼容</source>
+      <translation>WPA2 호환</translation>
+    </message>
+    <message>
+      <source>WPA3 (推荐)</source>
+      <translation>WPA3 (권장)</translation>
+    </message>
+    <message>
+      <source>Wi-Fi 密码至少需要 8 位</source>
+      <translation>Wi-Fi 비밀번호는 8자 이상이어야 합니다</translation>
+    </message>
+    <message>
+      <source>Wi-Fi 已关闭</source>
+      <translation>Wi-Fi가 꺼져 있습니다</translation>
+    </message>
+    <message>
+      <source>★ 置顶</source>
+      <translation>★ 맨 위에 고정</translation>
+    </message>
+    <message>
+      <source>✓ %1 测速完成</source>
+      <translation>✓ %1 지연 시간 측정 완료</translation>
+    </message>
+    <message>
+      <source>✓ 4G 已开启，正在注网…</source>
+      <translation>✓ 4G 켜짐, 네트워크 등록 중…</translation>
+    </message>
+    <message>
+      <source>✓ 4G 网络已关闭</source>
+      <translation>✓ 4G 네트워크 꺼짐</translation>
+    </message>
+    <message>
+      <source>✓ Mihomo TUN 已关闭</source>
+      <translation>✓ Mihomo TUN을 껐습니다</translation>
+    </message>
+    <message>
+      <source>✓ Mihomo TUN 已开启</source>
+      <translation>✓ Mihomo TUN을 켰습니다</translation>
+    </message>
+    <message>
+      <source>✓ Mihomo 已切到 %1 模式</source>
+      <translation>✓ Mihomo를 %1 모드로 전환했습니다</translation>
+    </message>
+    <message>
+      <source>✓ Wi-Fi 已关闭</source>
+      <translation>✓ Wi-Fi를 껐습니다</translation>
+    </message>
+    <message>
+      <source>✓ Wi-Fi 已开启</source>
+      <translation>✓ Wi-Fi를 켰습니다</translation>
+    </message>
+    <message>
+      <source>✓ 已固定速记并复制到剪贴板</source>
+      <translation>✓ 메모를 고정하고 클립보드에 복사했습니다</translation>
+    </message>
+    <message>
+      <source>✓ 已复制热点密码</source>
+      <translation>✓ 핫스팟 암호 복사됨</translation>
+    </message>
+    <message>
+      <source>✓ 已复制设备 IP: %1</source>
+      <translation>✓ 기기 IP 복사됨: %1</translation>
+    </message>
+    <message>
+      <source>✓ 已复制，请在目标窗口粘贴</source>
+      <translation>✓ 복사됨. 대상 창에 붙여넣으세요</translation>
+    </message>
+    <message>
+      <source>✓ 已打开 macOS 互联网共享设置</source>
+      <translation>✓ macOS 인터넷 공유 설정을 열었습니다</translation>
+    </message>
+    <message>
+      <source>✓ 已断开 %1</source>
+      <translation>✓ %1 연결 해제됨</translation>
+    </message>
+    <message>
+      <source>✓ 已清空未置顶条目</source>
+      <translation>✓ 고정되지 않은 항목을 비웠습니다</translation>
+    </message>
+    <message>
+      <source>✓ 已连接 %1</source>
+      <translation>✓ %1 연결됨</translation>
+    </message>
+    <message>
+      <source>✓ 已连接到 %1</source>
+      <translation>✓ %1에 연결되었습니다</translation>
+    </message>
+    <message>
+      <source>✓ 热点已关闭</source>
+      <translation>✓ 핫스팟 꺼짐</translation>
+    </message>
+    <message>
+      <source>✓ 热点已开启 · %1 (%2 / %3)</source>
+      <translation>✓ 핫스팟 켜짐 · %1 (%2 / %3)</translation>
+    </message>
+    <message>
+      <source>✓ 热点配置已保存（%1 · %2）</source>
+      <translation>✓ 핫스팟 설정 저장됨(%1 · %2)</translation>
+    </message>
+    <message>
+      <source>上下拖动或滚轮调节显示器亮度</source>
+      <translation>위아래로 드래그하거나 휠을 굴려 화면 밝기 조절</translation>
+    </message>
+    <message>
+      <source>上下拖动调节音量 · 轻点底部图标或右键切换静音</source>
+      <translation>위아래로 드래그해 음량 조절 · 하단 아이콘을 탭하거나 마우스 오른쪽 버튼을 클릭해 음소거 전환</translation>
+    </message>
+    <message>
+      <source>上下滑动浏览 · 轻点复制 · 双击复制并收起 · 右划置顶 / 左划删除</source>
+      <translation>위아래로 스와이프하여 탐색 · 탭하여 복사 · 두 번 탭하여 복사 후 접기 · 오른쪽으로 밀어 고정 / 왼쪽으로 밀어 삭제</translation>
+    </message>
+    <message>
+      <source>不透明度</source>
+      <translation>불투명도</translation>
+    </message>
+    <message>
+      <source>个人热点</source>
+      <translation>개인용 핫스팟</translation>
+    </message>
+    <message>
+      <source>中央显示</source>
+      <translation>중앙 표시</translation>
+    </message>
+    <message>
+      <source>主机遥测</source>
+      <translation>호스트 원격 측정</translation>
+    </message>
+    <message>
+      <source>互联网共享</source>
+      <translation>인터넷 공유</translation>
+    </message>
+    <message>
+      <source>亮度 %1%</source>
+      <translation>밝기 %1%</translation>
+    </message>
+    <message>
+      <source>仅复制</source>
+      <translation>복사만</translation>
+    </message>
+    <message>
+      <source>今日已过 %1%</source>
+      <translation>오늘의 경과율 %1%</translation>
+    </message>
+    <message>
+      <source>今日时间进度</source>
+      <translation>오늘 시간 진행률</translation>
+    </message>
+    <message>
+      <source>保存</source>
+      <translation>저장</translation>
+    </message>
+    <message>
+      <source>信号状态</source>
+      <translation>신호 상태</translation>
+    </message>
+    <message>
+      <source>全局</source>
+      <translation>글로벌</translation>
+    </message>
+    <message>
+      <source>全局代理</source>
+      <translation>전체 프록시</translation>
+    </message>
+    <message>
+      <source>全屏/最大化</source>
+      <translation>전체 화면/최대화</translation>
+    </message>
+    <message>
+      <source>全屏自动收成胶囊</source>
+      <translation>전체 화면에서 자동으로 캡슐로 접기</translation>
+    </message>
+    <message>
+      <source>全部</source>
+      <translation>전체</translation>
+    </message>
+    <message>
+      <source>全部已读</source>
+      <translation>모두 읽음으로 표시</translation>
+    </message>
+    <message>
+      <source>全部直连</source>
+      <translation>모두 직접 연결</translation>
+    </message>
+    <message>
+      <source>共 %1 个应用 · 上下滑动浏览 · 左右滑动切分类 · 右键置顶</source>
+      <translation>총 %1개 앱 · 위아래로 밀어 탐색 · 좌우로 밀어 카테고리 전환 · 오른쪽 클릭으로 고정</translation>
+    </message>
+    <message>
+      <source>共享中</source>
+      <translation>공유 중</translation>
+    </message>
+    <message>
+      <source>关机 / 休眠</source>
+      <translation>종료 / 최대 절전 모드</translation>
+    </message>
+    <message>
+      <source>关闭剪贴板</source>
+      <translation>클립보드 닫기</translation>
+    </message>
+    <message>
+      <source>关闭应用启动器</source>
+      <translation>앱 실행기 닫기</translation>
+    </message>
+    <message>
+      <source>关闭打开甲板前的目标窗口</source>
+      <translation>패널을 열기 전에 활성화된 대상 창 닫기</translation>
+    </message>
+    <message>
+      <source>关闭控制中心</source>
+      <translation>제어 센터 닫기</translation>
+    </message>
+    <message>
+      <source>关闭标签/窗</source>
+      <translation>탭/창 닫기</translation>
+    </message>
+    <message>
+      <source>关闭热点失败</source>
+      <translation>핫스팟 끄기 실패</translation>
+    </message>
+    <message>
+      <source>关闭热点失败: %1</source>
+      <translation>핫스팟 끄기 실패: %1</translation>
+    </message>
+    <message>
+      <source>关闭触控甲板</source>
+      <translation>터치 패널 닫기</translation>
+    </message>
+    <message>
+      <source>内存 %1%</source>
+      <translation>메모리 %1%</translation>
+    </message>
+    <message>
+      <source>内存 %1% (%2/%3 GB)</source>
+      <translation>메모리 %1% (%2/%3 GB)</translation>
+    </message>
+    <message>
+      <source>内存占用 (RAM)</source>
+      <translation>메모리 사용량 (RAM)</translation>
+    </message>
+    <message>
+      <source>切换 4G 失败: %1</source>
+      <translation>4G 전환 실패: %1</translation>
+    </message>
+    <message>
+      <source>切换 4G 网络失败</source>
+      <translation>4G 네트워크 전환 실패</translation>
+    </message>
+    <message>
+      <source>切换 TUN 失败</source>
+      <translation>TUN 전환 실패</translation>
+    </message>
+    <message>
+      <source>切换 Wi-Fi 失败</source>
+      <translation>Wi-Fi 전환 실패</translation>
+    </message>
+    <message>
+      <source>切换 Wi-Fi 失败: %1</source>
+      <translation>Wi-Fi 전환 실패: %1</translation>
+    </message>
+    <message>
+      <source>切换中…</source>
+      <translation>전환 중…</translation>
+    </message>
+    <message>
+      <source>切换到 %1</source>
+      <translation>%1(으)로 전환</translation>
+    </message>
+    <message>
+      <source>切换模式失败</source>
+      <translation>모드 전환 실패</translation>
+    </message>
+    <message>
+      <source>切换节点失败</source>
+      <translation>노드 전환 실패</translation>
+    </message>
+    <message>
+      <source>切标签页</source>
+      <translation>탭 전환</translation>
+    </message>
+    <message>
+      <source>切输入法</source>
+      <translation>입력기 전환</translation>
+    </message>
+    <message>
+      <source>刚刚</source>
+      <translation>방금</translation>
+    </message>
+    <message>
+      <source>删除</source>
+      <translation>삭제</translation>
+    </message>
+    <message>
+      <source>刷新列表</source>
+      <translation>목록 새로 고침</translation>
+    </message>
+    <message>
+      <source>前进</source>
+      <translation>앞으로</translation>
+    </message>
+    <message>
+      <source>办公</source>
+      <translation>오피스</translation>
+    </message>
+    <message>
+      <source>加密</source>
+      <translation>암호화</translation>
+    </message>
+    <message>
+      <source>勿扰已开启 · 暂无通知</source>
+      <translation>방해 금지 켜짐 · 알림 없음</translation>
+    </message>
+    <message>
+      <source>勿扰模式</source>
+      <translation>방해 금지 모드</translation>
+    </message>
+    <message>
+      <source>匹配 %1 个应用 · Enter 打开首项 · Shift+Enter 新建窗口</source>
+      <translation>일치하는 앱 %1개 · Enter로 첫 항목 열기 · Shift+Enter로 새 창 열기</translation>
+    </message>
+    <message>
+      <source>区域截图</source>
+      <translation>영역 캡처</translation>
+    </message>
+    <message>
+      <source>单行时钟 + 日期</source>
+      <translation>1줄 시계 + 날짜</translation>
+    </message>
+    <message>
+      <source>双</source>
+      <translation>쌍</translation>
+    </message>
+    <message>
+      <source>双行 24H 时钟（切输入法闪显）</source>
+      <translation>2줄 24시간 시계(입력기 전환 시 잠시 표시)</translation>
+    </message>
+    <message>
+      <source>双行 24H 时钟（按键闪显输入法）</source>
+      <translation>2줄 24시간 시계(키 입력 시 입력기 잠시 표시)</translation>
+    </message>
+    <message>
+      <source>双行 24H 纯时钟</source>
+      <translation>2줄 24시간 시계만</translation>
+    </message>
+    <message>
+      <source>取消</source>
+      <translation>취소</translation>
+    </message>
+    <message>
+      <source>取消置顶</source>
+      <translation>고정 해제</translation>
+    </message>
+    <message>
+      <source>右</source>
+      <translation>오른쪽</translation>
+    </message>
+    <message>
+      <source>右侧外弧</source>
+      <translation>오른쪽 바깥쪽 호</translation>
+    </message>
+    <message>
+      <source>名称</source>
+      <translation>이름</translation>
+    </message>
+    <message>
+      <source>固定</source>
+      <translation>고정</translation>
+    </message>
+    <message>
+      <source>图片 · %1 × %2 px</source>
+      <translation>이미지 · %1 × %2 px</translation>
+    </message>
+    <message>
+      <source>复制</source>
+      <translation>복사</translation>
+    </message>
+    <message>
+      <source>复制并收起</source>
+      <translation>복사 후 접기</translation>
+    </message>
+    <message>
+      <source>多屏独立显示</source>
+      <translation>각 화면에 개별 표시</translation>
+    </message>
+    <message>
+      <source>实时数字（CPU / 内存）</source>
+      <translation>실시간 수치(CPU / 메모리)</translation>
+    </message>
+    <message>
+      <source>实时网速</source>
+      <translation>실시간 속도</translation>
+    </message>
+    <message>
+      <source>实时网速  ↓ %1  ·  ↑ %2</source>
+      <translation>실시간 네트워크 속도  ↓ %1  ·  ↑ %2</translation>
+    </message>
+    <message>
+      <source>密码</source>
+      <translation>암호</translation>
+    </message>
+    <message>
+      <source>密码至少需要 8 位</source>
+      <translation>암호는 8자 이상이어야 합니다</translation>
+    </message>
+    <message>
+      <source>密码错误或需要密码</source>
+      <translation>비밀번호가 틀렸거나 필요합니다</translation>
+    </message>
+    <message>
+      <source>屏幕亮度</source>
+      <translation>화면 밝기</translation>
+    </message>
+    <message>
+      <source>屏幕录制</source>
+      <translation>화면 녹화</translation>
+    </message>
+    <message>
+      <source>工具</source>
+      <translation>도구</translation>
+    </message>
+    <message>
+      <source>左</source>
+      <translation>왼쪽</translation>
+    </message>
+    <message>
+      <source>左侧外弧</source>
+      <translation>왼쪽 바깥쪽 호</translation>
+    </message>
+    <message>
+      <source>已关闭</source>
+      <translation>꺼짐</translation>
+    </message>
+    <message>
+      <source>已存 · %1%</source>
+      <translation>저장됨 · %1%</translation>
+    </message>
+    <message>
+      <source>已开启</source>
+      <translation>켜짐</translation>
+    </message>
+    <message>
+      <source>已开启 · %1 台</source>
+      <translation>켜짐 · %1대</translation>
+    </message>
+    <message>
+      <source>已开启剪贴板收录（仅保存在内存）</source>
+      <translation>클립보드 수집을 켰습니다(메모리에만 저장)</translation>
+    </message>
+    <message>
+      <source>已暂停收录并清空内存历史</source>
+      <translation>수집을 일시 중지하고 메모리의 기록을 비웠습니다</translation>
+    </message>
+    <message>
+      <source>已注册</source>
+      <translation>네트워크 등록됨</translation>
+    </message>
+    <message>
+      <source>已连 %1 台设备</source>
+      <translation>기기 %1대 연결됨</translation>
+    </message>
+    <message>
+      <source>已连 · %1%</source>
+      <translation>연결됨 · %1%</translation>
+    </message>
+    <message>
+      <source>已连接</source>
+      <translation>연결됨</translation>
+    </message>
+    <message>
+      <source>已连接 · %1</source>
+      <translation>연결됨 · %1</translation>
+    </message>
+    <message>
+      <source>已连接客户端 (%1)</source>
+      <translation>연결된 클라이언트 (%1)</translation>
+    </message>
+    <message>
+      <source>已连接客户端 (0)</source>
+      <translation>연결된 클라이언트 (0)</translation>
+    </message>
+    <message>
+      <source>已配对 %1 台 · 已连接 %2 台（点按单台连/断）</source>
+      <translation>%1대 페어링됨 · %2대 연결됨(기기를 클릭하여 연결/해제)</translation>
+    </message>
+    <message>
+      <source>常用</source>
+      <translation>즐겨찾기</translation>
+    </message>
+    <message>
+      <source>常驻输入法徽标（双 / EN）</source>
+      <translation>입력기 배지 상시 표시(쌍 / EN)</translation>
+    </message>
+    <message>
+      <source>平衡</source>
+      <translation>균형</translation>
+    </message>
+    <message>
+      <source>底</source>
+      <translation>아래</translation>
+    </message>
+    <message>
+      <source>底部五点</source>
+      <translation>하단 점 5개</translation>
+    </message>
+    <message>
+      <source>开发</source>
+      <translation>개발</translation>
+    </message>
+    <message>
+      <source>开启热点后将在此显示接入设备</source>
+      <translation>핫스팟을 켜면 연결된 기기가 여기에 표시됩니다</translation>
+    </message>
+    <message>
+      <source>开启热点失败: %1</source>
+      <translation>핫스팟 켜기 실패: %1</translation>
+    </message>
+    <message>
+      <source>开放</source>
+      <translation>개방형</translation>
+    </message>
+    <message>
+      <source>当前已连接 %1</source>
+      <translation>현재 %1에 연결되어 있습니다</translation>
+    </message>
+    <message>
+      <source>当前无线网卡正在提供个人热点</source>
+      <translation>현재 무선 어댑터가 개인용 핫스팟을 제공하고 있습니다</translation>
+    </message>
+    <message>
+      <source>当前窗口与标签控制</source>
+      <translation>현재 창 및 탭 제어</translation>
+    </message>
+    <message>
+      <source>影音</source>
+      <translation>미디어</translation>
+    </message>
+    <message>
+      <source>快捷预设：</source>
+      <translation>빠른 프리셋:</translation>
+    </message>
+    <message>
+      <source>性能</source>
+      <translation>성능</translation>
+    </message>
+    <message>
+      <source>恢复默认</source>
+      <translation>기본값 복원</translation>
+    </message>
+    <message>
+      <source>悬停提示预览：%1</source>
+      <translation>도구 설명 미리 보기: %1</translation>
+    </message>
+    <message>
+      <source>悬浮球尺寸</source>
+      <translation>플로팅 볼 크기</translation>
+    </message>
+    <message>
+      <source>悬浮球设置</source>
+      <translation>FloatingBall 설정</translation>
+    </message>
+    <message>
+      <source>截屏 / 录屏</source>
+      <translation>스크린샷 / 화면 녹화</translation>
+    </message>
+    <message>
+      <source>所有消息均已处理完毕
+新通知会自动显示在主球与此处</source>
+      <translation>모든 메시지를 처리했습니다
+새 알림은 메인 볼과 여기에 자동으로 표시됩니다</translation>
+    </message>
+    <message>
+      <source>打开 %1</source>
+      <translation>%1 열기</translation>
+    </message>
+    <message>
+      <source>打开显示器设置</source>
+      <translation>디스플레이 설정 열기</translation>
+    </message>
+    <message>
+      <source>打开调度中心 / 多任务视图</source>
+      <translation>Mission Control / 작업 보기 열기</translation>
+    </message>
+    <message>
+      <source>搜索应用</source>
+      <translation>앱 검색</translation>
+    </message>
+    <message>
+      <source>搜索应用（中英文 / 关键词），回车即开…</source>
+      <translation>앱 검색(중국어 / 영어 / 키워드), Enter로 열기…</translation>
+    </message>
+    <message>
+      <source>搜网中…</source>
+      <translation>네트워크 검색 중…</translation>
+    </message>
+    <message>
+      <source>摄像头：%1</source>
+      <translation>카메라: %1</translation>
+    </message>
+    <message>
+      <source>操作 %1 未完成（设备可能未开机/未在附近）</source>
+      <translation>%1 작업이 완료되지 않음(기기가 꺼져 있거나 근처에 없을 수 있음)</translation>
+    </message>
+    <message>
+      <source>收到新通知</source>
+      <translation>새 알림 수신</translation>
+    </message>
+    <message>
+      <source>放大预览 · 1:1 实际大小（%5 px） · 边缘胶囊
+%1 · %2 · %3 · %4</source>
+      <translation>확대 미리보기 · 실제 크기(%5 px) · 가장자리 캡슐
+%1 · %2 · %3 · %4</translation>
+    </message>
+    <message>
+      <source>新建 %1 窗口</source>
+      <translation>%1 새 창 열기</translation>
+    </message>
+    <message>
+      <source>无TUN</source>
+      <translation>TUN 없음</translation>
+    </message>
+    <message>
+      <source>无信号</source>
+      <translation>신호 없음</translation>
+    </message>
+    <message>
+      <source>无法保存速记，请先取消固定部分条目</source>
+      <translation>메모를 저장할 수 없습니다. 먼저 일부 항목의 고정을 해제하세요</translation>
+    </message>
+    <message>
+      <source>无法安全传递 Wi-Fi 密码</source>
+      <translation>Wi-Fi 비밀번호를 안전하게 전달할 수 없습니다</translation>
+    </message>
+    <message>
+      <source>无法安全传递热点密码</source>
+      <translation>핫스팟 암호를 안전하게 전달할 수 없습니다</translation>
+    </message>
+    <message>
+      <source>无法确认目标窗口</source>
+      <translation>대상 창을 확인할 수 없습니다</translation>
+    </message>
+    <message>
+      <source>无法读取 BlueZ 蓝牙状态</source>
+      <translation>BlueZ 블루투스 상태를 읽을 수 없음</translation>
+    </message>
+    <message>
+      <source>时钟与日期</source>
+      <translation>시계 및 날짜</translation>
+    </message>
+    <message>
+      <source>时钟与输入法</source>
+      <translation>시계 및 입력기</translation>
+    </message>
+    <message>
+      <source>显示</source>
+      <translation>표시</translation>
+    </message>
+    <message>
+      <source>显示未读消息方向雷达红点</source>
+      <translation>읽지 않은 메시지 방향 레이더의 빨간 점 표시</translation>
+    </message>
+    <message>
+      <source>显示桌面</source>
+      <translation>바탕 화면 표시</translation>
+    </message>
+    <message>
+      <source>显示麦克风 / 摄像头隐私微点</source>
+      <translation>마이크 / 카메라 개인정보 보호 표시점 표시</translation>
+    </message>
+    <message>
+      <source>暂无已配对蓝牙设备</source>
+      <translation>페어링된 블루투스 기기 없음</translation>
+    </message>
+    <message>
+      <source>暂无通知</source>
+      <translation>알림 없음</translation>
+    </message>
+    <message>
+      <source>最小化</source>
+      <translation>최소화</translation>
+    </message>
+    <message>
+      <source>有未读通知</source>
+      <translation>읽지 않은 알림 있음</translation>
+    </message>
+    <message>
+      <source>有线网络 (en0)</source>
+      <translation>유선 네트워크 (en0)</translation>
+    </message>
+    <message>
+      <source>未分配</source>
+      <translation>할당되지 않음</translation>
+    </message>
+    <message>
+      <source>未开启</source>
+      <translation>비활성화됨</translation>
+    </message>
+    <message>
+      <source>未找到 %1，请刷新列表</source>
+      <translation>%1을(를) 찾을 수 없습니다. 목록을 새로 고침하세요</translation>
+    </message>
+    <message>
+      <source>未找到 nmcli</source>
+      <translation>nmcli를 찾을 수 없습니다</translation>
+    </message>
+    <message>
+      <source>未检测到 Mihomo 策略组（默认端口 127.0.0.1:9090）</source>
+      <translation>Mihomo 정책 그룹을 찾을 수 없습니다 (기본 주소: 127.0.0.1:9090)</translation>
+    </message>
+    <message>
+      <source>未连接</source>
+      <translation>연결 안 됨</translation>
+    </message>
+    <message>
+      <source>本地未连接</source>
+      <translation>로컬 연결 안 됨</translation>
+    </message>
+    <message>
+      <source>本次流量</source>
+      <translation>이번 세션 데이터 사용량</translation>
+    </message>
+    <message>
+      <source>松手贴边吸附</source>
+      <translation>손을 떼면 가장자리에 붙이기</translation>
+    </message>
+    <message>
+      <source>极简表盘</source>
+      <translation>미니멀 다이얼</translation>
+    </message>
+    <message>
+      <source>检测中…</source>
+      <translation>감지 중…</translation>
+    </message>
+    <message>
+      <source>模拟摄像头</source>
+      <translation>카메라 시뮬레이션</translation>
+    </message>
+    <message>
+      <source>模拟满载与提醒态</source>
+      <translation>최대 부하 및 알림 상태 시뮬레이션</translation>
+    </message>
+    <message>
+      <source>模拟麦克风</source>
+      <translation>마이크 시뮬레이션</translation>
+    </message>
+    <message>
+      <source>正在关闭 4G 移动网络…</source>
+      <translation>4G 모바일 네트워크 끄는 중…</translation>
+    </message>
+    <message>
+      <source>正在关闭 Wi-Fi…</source>
+      <translation>Wi-Fi 끄는 중…</translation>
+    </message>
+    <message>
+      <source>正在关闭热点…</source>
+      <translation>핫스팟 끄는 중…</translation>
+    </message>
+    <message>
+      <source>正在启动 %1 热点 (%2)…</source>
+      <translation>%1 핫스팟 시작 중(%2)…</translation>
+    </message>
+    <message>
+      <source>正在开启 4G 移动网络…</source>
+      <translation>4G 모바일 네트워크 켜는 중…</translation>
+    </message>
+    <message>
+      <source>正在开启 Wi-Fi…</source>
+      <translation>Wi-Fi 켜는 중…</translation>
+    </message>
+    <message>
+      <source>正在扫描附近 Wi-Fi…</source>
+      <translation>주변 Wi-Fi 검색 중…</translation>
+    </message>
+    <message>
+      <source>正在播放</source>
+      <translation>지금 재생 중</translation>
+    </message>
+    <message>
+      <source>正在断开 %1…</source>
+      <translation>%1 연결 해제 중…</translation>
+    </message>
+    <message>
+      <source>正在测试 %1 延迟…</source>
+      <translation>%1 지연 시간 측정 중…</translation>
+    </message>
+    <message>
+      <source>正在读取蓝牙设备…</source>
+      <translation>블루투스 기기 읽는 중…</translation>
+    </message>
+    <message>
+      <source>正在连接 %1…</source>
+      <translation>%1 연결 중…</translation>
+    </message>
+    <message>
+      <source>正在连接网络，请稍候…</source>
+      <translation>네트워크에 연결 중입니다. 잠시 기다려 주세요…</translation>
+    </message>
+    <message>
+      <source>没有匹配的应用（可按 Esc 清空搜索）</source>
+      <translation>일치하는 앱 없음(Esc로 검색 지우기)</translation>
+    </message>
+    <message>
+      <source>测速</source>
+      <translation>지연 시간 측정</translation>
+    </message>
+    <message>
+      <source>测速超时或失败</source>
+      <translation>지연 시간 측정 시간 초과 또는 실패</translation>
+    </message>
+    <message>
+      <source>深海冰蓝</source>
+      <translation>심해 아이스 블루</translation>
+    </message>
+    <message>
+      <source>清空</source>
+      <translation>모두 지우기</translation>
+    </message>
+    <message>
+      <source>清空搜索</source>
+      <translation>검색 지우기</translation>
+    </message>
+    <message>
+      <source>清空未置顶</source>
+      <translation>고정되지 않은 항목 비우기</translation>
+    </message>
+    <message>
+      <source>清除此通知</source>
+      <translation>이 알림 지우기</translation>
+    </message>
+    <message>
+      <source>游戏</source>
+      <translation>게임</translation>
+    </message>
+    <message>
+      <source>点击切换功耗模式（节能 / 平衡 / 性能）</source>
+      <translation>클릭하여 전원 모드 전환(절전 / 균형 / 성능)</translation>
+    </message>
+    <message>
+      <source>点击右上角「蓝牙已关」可重新开启蓝牙</source>
+      <translation>오른쪽 위 ‘블루투스 꺼짐’을 클릭하여 블루투스를 다시 켜세요</translation>
+    </message>
+    <message>
+      <source>点击圆标一键开关 4G 网络</source>
+      <translation>원형 아이콘을 클릭하여 4G 네트워크 켜기/끄기</translation>
+    </message>
+    <message>
+      <source>点击圆标一键开关 Wi-Fi</source>
+      <translation>원형 아이콘을 클릭하여 Wi-Fi 켜기/끄기</translation>
+    </message>
+    <message>
+      <source>点击圆标一键开关个人热点</source>
+      <translation>원형 아이콘을 클릭하여 개인용 핫스팟 켜기/끄기</translation>
+    </message>
+    <message>
+      <source>点击圆标一键开关蓝牙</source>
+      <translation>원형 아이콘을 클릭하여 Bluetooth 켜기/끄기</translation>
+    </message>
+    <message>
+      <source>点击圆标轮切 规则 / 全局 / 直连</source>
+      <translation>원형 아이콘을 클릭하여 규칙 / 글로벌 / 직접 연결 순으로 전환</translation>
+    </message>
+    <message>
+      <source>点击打开 macOS 互联网共享设置</source>
+      <translation>클릭하여 macOS 인터넷 공유 설정 열기</translation>
+    </message>
+    <message>
+      <source>点击打开活动监视器</source>
+      <translation>클릭하여 활성 상태 보기 열기</translation>
+    </message>
+    <message>
+      <source>点按直接作用于当前窗口</source>
+      <translation>탭하여 현재 창 제어</translation>
+    </message>
+    <message>
+      <source>点按连接</source>
+      <translation>클릭하여 연결</translation>
+    </message>
+    <message>
+      <source>热点共享中</source>
+      <translation>핫스팟 공유 중</translation>
+    </message>
+    <message>
+      <source>热点名称不能为空</source>
+      <translation>핫스팟 이름은 비워 둘 수 없습니다</translation>
+    </message>
+    <message>
+      <source>热点已广播（10.42.0.1/24），等待设备连接…</source>
+      <translation>핫스팟 브로드캐스트 중(10.42.0.1/24), 기기 연결 대기 중…</translation>
+    </message>
+    <message>
+      <source>琥珀暖光</source>
+      <translation>따뜻한 호박빛</translation>
+    </message>
+    <message>
+      <source>电量</source>
+      <translation>배터리 잔량</translation>
+    </message>
+    <message>
+      <source>电量 %1%%2</source>
+      <translation>배터리 %1%%2</translation>
+    </message>
+    <message>
+      <source>直连</source>
+      <translation>직접 연결</translation>
+    </message>
+    <message>
+      <source>磁盘 %1%</source>
+      <translation>디스크 %1%</translation>
+    </message>
+    <message>
+      <source>磁盘 %1% (剩 %2 GB)</source>
+      <translation>디스크 %1% (남은 용량 %2 GB)</translation>
+    </message>
+    <message>
+      <source>策略组名称</source>
+      <translation>프록시 그룹 이름</translation>
+    </message>
+    <message>
+      <source>筛选历史记录…</source>
+      <translation>기록 필터링…</translation>
+    </message>
+    <message>
+      <source>筛选记录</source>
+      <translation>기록 필터</translation>
+    </message>
+    <message>
+      <source>简体双拼</source>
+      <translation>중국어 간체(쌍병)</translation>
+    </message>
+    <message>
+      <source>粘贴</source>
+      <translation>붙여넣기</translation>
+    </message>
+    <message>
+      <source>粘贴到目标窗口</source>
+      <translation>대상 창에 붙여넣기</translation>
+    </message>
+    <message>
+      <source>系统</source>
+      <translation>시스템</translation>
+    </message>
+    <message>
+      <source>系统已静音（静音前 %1%），点击取消静音</source>
+      <translation>시스템 음소거됨(이전 음량: %1%). 클릭하여 음소거 해제</translation>
+    </message>
+    <message>
+      <source>系统盘占用</source>
+      <translation>시스템 디스크 사용량</translation>
+    </message>
+    <message>
+      <source>系统设置</source>
+      <translation>시스템 설정</translation>
+    </message>
+    <message>
+      <source>系统音量 %1%，点击静音</source>
+      <translation>시스템 음량: %1%. 클릭하여 음소거</translation>
+    </message>
+    <message>
+      <source>纯净时钟</source>
+      <translation>심플 시계</translation>
+    </message>
+    <message>
+      <source>经典双光环</source>
+      <translation>클래식 더블 링</translation>
+    </message>
+    <message>
+      <source>经典圆环模式 · 1:1 实际大小（%1 px） · 边缘胶囊</source>
+      <translation>클래식 링 · 실제 크기(%1 px) · 가장자리 캡슐</translation>
+    </message>
+    <message>
+      <source>编辑</source>
+      <translation>편집</translation>
+    </message>
+    <message>
+      <source>网络</source>
+      <translation>네트워크</translation>
+    </message>
+    <message>
+      <source>网络信号</source>
+      <translation>네트워크 신호</translation>
+    </message>
+    <message>
+      <source>网速  ↓ 0 B/s  ·  ↑ 0 B/s</source>
+      <translation>네트워크 속도  ↓ 0 B/s  ·  ↑ 0 B/s</translation>
+    </message>
+    <message>
+      <source>置顶到「常用」</source>
+      <translation>즐겨찾기에 고정</translation>
+    </message>
+    <message>
+      <source>翡翠薄荷</source>
+      <translation>비취 민트</translation>
+    </message>
+    <message>
+      <source>自动收录</source>
+      <translation>자동 수집</translation>
+    </message>
+    <message>
+      <source>自动适配</source>
+      <translation>자동 맞춤</translation>
+    </message>
+    <message>
+      <source>至少 8 位</source>
+      <translation>8자 이상</translation>
+    </message>
+    <message>
+      <source>至少 8 位密码</source>
+      <translation>8자 이상의 암호</translation>
+    </message>
+    <message>
+      <source>节能</source>
+      <translation>절전</translation>
+    </message>
+    <message>
+      <source>蓝牙</source>
+      <translation>블루투스</translation>
+    </message>
+    <message>
+      <source>蓝牙适配器已关闭</source>
+      <translation>블루투스 어댑터 꺼짐</translation>
+    </message>
+    <message>
+      <source>表盘配色</source>
+      <translation>다이얼 색상</translation>
+    </message>
+    <message>
+      <source>规则</source>
+      <translation>규칙</translation>
+    </message>
+    <message>
+      <source>规则 · 检测中</source>
+      <translation>규칙 · 확인 중</translation>
+    </message>
+    <message>
+      <source>触控剪贴板</source>
+      <translation>터치 클립보드</translation>
+    </message>
+    <message>
+      <source>触控快捷甲板</source>
+      <translation>터치 바로가기 패널</translation>
+    </message>
+    <message>
+      <source>请先点击「编辑」设置至少 8 位密码</source>
+      <translation>먼저 “편집”을 클릭하여 8자 이상의 암호를 설정하세요</translation>
+    </message>
+    <message>
+      <source>请先选择历史条目</source>
+      <translation>먼저 기록 항목을 선택하세요</translation>
+    </message>
+    <message>
+      <source>请在系统网络设置中配置此认证方式</source>
+      <translation>시스템 네트워크 설정에서 이 인증 방식을 설정하세요</translation>
+    </message>
+    <message>
+      <source>请手动粘贴</source>
+      <translation>직접 붙여넣어 주세요</translation>
+    </message>
+    <message>
+      <source>请检查 Wi-Fi 网卡状态</source>
+      <translation>Wi-Fi 어댑터 상태를 확인하세요</translation>
+    </message>
+    <message>
+      <source>请输入「%1」的密码</source>
+      <translation>“%1”의 비밀번호를 입력하세요</translation>
+    </message>
+    <message>
+      <source>调度</source>
+      <translation>Mission Control</translation>
+    </message>
+    <message>
+      <source>走规则</source>
+      <translation>규칙 기반</translation>
+    </message>
+    <message>
+      <source>轻点复制 · 双击收起后在目标窗口粘贴</source>
+      <translation>탭하여 복사 · 두 번 탭하여 접은 후 대상 창에 붙여넣기</translation>
+    </message>
+    <message>
+      <source>轻点复制 · 双击粘贴到目标窗口</source>
+      <translation>탭하여 복사 · 두 번 탭하여 대상 창에 붙여넣기</translation>
+    </message>
+    <message>
+      <source>输入 Wi-Fi 密码</source>
+      <translation>Wi-Fi 비밀번호 입력</translation>
+    </message>
+    <message>
+      <source>输入「%1」的密码</source>
+      <translation>“%1” 비밀번호 입력</translation>
+    </message>
+    <message>
+      <source>输入法 %1</source>
+      <translation>입력기 %1</translation>
+    </message>
+    <message>
+      <source>输入法徽标</source>
+      <translation>입력기 배지</translation>
+    </message>
+    <message>
+      <source>运营商</source>
+      <translation>통신사</translation>
+    </message>
+    <message>
+      <source>运行中</source>
+      <translation>실행 중</translation>
+    </message>
+    <message>
+      <source>返回</source>
+      <translation>뒤로</translation>
+    </message>
+    <message>
+      <source>连接</source>
+      <translation>연결</translation>
+    </message>
+    <message>
+      <source>连接 %1 失败</source>
+      <translation>%1 연결 실패</translation>
+    </message>
+    <message>
+      <source>连接 %1 超时，请重试</source>
+      <translation>%1 연결 시간이 초과되었습니다. 다시 시도하세요</translation>
+    </message>
+    <message>
+      <source>连接中…</source>
+      <translation>연결 중…</translation>
+    </message>
+    <message>
+      <source>连接失败: %1</source>
+      <translation>연결 실패: %1</translation>
+    </message>
+    <message>
+      <source>退出 %1</source>
+      <translation>%1 종료</translation>
+    </message>
+    <message>
+      <source>通知中心</source>
+      <translation>알림 센터</translation>
+    </message>
+    <message>
+      <source>通知中心 · %1 条未读消息</source>
+      <translation>알림 센터 · 읽지 않은 알림 %1개</translation>
+    </message>
+    <message>
+      <source>速率  ↓ %1 · ↑ %2
+累计  ↓ %3 · ↑ %4</source>
+      <translation>속도  ↓ %1 · ↑ %2
+누적  ↓ %3 · ↑ %4</translation>
+    </message>
+    <message>
+      <source>速率  ↓ 0 B/s · ↑ 0 B/s   |   累计  ↓ 0 B · ↑ 0 B</source>
+      <translation>속도  ↓ 0 B/s · ↑ 0 B/s   |   누적  ↓ 0 B · ↑ 0 B</translation>
+    </message>
+    <message>
+      <source>速率  ↓ 0 B/s · ↑ 0 B/s  |  累计  ↓ 0 B · ↑ 0 B</source>
+      <translation>속도  ↓ 0 B/s · ↑ 0 B/s  |  누적  ↓ 0 B · ↑ 0 B</translation>
+    </message>
+    <message>
+      <source>速记</source>
+      <translation>간단 메모</translation>
+    </message>
+    <message>
+      <source>锁屏</source>
+      <translation>화면 잠금</translation>
+    </message>
+    <message>
+      <source>附近暂未发现 Wi-Fi（点右上角 ↻ 扫描）</source>
+      <translation>주변 Wi-Fi를 찾지 못했습니다 (오른쪽 위 ↻를 눌러 검색)</translation>
+    </message>
+    <message>
+      <source>随手记一句并固定在顶部…</source>
+      <translation>간단히 메모하고 맨 위에 고정…</translation>
+    </message>
+    <message>
+      <source>隐藏</source>
+      <translation>숨기기</translation>
+    </message>
+    <message>
+      <source>需输入密码，正在打开 macOS Wi-Fi 设置…</source>
+      <translation>비밀번호가 필요합니다. macOS Wi-Fi 설정을 여는 중…</translation>
+    </message>
+    <message>
+      <source>静音</source>
+      <translation>음소거</translation>
+    </message>
+    <message>
+      <source>静音切换</source>
+      <translation>음소거 전환</translation>
+    </message>
+    <message>
+      <source>音量</source>
+      <translation>음량</translation>
+    </message>
+    <message>
+      <source>音量 %1%</source>
+      <translation>음량 %1%</translation>
+    </message>
+    <message>
+      <source>音量 静音</source>
+      <translation>음소거</translation>
+    </message>
+    <message>
+      <source>顶</source>
+      <translation>위</translation>
+    </message>
+    <message>
+      <source>顶部内弧</source>
+      <translation>상단 안쪽 호</translation>
+    </message>
+    <message>
+      <source>预览高负载黄/红预警、未读方向雷达红点及麦克风/摄像头隐私微点</source>
+      <translation>고부하 노란색/빨간색 경고, 읽지 않은 메시지 방향 레이더의 빨간 점, 마이크/카메라 개인정보 보호 표시점 미리 보기</translation>
+    </message>
+    <message>
+      <source>麦克风：%1</source>
+      <translation>마이크: %1</translation>
+    </message>
+    <message>
+      <source>黑曜冰白（默认）</source>
+      <translation>흑요석·아이스 화이트(기본값)</translation>
+    </message>
+    <message>
+      <source>（充电中）</source>
+      <translation> (충전 중)</translation>
+    </message>
+    <message>
+      <source>＋速记</source>
+      <translation>＋빠른 메모</translation>
+    </message>
+  </context>
+</TS>

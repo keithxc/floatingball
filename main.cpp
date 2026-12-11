@@ -4,6 +4,7 @@
 #include "panelbackdrop.h"
 #include "quickdeck.h"
 #include "singleinstance.h"
+#include "uilanguage.h"
 
 #include <QApplication>
 #include <QCommandLineParser>
@@ -11,7 +12,6 @@
 #include <QLocale>
 #include <QLoggingCategory>
 #include <QTimer>
-#include <QTranslator>
 
 int main(int argc, char *argv[])
 {
@@ -22,6 +22,13 @@ int main(int argc, char *argv[])
     QLoggingCategory::setFilterRules(QStringLiteral("qt.svg.warning=false"));
 
     QApplication a(argc, argv);
+    // The preferred UI language can differ from the regional/formatting locale.
+    // Install before constructing any application controls.
+    const QLocale systemLocale = QLocale::system();
+    const QStringList uiLanguages = systemLocale.uiLanguages();
+    const QLocale uiLocale = uiLanguages.isEmpty() ? systemLocale : QLocale(uiLanguages.first());
+    if (!UiLanguage::install(uiLocale))
+        qWarning("Could not load the FloatingBall UI translation catalog.");
     ClipboardRead::registerHelper(QCoreApplication::applicationFilePath());
     a.setQuitOnLastWindowClosed(false);
     PanelBackdrop::configureAccessoryApp();
@@ -35,16 +42,6 @@ int main(int argc, char *argv[])
 #ifdef Q_OS_LINUX
     QGuiApplication::setDesktopFileName(QStringLiteral("floatingball"));
 #endif
-
-    QTranslator translator;
-    const QStringList uiLanguages = QLocale::system().uiLanguages();
-    for (const QString &locale : uiLanguages) {
-        const QString baseName = "FloatingBall_" + QLocale(locale).name();
-        if (translator.load(":/i18n/" + baseName)) {
-            a.installTranslator(&translator);
-            break;
-        }
-    }
 
     QCommandLineParser parser;
     parser.setApplicationDescription(

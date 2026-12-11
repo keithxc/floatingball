@@ -1,0 +1,1381 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!DOCTYPE TS>
+<TS version="2.1" language="zh_TW" sourcelanguage="zh_CN">
+  <context>
+    <name>FloatingBallUi</name>
+    <message>
+      <source> [自动]</source>
+      <translation> [自動]</translation>
+    </message>
+    <message>
+      <source> · 超时</source>
+      <translation> · 逾時</translation>
+    </message>
+    <message>
+      <source>%1 · %2台</source>
+      <translation>%1 · %2 台</translation>
+    </message>
+    <message>
+      <source>%1 · 亮度 %2%</source>
+      <translation>%1 · 亮度 %2%</translation>
+    </message>
+    <message>
+      <source>%1 · 今日进度</source>
+      <translation>%1 · 今日進度</translation>
+    </message>
+    <message>
+      <source>%1 · 内存 %2%</source>
+      <translation>%1 · 記憶體 %2%</translation>
+    </message>
+    <message>
+      <source>%1 · 刻度环</source>
+      <translation>%1 · 刻度環</translation>
+    </message>
+    <message>
+      <source>%1 · 电量 %2%</source>
+      <translation>%1 · 電量 %2%</translation>
+    </message>
+    <message>
+      <source>%1 · 磁盘 %2%</source>
+      <translation>%1 · 磁碟 %2%</translation>
+    </message>
+    <message>
+      <source>%1 · 离线</source>
+      <translation>%1 · 離線</translation>
+    </message>
+    <message>
+      <source>%1 · 网络</source>
+      <translation>%1 · 網路</translation>
+    </message>
+    <message>
+      <source>%1 · 隐藏</source>
+      <translation>%1 · 隱藏</translation>
+    </message>
+    <message>
+      <source>%1 · 静音</source>
+      <translation>%1 · 靜音</translation>
+    </message>
+    <message>
+      <source>%1 · 音量 %2%</source>
+      <translation>%1 · 音量 %2%</translation>
+    </message>
+    <message>
+      <source>%1 为 %2 自动策略组，点「测速」可刷新延迟</source>
+      <translation>%1 為 %2 自動策略群組，點選「測試延遲」可更新延遲</translation>
+    </message>
+    <message>
+      <source>%1 条历史通知 · 全部已读</source>
+      <translation>%1 則歷史通知 · 全部已讀</translation>
+    </message>
+    <message>
+      <source>%1 条未读消息 · 点按查看全部</source>
+      <translation>%1 則未讀通知 · 點一下以查看全部</translation>
+    </message>
+    <message>
+      <source>%1 条通知 · %2 条未读</source>
+      <translation>%1 則通知 · %2 則未讀</translation>
+    </message>
+    <message>
+      <source>%1分钟前</source>
+      <translation>%1 分鐘前</translation>
+    </message>
+    <message>
+      <source>0 个匹配 · 右键悬浮球「开始」可呼出 KRunner</source>
+      <translation>0 個符合項目 · 在懸浮球的「開始」按右鍵可開啟 KRunner</translation>
+    </message>
+    <message>
+      <source>12 点表盘刻度</source>
+      <translation>12 點錶盤刻度</translation>
+    </message>
+    <message>
+      <source>2 条未读消息</source>
+      <translation>2 則未讀訊息</translation>
+    </message>
+    <message>
+      <source>24 小时时钟</source>
+      <translation>24 小時時鐘</translation>
+    </message>
+    <message>
+      <source>4G 移动网络</source>
+      <translation>4G 行動網路</translation>
+    </message>
+    <message>
+      <source>4G 网络</source>
+      <translation>4G 網路</translation>
+    </message>
+    <message>
+      <source>CPU 负载</source>
+      <translation>CPU 負載</translation>
+    </message>
+    <message>
+      <source>FloatingBall · 应用启动器</source>
+      <translation>FloatingBall · 應用程式啟動器</translation>
+    </message>
+    <message>
+      <source>FloatingBall · 悬浮球设置</source>
+      <translation>FloatingBall · 懸浮球設定</translation>
+    </message>
+    <message>
+      <source>FloatingBall · 控制中心</source>
+      <translation>FloatingBall · 控制中心</translation>
+    </message>
+    <message>
+      <source>FloatingBall · 触控剪贴板</source>
+      <translation>FloatingBall · 觸控剪貼簿</translation>
+    </message>
+    <message>
+      <source>FloatingBall · 触控甲板</source>
+      <translation>FloatingBall · 觸控面板</translation>
+    </message>
+    <message>
+      <source>IP / 接口</source>
+      <translation>IP／介面</translation>
+    </message>
+    <message>
+      <source>Mihomo 未响应 (%1)</source>
+      <translation>Mihomo 沒有回應 (%1)</translation>
+    </message>
+    <message>
+      <source>TUN 开</source>
+      <translation>TUN 開啟</translation>
+    </message>
+    <message>
+      <source>TUN 透明代理</source>
+      <translation>TUN 透明代理</translation>
+    </message>
+    <message>
+      <source>TUN 透明代理 · 已关闭</source>
+      <translation>TUN 透明代理 · 已關閉</translation>
+    </message>
+    <message>
+      <source>TUN 透明代理 · 已开启</source>
+      <translation>TUN 透明代理 · 已開啟</translation>
+    </message>
+    <message>
+      <source>WPA2 兼容</source>
+      <translation>WPA2 相容</translation>
+    </message>
+    <message>
+      <source>WPA3 (推荐)</source>
+      <translation>WPA3 (建議)</translation>
+    </message>
+    <message>
+      <source>Wi-Fi 密码至少需要 8 位</source>
+      <translation>Wi-Fi 密碼至少需要 8 個字元</translation>
+    </message>
+    <message>
+      <source>Wi-Fi 已关闭</source>
+      <translation>Wi-Fi 已關閉</translation>
+    </message>
+    <message>
+      <source>★ 置顶</source>
+      <translation>★ 置頂</translation>
+    </message>
+    <message>
+      <source>✓ %1 测速完成</source>
+      <translation>✓ %1 延遲測試完成</translation>
+    </message>
+    <message>
+      <source>✓ 4G 已开启，正在注网…</source>
+      <translation>✓ 4G 已開啟，正在註冊網路…</translation>
+    </message>
+    <message>
+      <source>✓ 4G 网络已关闭</source>
+      <translation>✓ 4G 網路已關閉</translation>
+    </message>
+    <message>
+      <source>✓ Mihomo TUN 已关闭</source>
+      <translation>✓ Mihomo TUN 已關閉</translation>
+    </message>
+    <message>
+      <source>✓ Mihomo TUN 已开启</source>
+      <translation>✓ Mihomo TUN 已開啟</translation>
+    </message>
+    <message>
+      <source>✓ Mihomo 已切到 %1 模式</source>
+      <translation>✓ Mihomo 已切換至 %1 模式</translation>
+    </message>
+    <message>
+      <source>✓ Wi-Fi 已关闭</source>
+      <translation>✓ Wi-Fi 已關閉</translation>
+    </message>
+    <message>
+      <source>✓ Wi-Fi 已开启</source>
+      <translation>✓ Wi-Fi 已開啟</translation>
+    </message>
+    <message>
+      <source>✓ 已固定速记并复制到剪贴板</source>
+      <translation>✓ 已釘選速記並複製到剪貼簿</translation>
+    </message>
+    <message>
+      <source>✓ 已复制热点密码</source>
+      <translation>✓ 已複製熱點密碼</translation>
+    </message>
+    <message>
+      <source>✓ 已复制设备 IP: %1</source>
+      <translation>✓ 已複製裝置 IP: %1</translation>
+    </message>
+    <message>
+      <source>✓ 已复制，请在目标窗口粘贴</source>
+      <translation>✓ 已複製，請在目標視窗貼上</translation>
+    </message>
+    <message>
+      <source>✓ 已打开 macOS 互联网共享设置</source>
+      <translation>✓ 已開啟 macOS「網際網路共享」設定</translation>
+    </message>
+    <message>
+      <source>✓ 已断开 %1</source>
+      <translation>✓ 已中斷 %1 連線</translation>
+    </message>
+    <message>
+      <source>✓ 已清空未置顶条目</source>
+      <translation>✓ 已清空未釘選項目</translation>
+    </message>
+    <message>
+      <source>✓ 已连接 %1</source>
+      <translation>✓ 已連接 %1</translation>
+    </message>
+    <message>
+      <source>✓ 已连接到 %1</source>
+      <translation>✓ 已連線至 %1</translation>
+    </message>
+    <message>
+      <source>✓ 热点已关闭</source>
+      <translation>✓ 熱點已關閉</translation>
+    </message>
+    <message>
+      <source>✓ 热点已开启 · %1 (%2 / %3)</source>
+      <translation>✓ 熱點已開啟 · %1 (%2 / %3)</translation>
+    </message>
+    <message>
+      <source>✓ 热点配置已保存（%1 · %2）</source>
+      <translation>✓ 已儲存熱點設定（%1 · %2）</translation>
+    </message>
+    <message>
+      <source>上下拖动或滚轮调节显示器亮度</source>
+      <translation>上下拖曳或使用滾輪調整顯示器亮度</translation>
+    </message>
+    <message>
+      <source>上下拖动调节音量 · 轻点底部图标或右键切换静音</source>
+      <translation>上下拖曳調整音量 · 輕點底部圖示或按右鍵切換靜音</translation>
+    </message>
+    <message>
+      <source>上下滑动浏览 · 轻点复制 · 双击复制并收起 · 右划置顶 / 左划删除</source>
+      <translation>上下滑動瀏覽 · 點一下複製 · 點兩下複製並收起 · 右滑置頂 / 左滑刪除</translation>
+    </message>
+    <message>
+      <source>不透明度</source>
+      <translation>不透明度</translation>
+    </message>
+    <message>
+      <source>个人热点</source>
+      <translation>個人熱點</translation>
+    </message>
+    <message>
+      <source>中央显示</source>
+      <translation>中央顯示</translation>
+    </message>
+    <message>
+      <source>主机遥测</source>
+      <translation>主機遙測</translation>
+    </message>
+    <message>
+      <source>互联网共享</source>
+      <translation>網際網路共享</translation>
+    </message>
+    <message>
+      <source>亮度 %1%</source>
+      <translation>亮度 %1%</translation>
+    </message>
+    <message>
+      <source>仅复制</source>
+      <translation>僅複製</translation>
+    </message>
+    <message>
+      <source>今日已过 %1%</source>
+      <translation>今天已過 %1%</translation>
+    </message>
+    <message>
+      <source>今日时间进度</source>
+      <translation>今日時間進度</translation>
+    </message>
+    <message>
+      <source>保存</source>
+      <translation>儲存</translation>
+    </message>
+    <message>
+      <source>信号状态</source>
+      <translation>訊號狀態</translation>
+    </message>
+    <message>
+      <source>全局</source>
+      <translation>全域</translation>
+    </message>
+    <message>
+      <source>全局代理</source>
+      <translation>全域代理</translation>
+    </message>
+    <message>
+      <source>全屏/最大化</source>
+      <translation>全螢幕／最大化</translation>
+    </message>
+    <message>
+      <source>全屏自动收成胶囊</source>
+      <translation>全螢幕時自動收合為膠囊</translation>
+    </message>
+    <message>
+      <source>全部</source>
+      <translation>全部</translation>
+    </message>
+    <message>
+      <source>全部已读</source>
+      <translation>全部標示為已讀</translation>
+    </message>
+    <message>
+      <source>全部直连</source>
+      <translation>全部直連</translation>
+    </message>
+    <message>
+      <source>共 %1 个应用 · 上下滑动浏览 · 左右滑动切分类 · 右键置顶</source>
+      <translation>共 %1 個應用程式 · 上下滑動瀏覽 · 左右滑動切換分類 · 按右鍵釘選</translation>
+    </message>
+    <message>
+      <source>共享中</source>
+      <translation>共享中</translation>
+    </message>
+    <message>
+      <source>关机 / 休眠</source>
+      <translation>關機 / 休眠</translation>
+    </message>
+    <message>
+      <source>关闭剪贴板</source>
+      <translation>關閉剪貼簿</translation>
+    </message>
+    <message>
+      <source>关闭应用启动器</source>
+      <translation>關閉 App 啟動器</translation>
+    </message>
+    <message>
+      <source>关闭打开甲板前的目标窗口</source>
+      <translation>關閉開啟面板前的目標視窗</translation>
+    </message>
+    <message>
+      <source>关闭控制中心</source>
+      <translation>關閉控制中心</translation>
+    </message>
+    <message>
+      <source>关闭标签/窗</source>
+      <translation>關閉分頁／視窗</translation>
+    </message>
+    <message>
+      <source>关闭热点失败</source>
+      <translation>關閉熱點失敗</translation>
+    </message>
+    <message>
+      <source>关闭热点失败: %1</source>
+      <translation>關閉熱點失敗: %1</translation>
+    </message>
+    <message>
+      <source>关闭触控甲板</source>
+      <translation>關閉觸控面板</translation>
+    </message>
+    <message>
+      <source>内存 %1%</source>
+      <translation>記憶體 %1%</translation>
+    </message>
+    <message>
+      <source>内存 %1% (%2/%3 GB)</source>
+      <translation>記憶體 %1% (%2/%3 GB)</translation>
+    </message>
+    <message>
+      <source>内存占用 (RAM)</source>
+      <translation>記憶體用量 (RAM)</translation>
+    </message>
+    <message>
+      <source>切换 4G 失败: %1</source>
+      <translation>無法切換 4G：%1</translation>
+    </message>
+    <message>
+      <source>切换 4G 网络失败</source>
+      <translation>無法切換 4G 網路</translation>
+    </message>
+    <message>
+      <source>切换 TUN 失败</source>
+      <translation>切換 TUN 失敗</translation>
+    </message>
+    <message>
+      <source>切换 Wi-Fi 失败</source>
+      <translation>切換 Wi-Fi 失敗</translation>
+    </message>
+    <message>
+      <source>切换 Wi-Fi 失败: %1</source>
+      <translation>切換 Wi-Fi 失敗: %1</translation>
+    </message>
+    <message>
+      <source>切换中…</source>
+      <translation>切換中…</translation>
+    </message>
+    <message>
+      <source>切换到 %1</source>
+      <translation>切換至 %1</translation>
+    </message>
+    <message>
+      <source>切换模式失败</source>
+      <translation>切換模式失敗</translation>
+    </message>
+    <message>
+      <source>切换节点失败</source>
+      <translation>切換節點失敗</translation>
+    </message>
+    <message>
+      <source>切标签页</source>
+      <translation>切換分頁</translation>
+    </message>
+    <message>
+      <source>切输入法</source>
+      <translation>切換輸入法</translation>
+    </message>
+    <message>
+      <source>刚刚</source>
+      <translation>剛剛</translation>
+    </message>
+    <message>
+      <source>删除</source>
+      <translation>刪除</translation>
+    </message>
+    <message>
+      <source>刷新列表</source>
+      <translation>重新整理清單</translation>
+    </message>
+    <message>
+      <source>前进</source>
+      <translation>下一頁</translation>
+    </message>
+    <message>
+      <source>办公</source>
+      <translation>辦公</translation>
+    </message>
+    <message>
+      <source>加密</source>
+      <translation>加密</translation>
+    </message>
+    <message>
+      <source>勿扰已开启 · 暂无通知</source>
+      <translation>勿擾已開啟 · 目前沒有通知</translation>
+    </message>
+    <message>
+      <source>勿扰模式</source>
+      <translation>勿擾模式</translation>
+    </message>
+    <message>
+      <source>匹配 %1 个应用 · Enter 打开首项 · Shift+Enter 新建窗口</source>
+      <translation>%1 個符合的應用程式 · Enter 開啟第一項 · Shift+Enter 開啟新視窗</translation>
+    </message>
+    <message>
+      <source>区域截图</source>
+      <translation>區域截圖</translation>
+    </message>
+    <message>
+      <source>单行时钟 + 日期</source>
+      <translation>單行時鐘 + 日期</translation>
+    </message>
+    <message>
+      <source>双</source>
+      <translation>雙</translation>
+    </message>
+    <message>
+      <source>双行 24H 时钟（切输入法闪显）</source>
+      <translation>雙行 24H 時鐘（切換時短暫顯示輸入法）</translation>
+    </message>
+    <message>
+      <source>双行 24H 时钟（按键闪显输入法）</source>
+      <translation>雙行 24H 時鐘（按鍵時短暫顯示輸入法）</translation>
+    </message>
+    <message>
+      <source>双行 24H 纯时钟</source>
+      <translation>雙行 24H 純時鐘</translation>
+    </message>
+    <message>
+      <source>取消</source>
+      <translation>取消</translation>
+    </message>
+    <message>
+      <source>取消置顶</source>
+      <translation>取消釘選</translation>
+    </message>
+    <message>
+      <source>右</source>
+      <translation>右</translation>
+    </message>
+    <message>
+      <source>右侧外弧</source>
+      <translation>右側外弧</translation>
+    </message>
+    <message>
+      <source>名称</source>
+      <translation>名稱</translation>
+    </message>
+    <message>
+      <source>固定</source>
+      <translation>釘選</translation>
+    </message>
+    <message>
+      <source>图片 · %1 × %2 px</source>
+      <translation>圖片 · %1 × %2 px</translation>
+    </message>
+    <message>
+      <source>复制</source>
+      <translation>複製</translation>
+    </message>
+    <message>
+      <source>复制并收起</source>
+      <translation>複製並收起</translation>
+    </message>
+    <message>
+      <source>多屏独立显示</source>
+      <translation>各螢幕獨立顯示</translation>
+    </message>
+    <message>
+      <source>实时数字（CPU / 内存）</source>
+      <translation>即時數值（CPU / 記憶體）</translation>
+    </message>
+    <message>
+      <source>实时网速</source>
+      <translation>即時網速</translation>
+    </message>
+    <message>
+      <source>实时网速  ↓ %1  ·  ↑ %2</source>
+      <translation>即時網速  ↓ %1  ·  ↑ %2</translation>
+    </message>
+    <message>
+      <source>密码</source>
+      <translation>密碼</translation>
+    </message>
+    <message>
+      <source>密码至少需要 8 位</source>
+      <translation>密碼至少需要 8 個字元</translation>
+    </message>
+    <message>
+      <source>密码错误或需要密码</source>
+      <translation>密碼錯誤或需要密碼</translation>
+    </message>
+    <message>
+      <source>屏幕亮度</source>
+      <translation>螢幕亮度</translation>
+    </message>
+    <message>
+      <source>屏幕录制</source>
+      <translation>螢幕錄影</translation>
+    </message>
+    <message>
+      <source>工具</source>
+      <translation>工具</translation>
+    </message>
+    <message>
+      <source>左</source>
+      <translation>左</translation>
+    </message>
+    <message>
+      <source>左侧外弧</source>
+      <translation>左側外弧</translation>
+    </message>
+    <message>
+      <source>已关闭</source>
+      <translation>已關閉</translation>
+    </message>
+    <message>
+      <source>已存 · %1%</source>
+      <translation>已儲存 · %1%</translation>
+    </message>
+    <message>
+      <source>已开启</source>
+      <translation>已開啟</translation>
+    </message>
+    <message>
+      <source>已开启 · %1 台</source>
+      <translation>已開啟 · %1 台</translation>
+    </message>
+    <message>
+      <source>已开启剪贴板收录（仅保存在内存）</source>
+      <translation>已開啟剪貼簿收錄（僅儲存於記憶體）</translation>
+    </message>
+    <message>
+      <source>已暂停收录并清空内存历史</source>
+      <translation>已暫停收錄並清空記憶體中的歷史紀錄</translation>
+    </message>
+    <message>
+      <source>已注册</source>
+      <translation>已註冊</translation>
+    </message>
+    <message>
+      <source>已连 %1 台设备</source>
+      <translation>已連接 %1 台裝置</translation>
+    </message>
+    <message>
+      <source>已连 · %1%</source>
+      <translation>已連線 · %1%</translation>
+    </message>
+    <message>
+      <source>已连接</source>
+      <translation>已連線</translation>
+    </message>
+    <message>
+      <source>已连接 · %1</source>
+      <translation>已連線 · %1</translation>
+    </message>
+    <message>
+      <source>已连接客户端 (%1)</source>
+      <translation>已連線的用戶端 (%1)</translation>
+    </message>
+    <message>
+      <source>已连接客户端 (0)</source>
+      <translation>已連線的用戶端 (0)</translation>
+    </message>
+    <message>
+      <source>已配对 %1 台 · 已连接 %2 台（点按单台连/断）</source>
+      <translation>已配對 %1 台 · 已連接 %2 台（點選裝置以連線／中斷）</translation>
+    </message>
+    <message>
+      <source>常用</source>
+      <translation>常用</translation>
+    </message>
+    <message>
+      <source>常驻输入法徽标（双 / EN）</source>
+      <translation>常駐輸入法徽章（雙 / EN）</translation>
+    </message>
+    <message>
+      <source>平衡</source>
+      <translation>平衡</translation>
+    </message>
+    <message>
+      <source>底</source>
+      <translation>下</translation>
+    </message>
+    <message>
+      <source>底部五点</source>
+      <translation>底部五點</translation>
+    </message>
+    <message>
+      <source>开发</source>
+      <translation>開發</translation>
+    </message>
+    <message>
+      <source>开启热点后将在此显示接入设备</source>
+      <translation>開啟熱點後，連線裝置會顯示於此</translation>
+    </message>
+    <message>
+      <source>开启热点失败: %1</source>
+      <translation>開啟熱點失敗: %1</translation>
+    </message>
+    <message>
+      <source>开放</source>
+      <translation>開放</translation>
+    </message>
+    <message>
+      <source>当前已连接 %1</source>
+      <translation>目前已連線至 %1</translation>
+    </message>
+    <message>
+      <source>当前无线网卡正在提供个人热点</source>
+      <translation>目前無線網卡正在提供個人熱點</translation>
+    </message>
+    <message>
+      <source>当前窗口与标签控制</source>
+      <translation>目前視窗與分頁控制</translation>
+    </message>
+    <message>
+      <source>影音</source>
+      <translation>影音</translation>
+    </message>
+    <message>
+      <source>快捷预设：</source>
+      <translation>快速預設：</translation>
+    </message>
+    <message>
+      <source>性能</source>
+      <translation>效能</translation>
+    </message>
+    <message>
+      <source>恢复默认</source>
+      <translation>恢復預設值</translation>
+    </message>
+    <message>
+      <source>悬停提示预览：%1</source>
+      <translation>懸停提示預覽：%1</translation>
+    </message>
+    <message>
+      <source>悬浮球尺寸</source>
+      <translation>懸浮球大小</translation>
+    </message>
+    <message>
+      <source>悬浮球设置</source>
+      <translation>懸浮球設定</translation>
+    </message>
+    <message>
+      <source>截屏 / 录屏</source>
+      <translation>截圖 / 螢幕錄影</translation>
+    </message>
+    <message>
+      <source>所有消息均已处理完毕
+新通知会自动显示在主球与此处</source>
+      <translation>所有訊息皆已處理完畢
+新通知會自動顯示在主球與此處</translation>
+    </message>
+    <message>
+      <source>打开 %1</source>
+      <translation>開啟 %1</translation>
+    </message>
+    <message>
+      <source>打开显示器设置</source>
+      <translation>開啟顯示器設定</translation>
+    </message>
+    <message>
+      <source>打开调度中心 / 多任务视图</source>
+      <translation>開啟指揮中心 / 工作檢視</translation>
+    </message>
+    <message>
+      <source>搜索应用</source>
+      <translation>搜尋 App</translation>
+    </message>
+    <message>
+      <source>搜索应用（中英文 / 关键词），回车即开…</source>
+      <translation>搜尋應用程式（中英文／關鍵字），按 Enter 開啟…</translation>
+    </message>
+    <message>
+      <source>搜网中…</source>
+      <translation>正在搜尋網路…</translation>
+    </message>
+    <message>
+      <source>摄像头：%1</source>
+      <translation>相機：%1</translation>
+    </message>
+    <message>
+      <source>操作 %1 未完成（设备可能未开机/未在附近）</source>
+      <translation>%1 操作未完成（裝置可能未開機或不在附近）</translation>
+    </message>
+    <message>
+      <source>收到新通知</source>
+      <translation>收到新通知</translation>
+    </message>
+    <message>
+      <source>放大预览 · 1:1 实际大小（%5 px） · 边缘胶囊
+%1 · %2 · %3 · %4</source>
+      <translation>放大預覽 · 實際大小（%5 px）· 邊緣膠囊
+%1 · %2 · %3 · %4</translation>
+    </message>
+    <message>
+      <source>新建 %1 窗口</source>
+      <translation>開啟 %1 新視窗</translation>
+    </message>
+    <message>
+      <source>无TUN</source>
+      <translation>無 TUN</translation>
+    </message>
+    <message>
+      <source>无信号</source>
+      <translation>無訊號</translation>
+    </message>
+    <message>
+      <source>无法保存速记，请先取消固定部分条目</source>
+      <translation>無法儲存速記，請先取消釘選部分項目</translation>
+    </message>
+    <message>
+      <source>无法安全传递 Wi-Fi 密码</source>
+      <translation>無法安全傳遞 Wi-Fi 密碼</translation>
+    </message>
+    <message>
+      <source>无法安全传递热点密码</source>
+      <translation>無法安全傳遞熱點密碼</translation>
+    </message>
+    <message>
+      <source>无法确认目标窗口</source>
+      <translation>無法確認目標視窗</translation>
+    </message>
+    <message>
+      <source>无法读取 BlueZ 蓝牙状态</source>
+      <translation>無法讀取 BlueZ 藍牙狀態</translation>
+    </message>
+    <message>
+      <source>时钟与日期</source>
+      <translation>時鐘與日期</translation>
+    </message>
+    <message>
+      <source>时钟与输入法</source>
+      <translation>時鐘與輸入法</translation>
+    </message>
+    <message>
+      <source>显示</source>
+      <translation>顯示</translation>
+    </message>
+    <message>
+      <source>显示未读消息方向雷达红点</source>
+      <translation>顯示未讀訊息方向雷達紅點</translation>
+    </message>
+    <message>
+      <source>显示桌面</source>
+      <translation>顯示桌面</translation>
+    </message>
+    <message>
+      <source>显示麦克风 / 摄像头隐私微点</source>
+      <translation>顯示麥克風 / 攝影機隱私小圓點</translation>
+    </message>
+    <message>
+      <source>暂无已配对蓝牙设备</source>
+      <translation>尚無已配對的藍牙裝置</translation>
+    </message>
+    <message>
+      <source>暂无通知</source>
+      <translation>目前沒有通知</translation>
+    </message>
+    <message>
+      <source>最小化</source>
+      <translation>最小化</translation>
+    </message>
+    <message>
+      <source>有未读通知</source>
+      <translation>有未讀通知</translation>
+    </message>
+    <message>
+      <source>有线网络 (en0)</source>
+      <translation>有線網路 (en0)</translation>
+    </message>
+    <message>
+      <source>未分配</source>
+      <translation>尚未指派</translation>
+    </message>
+    <message>
+      <source>未开启</source>
+      <translation>未開啟</translation>
+    </message>
+    <message>
+      <source>未找到 %1，请刷新列表</source>
+      <translation>找不到 %1，請重新整理清單</translation>
+    </message>
+    <message>
+      <source>未找到 nmcli</source>
+      <translation>找不到 nmcli</translation>
+    </message>
+    <message>
+      <source>未检测到 Mihomo 策略组（默认端口 127.0.0.1:9090）</source>
+      <translation>未偵測到 Mihomo 策略群組（預設位址 127.0.0.1:9090）</translation>
+    </message>
+    <message>
+      <source>未连接</source>
+      <translation>未連線</translation>
+    </message>
+    <message>
+      <source>本地未连接</source>
+      <translation>本機未連線</translation>
+    </message>
+    <message>
+      <source>本次流量</source>
+      <translation>本次數據用量</translation>
+    </message>
+    <message>
+      <source>松手贴边吸附</source>
+      <translation>放開後吸附至邊緣</translation>
+    </message>
+    <message>
+      <source>极简表盘</source>
+      <translation>極簡錶盤</translation>
+    </message>
+    <message>
+      <source>检测中…</source>
+      <translation>偵測中…</translation>
+    </message>
+    <message>
+      <source>模拟摄像头</source>
+      <translation>模擬攝影機</translation>
+    </message>
+    <message>
+      <source>模拟满载与提醒态</source>
+      <translation>模擬滿載與提醒狀態</translation>
+    </message>
+    <message>
+      <source>模拟麦克风</source>
+      <translation>模擬麥克風</translation>
+    </message>
+    <message>
+      <source>正在关闭 4G 移动网络…</source>
+      <translation>正在關閉 4G 行動網路…</translation>
+    </message>
+    <message>
+      <source>正在关闭 Wi-Fi…</source>
+      <translation>正在關閉 Wi-Fi…</translation>
+    </message>
+    <message>
+      <source>正在关闭热点…</source>
+      <translation>正在關閉熱點…</translation>
+    </message>
+    <message>
+      <source>正在启动 %1 热点 (%2)…</source>
+      <translation>正在啟動 %1 熱點 (%2)…</translation>
+    </message>
+    <message>
+      <source>正在开启 4G 移动网络…</source>
+      <translation>正在開啟 4G 行動網路…</translation>
+    </message>
+    <message>
+      <source>正在开启 Wi-Fi…</source>
+      <translation>正在開啟 Wi-Fi…</translation>
+    </message>
+    <message>
+      <source>正在扫描附近 Wi-Fi…</source>
+      <translation>正在掃描附近的 Wi-Fi…</translation>
+    </message>
+    <message>
+      <source>正在播放</source>
+      <translation>播放中</translation>
+    </message>
+    <message>
+      <source>正在断开 %1…</source>
+      <translation>正在中斷 %1 連線…</translation>
+    </message>
+    <message>
+      <source>正在测试 %1 延迟…</source>
+      <translation>正在測試 %1 延遲…</translation>
+    </message>
+    <message>
+      <source>正在读取蓝牙设备…</source>
+      <translation>正在讀取藍牙裝置…</translation>
+    </message>
+    <message>
+      <source>正在连接 %1…</source>
+      <translation>正在連接 %1…</translation>
+    </message>
+    <message>
+      <source>正在连接网络，请稍候…</source>
+      <translation>正在連線至網路，請稍候…</translation>
+    </message>
+    <message>
+      <source>没有匹配的应用（可按 Esc 清空搜索）</source>
+      <translation>沒有符合的應用程式（按 Esc 清除搜尋）</translation>
+    </message>
+    <message>
+      <source>测速</source>
+      <translation>測試延遲</translation>
+    </message>
+    <message>
+      <source>测速超时或失败</source>
+      <translation>延遲測試逾時或失敗</translation>
+    </message>
+    <message>
+      <source>深海冰蓝</source>
+      <translation>深海冰藍</translation>
+    </message>
+    <message>
+      <source>清空</source>
+      <translation>全部清除</translation>
+    </message>
+    <message>
+      <source>清空搜索</source>
+      <translation>清除搜尋</translation>
+    </message>
+    <message>
+      <source>清空未置顶</source>
+      <translation>清空未釘選項目</translation>
+    </message>
+    <message>
+      <source>清除此通知</source>
+      <translation>清除此通知</translation>
+    </message>
+    <message>
+      <source>游戏</source>
+      <translation>遊戲</translation>
+    </message>
+    <message>
+      <source>点击切换功耗模式（节能 / 平衡 / 性能）</source>
+      <translation>點擊切換電源模式（節能 / 平衡 / 效能）</translation>
+    </message>
+    <message>
+      <source>点击右上角「蓝牙已关」可重新开启蓝牙</source>
+      <translation>點選右上角「藍牙已關」可重新開啟藍牙</translation>
+    </message>
+    <message>
+      <source>点击圆标一键开关 4G 网络</source>
+      <translation>點選圓形圖示即可開關 4G 網路</translation>
+    </message>
+    <message>
+      <source>点击圆标一键开关 Wi-Fi</source>
+      <translation>點選圓形圖示即可開關 Wi-Fi</translation>
+    </message>
+    <message>
+      <source>点击圆标一键开关个人热点</source>
+      <translation>點一下圓形圖示以開關個人熱點</translation>
+    </message>
+    <message>
+      <source>点击圆标一键开关蓝牙</source>
+      <translation>點一下圓形圖示以開關藍牙</translation>
+    </message>
+    <message>
+      <source>点击圆标轮切 规则 / 全局 / 直连</source>
+      <translation>點一下圓形圖示以輪流切換 規則 / 全域 / 直連</translation>
+    </message>
+    <message>
+      <source>点击打开 macOS 互联网共享设置</source>
+      <translation>點一下以開啟 macOS「網際網路共享」設定</translation>
+    </message>
+    <message>
+      <source>点击打开活动监视器</source>
+      <translation>點擊開啟「活動監視器」</translation>
+    </message>
+    <message>
+      <source>点按直接作用于当前窗口</source>
+      <translation>點一下即可操作目前視窗</translation>
+    </message>
+    <message>
+      <source>点按连接</source>
+      <translation>點選以連線</translation>
+    </message>
+    <message>
+      <source>热点共享中</source>
+      <translation>熱點共享中</translation>
+    </message>
+    <message>
+      <source>热点名称不能为空</source>
+      <translation>熱點名稱不能空白</translation>
+    </message>
+    <message>
+      <source>热点已广播（10.42.0.1/24），等待设备连接…</source>
+      <translation>熱點已開始廣播（10.42.0.1/24），等待裝置連線…</translation>
+    </message>
+    <message>
+      <source>琥珀暖光</source>
+      <translation>琥珀暖光</translation>
+    </message>
+    <message>
+      <source>电量</source>
+      <translation>電量</translation>
+    </message>
+    <message>
+      <source>电量 %1%%2</source>
+      <translation>電量 %1%%2</translation>
+    </message>
+    <message>
+      <source>直连</source>
+      <translation>直連</translation>
+    </message>
+    <message>
+      <source>磁盘 %1%</source>
+      <translation>磁碟 %1%</translation>
+    </message>
+    <message>
+      <source>磁盘 %1% (剩 %2 GB)</source>
+      <translation>磁碟 %1%（剩餘 %2 GB）</translation>
+    </message>
+    <message>
+      <source>策略组名称</source>
+      <translation>策略群組名稱</translation>
+    </message>
+    <message>
+      <source>筛选历史记录…</source>
+      <translation>篩選歷史紀錄…</translation>
+    </message>
+    <message>
+      <source>筛选记录</source>
+      <translation>篩選記錄</translation>
+    </message>
+    <message>
+      <source>简体双拼</source>
+      <translation>簡體雙拼</translation>
+    </message>
+    <message>
+      <source>粘贴</source>
+      <translation>貼上</translation>
+    </message>
+    <message>
+      <source>粘贴到目标窗口</source>
+      <translation>貼上至目標視窗</translation>
+    </message>
+    <message>
+      <source>系统</source>
+      <translation>系統</translation>
+    </message>
+    <message>
+      <source>系统已静音（静音前 %1%），点击取消静音</source>
+      <translation>系統已靜音（靜音前為 %1%），點一下取消靜音</translation>
+    </message>
+    <message>
+      <source>系统盘占用</source>
+      <translation>系統磁碟用量</translation>
+    </message>
+    <message>
+      <source>系统设置</source>
+      <translation>系統設定</translation>
+    </message>
+    <message>
+      <source>系统音量 %1%，点击静音</source>
+      <translation>系統音量 %1%，點一下靜音</translation>
+    </message>
+    <message>
+      <source>纯净时钟</source>
+      <translation>純淨時鐘</translation>
+    </message>
+    <message>
+      <source>经典双光环</source>
+      <translation>經典雙光環</translation>
+    </message>
+    <message>
+      <source>经典圆环模式 · 1:1 实际大小（%1 px） · 边缘胶囊</source>
+      <translation>經典圓環 · 實際大小（%1 px）· 邊緣膠囊</translation>
+    </message>
+    <message>
+      <source>编辑</source>
+      <translation>編輯</translation>
+    </message>
+    <message>
+      <source>网络</source>
+      <translation>網路</translation>
+    </message>
+    <message>
+      <source>网络信号</source>
+      <translation>網路訊號</translation>
+    </message>
+    <message>
+      <source>网速  ↓ 0 B/s  ·  ↑ 0 B/s</source>
+      <translation>網速  ↓ 0 B/s  ·  ↑ 0 B/s</translation>
+    </message>
+    <message>
+      <source>置顶到「常用」</source>
+      <translation>釘選至「常用」</translation>
+    </message>
+    <message>
+      <source>翡翠薄荷</source>
+      <translation>翡翠薄荷</translation>
+    </message>
+    <message>
+      <source>自动收录</source>
+      <translation>自動收錄</translation>
+    </message>
+    <message>
+      <source>自动适配</source>
+      <translation>自動調整</translation>
+    </message>
+    <message>
+      <source>至少 8 位</source>
+      <translation>至少 8 碼</translation>
+    </message>
+    <message>
+      <source>至少 8 位密码</source>
+      <translation>至少 8 個字元的密碼</translation>
+    </message>
+    <message>
+      <source>节能</source>
+      <translation>節能</translation>
+    </message>
+    <message>
+      <source>蓝牙</source>
+      <translation>藍牙</translation>
+    </message>
+    <message>
+      <source>蓝牙适配器已关闭</source>
+      <translation>藍牙介面卡已關閉</translation>
+    </message>
+    <message>
+      <source>表盘配色</source>
+      <translation>錶盤配色</translation>
+    </message>
+    <message>
+      <source>规则</source>
+      <translation>規則</translation>
+    </message>
+    <message>
+      <source>规则 · 检测中</source>
+      <translation>規則 · 偵測中</translation>
+    </message>
+    <message>
+      <source>触控剪贴板</source>
+      <translation>觸控剪貼簿</translation>
+    </message>
+    <message>
+      <source>触控快捷甲板</source>
+      <translation>觸控快捷面板</translation>
+    </message>
+    <message>
+      <source>请先点击「编辑」设置至少 8 位密码</source>
+      <translation>請先點一下「編輯」，設定至少 8 個字元的密碼</translation>
+    </message>
+    <message>
+      <source>请先选择历史条目</source>
+      <translation>請先選取歷史項目</translation>
+    </message>
+    <message>
+      <source>请在系统网络设置中配置此认证方式</source>
+      <translation>請在系統網路設定中設定此驗證方式</translation>
+    </message>
+    <message>
+      <source>请手动粘贴</source>
+      <translation>請手動貼上</translation>
+    </message>
+    <message>
+      <source>请检查 Wi-Fi 网卡状态</source>
+      <translation>請檢查 Wi-Fi 網路卡狀態</translation>
+    </message>
+    <message>
+      <source>请输入「%1」的密码</source>
+      <translation>請輸入「%1」的密碼</translation>
+    </message>
+    <message>
+      <source>调度</source>
+      <translation>指揮中心</translation>
+    </message>
+    <message>
+      <source>走规则</source>
+      <translation>依規則</translation>
+    </message>
+    <message>
+      <source>轻点复制 · 双击收起后在目标窗口粘贴</source>
+      <translation>點一下複製 · 點兩下收起後，再於目標視窗貼上</translation>
+    </message>
+    <message>
+      <source>轻点复制 · 双击粘贴到目标窗口</source>
+      <translation>點一下複製 · 點兩下貼上至目標視窗</translation>
+    </message>
+    <message>
+      <source>输入 Wi-Fi 密码</source>
+      <translation>輸入 Wi-Fi 密碼</translation>
+    </message>
+    <message>
+      <source>输入「%1」的密码</source>
+      <translation>輸入「%1」的密碼</translation>
+    </message>
+    <message>
+      <source>输入法 %1</source>
+      <translation>輸入法 %1</translation>
+    </message>
+    <message>
+      <source>输入法徽标</source>
+      <translation>輸入法徽章</translation>
+    </message>
+    <message>
+      <source>运营商</source>
+      <translation>電信業者</translation>
+    </message>
+    <message>
+      <source>运行中</source>
+      <translation>執行中</translation>
+    </message>
+    <message>
+      <source>返回</source>
+      <translation>上一頁</translation>
+    </message>
+    <message>
+      <source>连接</source>
+      <translation>連線</translation>
+    </message>
+    <message>
+      <source>连接 %1 失败</source>
+      <translation>連線至 %1 失敗</translation>
+    </message>
+    <message>
+      <source>连接 %1 超时，请重试</source>
+      <translation>連線至 %1 逾時，請重試</translation>
+    </message>
+    <message>
+      <source>连接中…</source>
+      <translation>連線中…</translation>
+    </message>
+    <message>
+      <source>连接失败: %1</source>
+      <translation>連線失敗: %1</translation>
+    </message>
+    <message>
+      <source>退出 %1</source>
+      <translation>結束 %1</translation>
+    </message>
+    <message>
+      <source>通知中心</source>
+      <translation>通知中心</translation>
+    </message>
+    <message>
+      <source>通知中心 · %1 条未读消息</source>
+      <translation>通知中心 · %1 則未讀通知</translation>
+    </message>
+    <message>
+      <source>速率  ↓ %1 · ↑ %2
+累计  ↓ %3 · ↑ %4</source>
+      <translation>速率  ↓ %1 · ↑ %2
+累計  ↓ %3 · ↑ %4</translation>
+    </message>
+    <message>
+      <source>速率  ↓ 0 B/s · ↑ 0 B/s   |   累计  ↓ 0 B · ↑ 0 B</source>
+      <translation>速率  ↓ 0 B/s · ↑ 0 B/s   |   累計  ↓ 0 B · ↑ 0 B</translation>
+    </message>
+    <message>
+      <source>速率  ↓ 0 B/s · ↑ 0 B/s  |  累计  ↓ 0 B · ↑ 0 B</source>
+      <translation>速率  ↓ 0 B/s · ↑ 0 B/s  |  累計  ↓ 0 B · ↑ 0 B</translation>
+    </message>
+    <message>
+      <source>速记</source>
+      <translation>速記</translation>
+    </message>
+    <message>
+      <source>锁屏</source>
+      <translation>鎖定螢幕</translation>
+    </message>
+    <message>
+      <source>附近暂未发现 Wi-Fi（点右上角 ↻ 扫描）</source>
+      <translation>附近尚未找到 Wi-Fi（點選右上角 ↻ 掃描）</translation>
+    </message>
+    <message>
+      <source>随手记一句并固定在顶部…</source>
+      <translation>隨手記一句並釘選在最上方…</translation>
+    </message>
+    <message>
+      <source>隐藏</source>
+      <translation>隱藏</translation>
+    </message>
+    <message>
+      <source>需输入密码，正在打开 macOS Wi-Fi 设置…</source>
+      <translation>需要輸入密碼，正在開啟 macOS Wi-Fi 設定…</translation>
+    </message>
+    <message>
+      <source>静音</source>
+      <translation>靜音</translation>
+    </message>
+    <message>
+      <source>静音切换</source>
+      <translation>切換靜音</translation>
+    </message>
+    <message>
+      <source>音量</source>
+      <translation>音量</translation>
+    </message>
+    <message>
+      <source>音量 %1%</source>
+      <translation>音量 %1%</translation>
+    </message>
+    <message>
+      <source>音量 静音</source>
+      <translation>已靜音</translation>
+    </message>
+    <message>
+      <source>顶</source>
+      <translation>上</translation>
+    </message>
+    <message>
+      <source>顶部内弧</source>
+      <translation>頂部內弧</translation>
+    </message>
+    <message>
+      <source>预览高负载黄/红预警、未读方向雷达红点及麦克风/摄像头隐私微点</source>
+      <translation>預覽高負載黃／紅警示、未讀訊息方向雷達紅點及麥克風／攝影機隱私小圓點</translation>
+    </message>
+    <message>
+      <source>麦克风：%1</source>
+      <translation>麥克風：%1</translation>
+    </message>
+    <message>
+      <source>黑曜冰白（默认）</source>
+      <translation>黑曜冰白（預設）</translation>
+    </message>
+    <message>
+      <source>（充电中）</source>
+      <translation>（充電中）</translation>
+    </message>
+    <message>
+      <source>＋速记</source>
+      <translation>＋速記</translation>
+    </message>
+  </context>
+</TS>
