@@ -76,13 +76,19 @@ bool fitsSocketPath(const QString &path)
 
 enum class SocketFile { Missing, OwnedSocket, Invalid };
 
-SocketFile socketFile(const QString &path)
+struct SocketIdentity {
+    dev_t device = 0;
+    ino_t inode = 0;
+};
+
+SocketFile socketFile(const QString &path, SocketIdentity *identity = nullptr)
 {
     struct stat st{};
     if (::lstat(QFile::encodeName(path).constData(), &st) != 0)
         return errno == ENOENT ? SocketFile::Missing : SocketFile::Invalid;
-    return S_ISSOCK(st.st_mode) && st.st_uid == geteuid()
-        ? SocketFile::OwnedSocket : SocketFile::Invalid;
+    if (!S_ISSOCK(st.st_mode) || st.st_uid != geteuid()) return SocketFile::Invalid;
+    if (identity) *identity = {st.st_dev, st.st_ino};
+    return SocketFile::OwnedSocket;
 }
 #endif
 
@@ -101,6 +107,7 @@ enum class Handoff { Absent, Delivered, Failed };
 
 Handoff forward(const QString &name, const QByteArray &command, QDeadlineTimer deadline)
 {
+    if (deadline.hasExpired()) return Handoff::Failed;
     QLocalSocket peer;
     peer.setReadBufferSize(4);
     peer.connectToServer(name);
@@ -168,14 +175,27 @@ SingleInstance::Result SingleInstance::start(const QString &endpoint, const QByt
     do {
         const bool elected = lock->tryLock(0);
         if (!elected && lock->error() != QLockFile::LockFailedError) return Result::Failed;
+#ifdef Q_OS_UNIX
+        SocketIdentity probedIdentity;
+        const auto probedFile = socketFile(endpoint, &probedIdentity);
+        if (probedFile == SocketFile::Invalid) return Result::Failed;
+#endif
         // Also probe when elected: older primaries at the private endpoint had no lock.
         const Handoff result = forward(name, command, deadline);
         if (result == Handoff::Delivered) return Result::Forwarded;
         if (result == Handoff::Failed) return Result::Failed;
         if (elected) {
 #ifdef Q_OS_UNIX
-            const auto existing = socketFile(endpoint);
+            SocketIdentity currentIdentity;
+            const auto existing = socketFile(endpoint, &currentIdentity);
             if (existing == SocketFile::Invalid) return Result::Failed;
+            // Only remove the owned socket that actually refused our probe. A
+            // legacy primary has no election lock and may have appeared meanwhile.
+            if (existing == SocketFile::OwnedSocket
+                && (probedFile != SocketFile::OwnedSocket
+                    || currentIdentity.device != probedIdentity.device
+                    || currentIdentity.inode != probedIdentity.inode))
+                return Result::Failed;
             if (existing == SocketFile::OwnedSocket && !QLocalServer::removeServer(name))
                 return Result::Failed;
 #endif
@@ -213,12 +233,21 @@ void SingleInstance::receive(QObject *context, std::function<void(const QByteArr
             timeout->start(requestTimeoutMs);
             auto read = [client, dispatch, timeout] {
                 if (!timeout->isActive()) return;
-                if (client->bytesAvailable() > maxFrame || !client->canReadLine()) {
-                    if (client->bytesAvailable() >= maxFrame) client->abort();
+                // The extra byte distinguishes a full frame from an oversized
+                // stream without ever buffering an unbounded request. A frame
+                // includes its newline; EOF alone is never a delimiter.
+                if (client->bytesAvailable() > maxFrame) {
+                    client->abort();
+                    return;
+                }
+                if (!client->canReadLine()) {
+                    if (client->bytesAvailable() == maxFrame) client->abort();
                     return;
                 }
                 timeout->stop();
-                const QByteArray command = client->readLine().chopped(1);
+                const QByteArray command = client->readLine(maxFrame).chopped(1);
+                // One command per connection. Do not interpret JSON, trim input,
+                // or accept an otherwise valid prefix of a coalesced request.
                 if (client->bytesAvailable() || !validCommand(command)) {
                     client->abort();
                     return;

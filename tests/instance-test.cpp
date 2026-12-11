@@ -14,6 +14,10 @@
 #include <vector>
 #ifdef Q_OS_UNIX
 #include <sys/stat.h>
+#include <sys/socket.h>
+#include <sys/un.h>
+#include <unistd.h>
+#include <cstring>
 #endif
 
 namespace {
@@ -35,6 +39,97 @@ bool check(bool ok, const char *description)
 }
 
 #ifdef Q_OS_UNIX
+// Every peer uses this test's private directory, never the application endpoint.
+bool rejectedFrame(const QString &endpoint, const QByteArray &frame,
+                   const QStringList &commands)
+{
+    const int before = commands.size();
+    QLocalSocket peer;
+    peer.connectToServer(endpoint);
+    if (!check(peer.waitForConnected(500), "connect negative-case peer")) return false;
+    if (peer.write(frame) != frame.size()) return false;
+    peer.flush();
+    return check(until([&] { return peer.state() == QLocalSocket::UnconnectedState; }, 1500)
+                 && peer.readAll().isEmpty() && commands.size() == before,
+                 "invalid frame closes without dispatch or ACK");
+}
+
+bool acceptedFrame(const QString &endpoint, const QByteArray &command, int split,
+                   const QStringList &commands)
+{
+    const int before = commands.size();
+    const QByteArray frame = command + '\n';
+    QLocalSocket peer;
+    peer.connectToServer(endpoint);
+    if (!peer.waitForConnected(500)) return false;
+    if (split > 0) {
+        if (peer.write(frame.left(split)) != split) return false;
+        peer.flush();
+        // Let the real receiver observe the incomplete frame before its suffix.
+        QCoreApplication::processEvents(QEventLoop::AllEvents, 10);
+        if (!check(commands.size() == before, "no dispatch before newline")) return false;
+    }
+    const QByteArray suffix = frame.mid(split);
+    if (peer.write(suffix) != suffix.size()) return false;
+    peer.flush();
+    return check(until([&] { return peer.state() == QLocalSocket::UnconnectedState; }, 1500)
+                 && peer.readAll() == "ok\n" && commands.size() == before + 1
+                 && commands.last() == QString::fromLatin1(command),
+                 "every command split dispatches exactly once with legacy ACK");
+}
+
+bool framingProperties(const QString &endpoint, const QStringList &commands)
+{
+    const QList<QByteArray> valid = {"record", "capture", "show-clipboard", "show-deck", "show"};
+    // Exhaust all two-part boundaries (including an unsplit frame) of every command.
+    for (const auto &command : valid) {
+        for (int split = 0; split <= command.size(); ++split)
+            if (!acceptedFrame(endpoint, command, split, commands)) return false;
+        for (const auto &second : valid)
+            if (!rejectedFrame(endpoint, command + '\n' + second + '\n', commands)) return false;
+    }
+    const QList<QByteArray> invalid = {
+        "\n", "unknown\n", "Show\n", " show\n", "show \n", "show\r\n",
+        "show\n\n", "show\nx", "{}\n", "[]\n", "null\n", "true\n", "42\n",
+        "\"show\"\n", "{\"command\":\"show\"}\n", "{bad json}\n",
+        QByteArray("show\0\n", 6), QByteArray("show\n\0", 6), QByteArray("\xff\xfe\n", 3),
+        QByteArray(31, 'x') + '\n', QByteArray(32, 'x'),
+        QByteArray(32, 'x') + '\n', QByteArray(4096, 'x') + '\n'
+    };
+    for (const auto &frame : invalid)
+        if (!rejectedFrame(endpoint, frame, commands)) return false;
+
+    // Fixed-seed byte corpus: bounded count/length, reproducible on every host.
+    quint32 state = 0x51a7c0de;
+    auto next = [&] { state ^= state << 13; state ^= state >> 17; state ^= state << 5; return state; };
+    for (int sample = 0; sample < 64; ++sample) {
+        QByteArray frame;
+        const int length = int(next() % 80);
+        for (int i = 0; i < length; ++i) frame.append(char(next() & 0xff));
+        // A leading NUL ensures this corpus cannot accidentally become a command.
+        frame.prepend('\0');
+        frame.append('\n');
+        if (!rejectedFrame(endpoint, frame, commands)) return false;
+    }
+    // EOF cannot complete any proper prefix, even when it is a whole command.
+    for (int length = 0; length <= 14; ++length) {
+        const int before = commands.size();
+        QLocalSocket peer;
+        peer.connectToServer(endpoint);
+        if (!peer.waitForConnected(500)) return false;
+        const QByteArray prefix = QByteArray("show-clipboard").left(length);
+        peer.write(prefix);
+        peer.flush();
+        peer.disconnectFromServer();
+        if (!until([&] { return peer.state() == QLocalSocket::UnconnectedState; }, 500)) return false;
+        // A following valid transaction is an event-loop barrier and checks that
+        // partial state never leaks between connections.
+        if (!acceptedFrame(endpoint, "show", 0, commands)
+            || !check(commands.size() == before + 1, "truncated peer never dispatches")) return false;
+    }
+    return acceptedFrame(endpoint, "record", 3, commands);
+}
+
 bool socketCases(const QString &endpoint)
 {
     SingleInstance server;
@@ -58,17 +153,7 @@ bool socketCases(const QString &endpoint)
                && commands.first() == "show-deck" && peer.readAll() == "ok\n",
                "segmented command dispatched once and acknowledged")) return false;
 
-    for (const QByteArray &frame : {QByteArray("unknown\n"), QByteArray(40, 'a'),
-                                    QByteArray("show\nrecord\n")}) {
-        QLocalSocket invalid;
-        invalid.connectToServer(endpoint);
-        if (!invalid.waitForConnected(500)) return false;
-        invalid.write(frame);
-        invalid.flush();
-        if (!check(until([&] { return invalid.state() == QLocalSocket::UnconnectedState; })
-                   && invalid.bytesAvailable() == 0 && commands.size() == 1,
-                   "invalid or excessive frame rejected without dispatch or ACK")) return false;
-    }
+    if (!framingProperties(endpoint, commands)) return false;
 
     std::vector<std::unique_ptr<QLocalSocket>> idle;
     for (int i = 0; i < 16; ++i) {
@@ -83,17 +168,30 @@ bool socketCases(const QString &endpoint)
     if (!excess.waitForConnected(500)) return false;
     if (!check(until([&] { return excess.state() == QLocalSocket::UnconnectedState; }, 800),
                "excess idle client is closed")) return false;
-    return check(until([&] {
+    if (!check(until([&] {
         for (const auto &client : idle)
             if (client->state() != QLocalSocket::UnconnectedState) return false;
         return true;
-    }), "idle client deadline releases every slot");
+    }), "idle client deadline releases every slot")) return false;
+    if (!acceptedFrame(endpoint, "capture", 2, commands)) return false;
+    const int before = commands.size();
+    QLocalSocket truncated;
+    truncated.connectToServer(endpoint);
+    if (!truncated.waitForConnected(500)) return false;
+    truncated.write("show");
+    truncated.flush();
+    return check(until([&] { return truncated.state() == QLocalSocket::UnconnectedState; })
+                 && commands.size() == before && truncated.readAll().isEmpty(),
+                 "unterminated valid command expires without dispatch or ACK")
+        && acceptedFrame(endpoint, "show", 0, commands);
 }
 
-bool badAck(const QString &endpoint, const QByteArray &reply)
+bool ackCase(const QString &endpoint, const QByteArray &reply, bool accepted = false)
 {
     QLocalServer existing;
     if (!existing.listen(endpoint)) return false;
+    struct stat identity{};
+    if (::lstat(QFile::encodeName(endpoint).constData(), &identity) != 0) return false;
     QObject::connect(&existing, &QLocalServer::newConnection, &existing, [&] {
         auto *client = existing.nextPendingConnection();
         auto send = [client, reply] {
@@ -106,11 +204,72 @@ bool badAck(const QString &endpoint, const QByteArray &reply)
         send();
     });
     QProcess secondary;
-    secondary.start(QCoreApplication::applicationFilePath(), {"--expect-failure", endpoint});
-    return check(secondary.waitForStarted()
+    secondary.start(QCoreApplication::applicationFilePath(),
+                    {accepted ? "--expect-forwarded" : "--expect-failure", endpoint});
+    const bool completed = secondary.waitForStarted(1000)
                  && until([&] { return secondary.state() == QProcess::NotRunning; })
-                 && secondary.exitStatus() == QProcess::NormalExit && secondary.exitCode() == 0,
-                 "handoff requires valid acknowledgement and leaves existing primary intact");
+                 && secondary.exitStatus() == QProcess::NormalExit && secondary.exitCode() == 0;
+    struct stat after{};
+    return check(completed && existing.isListening()
+                 && ::lstat(QFile::encodeName(endpoint).constData(), &after) == 0
+                 && identity.st_dev == after.st_dev && identity.st_ino == after.st_ino,
+                 "handoff validates ACK and preserves a live legacy endpoint without a lock");
+}
+
+bool invalidStartCases(const QString &endpoint)
+{
+    for (const QByteArray &command : {QByteArray{}, QByteArray("show\n"), QByteArray("SHOW"),
+                                    QByteArray("{}"), QByteArray("{\"command\":\"show\"}"),
+                                    QByteArray("show\0", 5), QByteArray(4096, 'x')}) {
+        SingleInstance instance;
+        if (!check(instance.start(endpoint, command) == SingleInstance::Result::Failed
+                   && !QFileInfo::exists(endpoint) && !QFileInfo::exists(endpoint + ".lock"),
+                   "invalid API command creates neither endpoint nor lock")) return false;
+    }
+    return true;
+}
+
+bool staleEndpointCases(const QString &endpoint)
+{
+    // A bound, closed native socket leaves a real stale endpoint (QLocalServer's
+    // destructor normally removes it). No application/shared endpoint is used.
+    const int fd = ::socket(AF_UNIX, SOCK_STREAM, 0);
+    if (fd < 0) return false;
+    sockaddr_un address{};
+    address.sun_family = AF_UNIX;
+    const QByteArray path = QFile::encodeName(endpoint);
+    if (path.size() >= qsizetype(sizeof(address.sun_path))) { ::close(fd); return false; }
+    std::memcpy(address.sun_path, path.constData(), size_t(path.size() + 1));
+    const bool bound = ::bind(fd, reinterpret_cast<const sockaddr *>(&address), sizeof(address)) == 0;
+    ::close(fd);
+    if (!check(bound, "create isolated stale socket")) return false;
+    {
+        SingleInstance replacement;
+        if (!check(replacement.start(endpoint, "show") == SingleInstance::Result::Primary,
+                   "elected primary reclaims an owned stale socket")) return false;
+        QStringList commands;
+        replacement.receive(QCoreApplication::instance(), [&](const QByteArray &command) {
+            commands.append(QString::fromLatin1(command));
+        });
+        if (!acceptedFrame(endpoint, "show", 1, commands)) return false;
+    }
+    if (!check(!QFileInfo::exists(endpoint) && !QFileInfo::exists(endpoint + ".lock"),
+               "primary destruction removes owned listener and election lock")) return false;
+
+    const QString target = endpoint + ".target";
+    QFile file(target);
+    if (!file.open(QIODevice::WriteOnly) || file.write("preserved") != 9) return false;
+    file.close();
+    if (::symlink(QFile::encodeName(target).constData(), path.constData()) != 0) return false;
+    SingleInstance instance;
+    const bool refusedLink = instance.start(endpoint, "show") == SingleInstance::Result::Failed;
+    if (!check(refusedLink && QFileInfo(endpoint).isSymLink() && QFileInfo(target).size() == 9,
+               "cleanup preserves symlink endpoint and its target")) return false;
+    if (!QFile::remove(endpoint) || !file.remove() || !QDir().mkdir(endpoint)) return false;
+    const bool refusedDirectory = instance.start(endpoint, "show") == SingleInstance::Result::Failed;
+    if (!check(refusedDirectory && QFileInfo(endpoint).isDir(),
+               "cleanup preserves directory endpoint")) return false;
+    return QDir().rmdir(endpoint);
 }
 #endif
 
@@ -153,9 +312,11 @@ int main(int argc, char **argv)
     QCoreApplication app(argc, argv);
     const auto args = app.arguments();
     if (args.size() == 3 && args[1] == "--candidate") return candidate(app, args[2]);
-    if (args.size() == 3 && args[1] == "--expect-failure") {
+    if (args.size() == 3 && (args[1] == "--expect-failure" || args[1] == "--expect-forwarded")) {
         SingleInstance instance;
-        return instance.start(args[2], "show") == SingleInstance::Result::Failed ? 0 : 1;
+        const auto expected = args[1] == "--expect-forwarded"
+            ? SingleInstance::Result::Forwarded : SingleInstance::Result::Failed;
+        return instance.start(args[2], "show") == expected ? 0 : 1;
     }
 
     // sockaddr_un on Darwin only allows 103 pathname bytes. Keep the socket/lock
@@ -169,7 +330,11 @@ int main(int argc, char **argv)
     const QString base = QFileInfo(dir.path()).canonicalFilePath();
     const QString endpoint = QDir(base).filePath(QStringLiteral("test.sock"));
 #ifdef Q_OS_UNIX
-    if (!socketCases(endpoint) || !badAck(endpoint, "no\n") || !badAck(endpoint, {})) return 1;
+    if (!invalidStartCases(endpoint) || !socketCases(endpoint) || !staleEndpointCases(endpoint)) return 1;
+    for (const QByteArray &reply : {QByteArray("no\n"), QByteArray{}, QByteArray("ok"),
+                                    QByteArray("ok\nx"), QByteArray("{\"ok\":true}\n")})
+        if (!ackCase(endpoint, reply)) return 1;
+    if (!ackCase(endpoint, "ok\n", true)) return 1;
     {
         SingleInstance instance;
         QFile existing(endpoint);
