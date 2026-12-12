@@ -264,12 +264,14 @@ if(FLOATINGBALL_BUILD_TESTS)
     set(adaptive_test_dir "${CMAKE_CURRENT_BINARY_DIR}/adaptive-ui-data")
     floatingball_add_check(adaptive-ui-zero-clip tests/adaptive-ui-guard-test.cpp "${adaptive_test_dir}" --dpi 1)
     target_sources(floatingball-adaptive-ui-zero-clip-test PRIVATE tests/adaptive-ui-audit.cpp)
-    set_tests_properties(adaptive-ui-zero-clip PROPERTIES TIMEOUT 180
+    # Each DPR covers 468 panel visits, including forward and reverse keyboard
+    # traversal. Allow the instrumented builds time to exercise the same matrix.
+    set_tests_properties(adaptive-ui-zero-clip PROPERTIES TIMEOUT 420
         ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_SCALE_FACTOR=1")
     foreach(scale IN ITEMS 1.5 2)
         add_test(NAME adaptive-ui-zero-clip-dpr-${scale}
             COMMAND floatingball-adaptive-ui-zero-clip-test "${adaptive_test_dir}" --dpi ${scale})
-        set_tests_properties(adaptive-ui-zero-clip-dpr-${scale} PROPERTIES TIMEOUT 180
+        set_tests_properties(adaptive-ui-zero-clip-dpr-${scale} PROPERTIES TIMEOUT 420
             ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_SCALE_FACTOR=${scale}")
     endforeach()
 

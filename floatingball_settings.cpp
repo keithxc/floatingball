@@ -4,6 +4,7 @@
 #include "adaptive_flow_layout.h"
 #include "capturesettings.h"
 #include "floatingball_profile.h"
+#include "floatingwindow.h"
 #include "motionpreferences.h"
 #include <QComboBox>
 #include "orbfacestudio.h"
@@ -349,19 +350,55 @@ void FloatingBall::setAutoTuckFullscreen(bool enabled)
 
 void FloatingBall::showSettings()
 {
+    const QPointer<QScreen> targetScreen(placementScreen());
     if (m_primaryPeer) {
-        m_primaryPeer->showSettings();
+        m_primaryPeer->openSettingsOnScreen(targetScreen.data(), this);
         return;
     }
+    openSettingsOnScreen(targetScreen.data(), this);
+}
+
+void FloatingBall::openSettingsOnScreen(QScreen *screen, FloatingBall *invokingBall)
+{
     if (m_settingsOpen) return;
     const QScopedValueRollback<bool> guard(m_settingsOpen, true);
 
+    QPointer<QScreen> targetScreen(screen);
+    const QPointer<FloatingBall> invokingOrb(invokingBall);
+    auto selectScreen = [&] {
+        const auto screens = QGuiApplication::screens();
+        auto usable = [&screens](QScreen *candidate) {
+            return screens.contains(candidate) && FloatingWindow::isValidScreen(candidate);
+        };
+        if (usable(targetScreen.data())) return;
+        targetScreen = invokingOrb ? invokingOrb->placementScreen() : nullptr;
+        if (usable(targetScreen.data())) return;
+        targetScreen = invokingOrb ? invokingOrb->assignedScreen() : nullptr;
+        if (usable(targetScreen.data())) return;
+        targetScreen = QGuiApplication::primaryScreen();
+        if (usable(targetScreen.data())) return;
+        targetScreen = nullptr;
+        for (QScreen *candidate : screens) {
+            if (usable(candidate)) {
+                targetScreen = candidate;
+                break;
+            }
+        }
+    };
+    selectScreen();
+    if (!targetScreen) return;
+
+    // A replica can be deleted when its screen is unplugged while exec() is
+    // running. Keep the stack dialog on the primary orb's QObject lifetime.
     QDialog dialog(this);
     dialog.setObjectName(QStringLiteral("floatingballSettings"));
     dialog.setWindowTitle(UiLanguage::text("FloatingBall · 悬浮球设置"));
+    dialog.setScreen(targetScreen.data());
     PanelBackdrop::configureFloatingSurface(&dialog, true);
 
     auto *outerLayout = new QVBoxLayout(&dialog);
+    // Keep layout minimum hints from exceeding a genuinely small work area.
+    outerLayout->setSizeConstraint(QLayout::SetNoConstraint);
     auto *scroll = new QScrollArea(&dialog);
     scroll->setWidgetResizable(true);
     scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
@@ -487,8 +524,23 @@ void FloatingBall::showSettings()
     connect(exportProfile, &QPushButton::clicked, &session, &FloatingBallProfileSession::exportFile);
     connect(save, &QPushButton::clicked, &session, &FloatingBallProfileSession::save);
 
-    dialog.setMinimumWidth(360);
-    dialog.resize(600, 720);
     PanelKeyboard::install(&dialog, [&dialog] { dialog.reject(); });
+    // Revalidate after setup callbacks; an output may have disappeared.
+    selectScreen();
+    if (!targetScreen) return;
+    dialog.setScreen(targetScreen.data());
+    if (!targetScreen) return;
+    const QRect workArea = targetScreen->availableGeometry();
+    dialog.setMinimumWidth(qMin(360, workArea.width()));
+    dialog.resize(qMin(600, workArea.width()), qMin(720, workArea.height()));
+    // An explicit move marks WA_Moved, bypassing QDialog::adjustPosition(),
+    // whose screen switch can destroy/hide the native surface during exec().
+    const QPoint centered = workArea.topLeft()
+        + QPoint((workArea.width() - dialog.width()) / 2,
+                 (workArea.height() - dialog.height()) / 2);
+    dialog.move(qBound(workArea.left(), centered.x(),
+                       workArea.right() - dialog.width() + 1),
+                qBound(workArea.top(), centered.y(),
+                       workArea.bottom() - dialog.height() + 1));
     dialog.exec();
 }

@@ -310,6 +310,9 @@ void FloatingBallProfileSession::restorePlacement(FloatingBall *ball)
     ball->m_verticalFraction = qBound(0.0, settings.value("ball/verticalFraction", .58).toDouble(), 1.0);
     ball->loadScreenPlacement();
     if (ball->m_geometryAnimation) ball->m_geometryAnimation->stop();
+    if (ball->m_waylandSurfaceClosed || (ball->windowHandle() && ball->windowHandle()->screen() != screen))
+        ball->hide();
+    ball->m_waylandSurfaceClosed = false;
     if (ball->windowHandle()) ball->windowHandle()->setScreen(screen);
     ball->adaptToScreen();
     if (ball->m_manualTucked || ball->m_fullscreenTucked) ball->tuckToEdgeCapsule(ball->m_manualTucked, false);
@@ -348,9 +351,12 @@ void FloatingBallProfileSession::rollback()
             ball->m_currentScreen = original.currentScreen;
             ball->m_assignedScreen = original.assignedScreen;
             ball->setProperty("floatingballAssignedScreen", QVariant::fromValue(original.assignedScreen.data()));
-        } else restorePlacement(ball);
-        ball->setVisible(ball->m_currentScreen && !ball->m_hiddenOnThisScreen && !ball->m_userHiddenAll
-                         && (exact ? original.visible : hadBeenShown()));
+        } else {
+            restorePlacement(ball);
+            if (original.edgeTucked && ball->m_currentScreen) ball->tuckToEdgeCapsule(original.manualTucked, false);
+        }
+        ball->setVisible(exact ? original.visible : (ball->m_currentScreen && !ball->m_hiddenOnThisScreen
+                         && !ball->m_userHiddenAll && hadBeenShown()));
         if (!ball) continue;
         ball->m_hasBeenShown = original.hasBeenShown;
         if (ball->m_geometryAnimation) ball->m_geometryAnimation->stop();

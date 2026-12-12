@@ -191,8 +191,8 @@ bool networkOrDevicePath(const QString &path)
     QString normalized = path;
     normalized.replace(QLatin1Char('\\'), QLatin1Char('/'));
     return normalized.startsWith(QLatin1String("//"))
-        || normalized.startsWith(QLatin1String("/??/"))
-        || normalized.startsWith(QLatin1String("/global??/"), Qt::CaseInsensitive)
+        || normalized.startsWith(QLatin1String("/?" "?/"))
+        || normalized.startsWith(QLatin1String("/global?" "?/"), Qt::CaseInsensitive)
         || normalized.startsWith(QLatin1String("/dosdevices/"), Qt::CaseInsensitive)
         || normalized.startsWith(QLatin1String("/device/"), Qt::CaseInsensitive);
 }

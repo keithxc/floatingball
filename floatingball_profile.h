@@ -113,7 +113,7 @@ private:
             return original.assignedScreen == original.currentScreen
                 && original.screenBounds == output.available && original.screenScale == scale
                 && output.available.contains(original.geometry)
-                && (original.expandedGeometry.isEmpty() || output.available.contains(original.expandedGeometry));
+                && (!original.edgeTucked || output.available.contains(original.expandedGeometry));
         }
         return false;
     }

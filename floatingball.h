@@ -202,6 +202,7 @@ private:
     void recoverVisibleAfterOutputChange();
     void fitToScreen(const QRect &bounds, const QSize &screenSize = QSize());
     void showContextMenu(const QPoint &globalPos);
+    void openSettingsOnScreen(QScreen *screen, FloatingBall *invokingBall);
     void loadPreferences();
     void savePreferences();
     void loadScreenPlacement();
