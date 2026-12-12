@@ -1789,5 +1789,121 @@
       <source>键盘模式：选择记录后按 Enter 复制并收起</source>
       <translation>키보드 모드: 항목을 선택하고 Enter를 눌러 복사하고 접습니다</translation>
     </message>
+    <message>
+      <source>关于与更新</source>
+      <translation>정보 및 업데이트</translation>
+    </message>
+    <message>
+      <source>当前版本：%1</source>
+      <translation>현재 버전: %1</translation>
+    </message>
+    <message>
+      <source>最新版本：%1</source>
+      <translation>최신 버전: %1</translation>
+    </message>
+    <message>
+      <source>尚未检查更新</source>
+      <translation>아직 업데이트를 확인하지 않았습니다</translation>
+    </message>
+    <message>
+      <source>正在检查更新…</source>
+      <translation>업데이트 확인 중…</translation>
+    </message>
+    <message>
+      <source>已是最新版本</source>
+      <translation>최신 버전입니다</translation>
+    </message>
+    <message>
+      <source>发现新版本</source>
+      <translation>새 버전이 있습니다</translation>
+    </message>
+    <message>
+      <source>已忽略此版本的提醒</source>
+      <translation>이 버전의 알림을 숨겼습니다</translation>
+    </message>
+    <message>
+      <source>检查失败，请稍后重试。已有的发布信息仍可查看。</source>
+      <translation>업데이트를 확인하지 못했습니다. 나중에 다시 시도하세요. 저장된 릴리스 정보는 계속 볼 수 있습니다.</translation>
+    </message>
+    <message>
+      <source>可选更新</source>
+      <translation>선택 업데이트</translation>
+    </message>
+    <message>
+      <source>建议更新</source>
+      <translation>권장 업데이트</translation>
+    </message>
+    <message>
+      <source>安全与关键更新</source>
+      <translation>보안 및 중요 업데이트</translation>
+    </message>
+    <message>
+      <source>发布日期：%1</source>
+      <translation>게시일: %1</translation>
+    </message>
+    <message>
+      <source>更新说明</source>
+      <translation>업데이트 내용</translation>
+    </message>
+    <message>
+      <source>暂无更新说明，请查看发布页面。</source>
+      <translation>업데이트 내용이 없습니다. 릴리스 페이지를 확인하세요.</translation>
+    </message>
+    <message>
+      <source>请沿用原安装渠道：Homebrew cask 用户通过 Homebrew 更新；DMG 用户从发布页面下载新的 DMG。</source>
+      <translation>기존 설치 경로를 유지하세요. Homebrew cask로 설치했다면 Homebrew로 업데이트하고, DMG로 설치했다면 릴리스 페이지에서 새 DMG를 다운로드하세요.</translation>
+    </message>
+    <message>
+      <source>查询 GitHub Releases（keithxc/floatingball）；不发送遥测数据。</source>
+      <translation>GitHub Releases(keithxc/floatingball)를 조회합니다. 원격 측정 데이터는 전송하지 않습니다.</translation>
+    </message>
+    <message>
+      <source>自动检查更新</source>
+      <translation>자동으로 업데이트 확인</translation>
+    </message>
+    <message>
+      <source>保存设置后生效；取消会保留原来的选择。</source>
+      <translation>설정을 저장하면 적용됩니다. 취소하면 이전 선택이 유지됩니다.</translation>
+    </message>
+    <message>
+      <source>立即检查</source>
+      <translation>지금 확인</translation>
+    </message>
+    <message>
+      <source>打开发布页面</source>
+      <translation>릴리스 페이지 열기</translation>
+    </message>
+    <message>
+      <source>忽略此版本</source>
+      <translation>이 버전 무시</translation>
+    </message>
+    <message>
+      <source>恢复提醒</source>
+      <translation>알림 복원</translation>
+    </message>
+    <message>
+      <source>安全与关键更新已发布，请尽快查看发布说明并更新。</source>
+      <translation>보안 또는 중요 업데이트가 있습니다. 릴리스 노트를 확인하고 빠른 시일 내에 업데이트하세요.</translation>
+    </message>
+    <message>
+      <source>发布页面</source>
+      <translation>릴리스 페이지</translation>
+    </message>
+    <message>
+      <source>打开关键更新发布页面</source>
+      <translation>중요 업데이트 릴리스 페이지 열기</translation>
+    </message>
+    <message>
+      <source>查看软件更新</source>
+      <translation>소프트웨어 업데이트 보기</translation>
+    </message>
+    <message>
+      <source>请沿用原安装渠道：ZIP 用户从发布页面下载新的 ZIP；软件包管理器用户通过原软件包管理器更新。</source>
+      <translation>기존 설치 경로를 유지하세요. ZIP으로 설치했다면 릴리스 페이지에서 새 ZIP을 다운로드하고, 패키지 관리자로 설치했다면 같은 패키지 관리자로 업데이트하세요.</translation>
+    </message>
+    <message>
+      <source>请沿用原安装渠道：软件包管理器用户通过原软件包管理器更新；手动安装用户从发布页面下载新的 tarball。</source>
+      <translation>기존 설치 경로를 유지하세요. 패키지 관리자로 설치했다면 같은 패키지 관리자로 업데이트하고, 수동으로 설치했다면 릴리스 페이지에서 새 tarball을 다운로드하세요.</translation>
+    </message>
   </context>
 </TS>

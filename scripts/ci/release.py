@@ -171,6 +171,10 @@ def desktop(root, target):
                 shutil.copy2(Path(os.environ["QT_ROOT_DIR"]) / "plugins/platforms" / name, destination)
             nonempty(destination)
         run(sys.executable, "-B", SOURCE / "scripts/relocate-macos-bundle.py", "--standalone", app)
+        for path in (app / "Contents/Frameworks/QtNetwork.framework/QtNetwork",
+                     app / "Contents/PlugIns/tls/libqsecuretransportbackend.dylib"):
+            nonempty(path.resolve(strict=True))
+            run("lipo", "-verify_arch", "arm64", path)
         shutil.copy2(SOURCE / "LICENSE", app / "Contents/Resources/LICENSE")
         # Sign nested code first, then the app, using only the local ad hoc identity.
         sys.path.insert(0, str(SOURCE / "scripts"))
@@ -197,7 +201,7 @@ def desktop(root, target):
         run(sdk_tool("windeployqt"), "--release", "--no-compiler-runtime",
             "--dir", executable.parent, executable)
         for name in ("Qt6Core.dll", "Qt6Gui.dll", "Qt6Widgets.dll", "Qt6Network.dll",
-                     "platforms/qwindows.dll"):
+                     "platforms/qwindows.dll", "tls/qschannelbackend.dll"):
             nonempty(executable.parent / name)
         smoke(executable, stage)
         runtime = (f"Windows 10/11 x64; bundled Qt {qt_version}. Requires Microsoft Visual C++ "

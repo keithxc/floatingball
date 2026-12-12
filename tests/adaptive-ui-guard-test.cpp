@@ -1,7 +1,10 @@
 // By default the real offscreen surfaces run in 36 locale/font/width combinations.
 // Optional selectors such as --locale de_DE --font-scale 1.5 --width 360 isolate a failure.
 // CTest repeats the same matrix in fresh processes at each independent display scale.
+// --update-captures <directory beneath test-data root> audits/captures only real
+// recommended/critical surfaces in both app-local Light and Dark palettes.
 #include "adaptive-ui-audit.h"
+#include "adaptive-update-audit.h"
 #include "adaptive_ui.h"
 #include "applauncher.h"
 #include "clipboardbubble.h"
@@ -12,6 +15,7 @@
 #include "uilanguage.h"
 
 #include <QApplication>
+#include <QAbstractButton>
 #include <QMenu>
 #include <QDialog>
 #include <QFontMetricsF>
@@ -20,6 +24,8 @@
 #include <QNetworkReply>
 #include <QPixmap>
 #include <QStandardPaths>
+#include <QStyleHints>
+#include <QPalette>
 #include <QDir>
 #include <QFileInfo>
 #include <QLabel>
@@ -36,6 +42,21 @@
 #include <QToolButton>
 #include <QVBoxLayout>
 #include <cmath>
+
+namespace {
+QtMessageHandler previousMessageHandler = nullptr;
+void offscreenMessage(QtMsgType type, const QMessageLogContext &context, const QString &message)
+{
+    // These three known QPA capability messages repeat for every modal fixture.
+    // Retain every other Qt diagnostic and all independent Audit failures.
+    if (type == QtWarningMsg &&
+        (message == QStringLiteral("This plugin does not support propagateSizeHints()") ||
+         message == QStringLiteral("This plugin does not support raise()") ||
+         message == QStringLiteral("This plugin does not support setting window masks"))) return;
+    if (previousMessageHandler) previousMessageHandler(type, context, message);
+    else QTextStream(stderr) << qFormatLogMessage(type, context, message) << '\n';
+}
+}
 
 class AdaptiveUiGuardTest {
     AdaptiveGuard::Audit audit;
@@ -118,6 +139,7 @@ class AdaptiveUiGuardTest {
                           dialog->findChild<QWidget *>("recordingExecutable"),
                           "Settings includes appearance and both capture command editors");
             inspect(dialog, "Settings-full");
+            AdaptiveGuard::auditUpdateCard(audit, dialog, AdaptiveGuard::UpdateState::Idle, false);
             displayed<QPushButton>(dialog, "settingsSave", Save);
             displayed<QPushButton>(dialog, "settingsCancel", Cancel);
             noBackends(dialog);
@@ -236,6 +258,7 @@ class AdaptiveUiGuardTest {
             audit.require(!pop.m_volumeDebounce->isActive() && !pop.m_brightnessDebounce->isActive(),
                           "SystemPopover fixtures scheduled no audio/brightness writes");
             if (i == SystemPopover::PageHome) {
+                AdaptiveGuard::auditUpdateHome(audit, &pop, AdaptiveGuard::UpdateState::Idle);
                 audit.require(pop.m_volumeSlider->value() == 73 && pop.m_brightnessSlider->value() == 64 &&
                               pop.m_brightnessSlider->isVisibleTo(&pop), "home audio/brightness fixture displayed");
                 audit.require(pop.m_mprisCard->isVisibleTo(&pop) &&
@@ -269,6 +292,70 @@ class AdaptiveUiGuardTest {
         }
         pop.m_netStatsTimer->stop();
         pop.m_netStatusRefreshDebounce->stop();
+    }
+    void updates(const QString &captureDir = {}, const QString &theme = {})
+    {
+        using AdaptiveGuard::UpdateState;
+        const QList<UpdateState> states = captureDir.isEmpty()
+            ? QList<UpdateState>{UpdateState::Current, UpdateState::Recommended,
+                                 UpdateState::Critical, UpdateState::Ignored}
+            : QList<UpdateState>{UpdateState::Recommended, UpdateState::Critical};
+        for (const auto state : states) {
+            AdaptiveGuard::seedUpdate(audit, state);
+            FloatingBall ball;
+            // Use the orb's own lazy Control Center so clicking its real badge
+            // exercises the production signal connection and modal entry point.
+            auto *pop = ball.systemPopover();
+            pop->setAutoDismissEnabled(false);
+            populate(*pop, *ball.statusMonitor());
+            pop->showPage(SystemPopover::PageHome);
+            pop->m_netStatsTimer->stop();
+            pop->m_netStatusRefreshDebounce->stop();
+            const QString name = QStringLiteral("Update-%1").arg(AdaptiveGuard::updateStateName(state));
+            inspect(pop, name + "-ControlCenter");
+            AdaptiveGuard::auditUpdateHome(audit, pop, state);
+            noBackends(pop);
+            const QString evidence = QStringLiteral("%1-%2-font%3-width%4-dpr%5-%6")
+                .arg(locale, theme).arg(fontScale).arg(width).arg(qApp->devicePixelRatio())
+                .arg(AdaptiveGuard::updateStateName(state));
+            if (!captureDir.isEmpty()) {
+                AdaptiveGuard::captureUpdate(audit, pop, pop, captureDir, evidence + "-ControlCenter");
+                if (state == UpdateState::Critical)
+                    AdaptiveGuard::captureUpdate(audit, pop,
+                        pop->findChild<QWidget *>("criticalUpdateBanner"), captureDir, evidence + "-Banner");
+            }
+            bool visited = false;
+            QTimer::singleShot(0, &ball, [&] {
+                auto *dialog = qobject_cast<QDialog *>(QApplication::activeModalWidget());
+                audit.require(dialog && dialog->objectName() == "floatingballSettings",
+                              "production update route enters actual Settings dialog");
+                if (!dialog) return;
+                visited = true;
+                // Allow the production entry point's queued scroll-to-card to
+                // run before checking the destination. Audit::accessibility may
+                // subsequently move focus/scroll through the whole dialog.
+                dialog->resize(width, dialog->height());
+                AdaptiveGuard::settle();
+                AdaptiveGuard::auditUpdateCard(audit, dialog, state, AdaptiveGuard::updateAvailable(state));
+                if (!captureDir.isEmpty() && state == UpdateState::Critical)
+                    AdaptiveGuard::captureUpdate(audit, dialog, dialog, captureDir, evidence + "-Settings");
+                inspect(dialog, name + "-Settings");
+                displayed<QPushButton>(dialog, "settingsSave", Save);
+                displayed<QPushButton>(dialog, "settingsCancel", Cancel);
+                noBackends(dialog);
+                if (!captureDir.isEmpty())
+                    AdaptiveGuard::captureUpdate(audit, dialog, dialog->findChild<QWidget *>("updateCard"),
+                                                 captureDir, evidence + "-SettingsCard");
+                dialog->reject();
+            });
+            if (AdaptiveGuard::updateAvailable(state)) {
+                auto *badge = pop->findChild<QAbstractButton *>("updateBadge");
+                if (badge && badge->isVisibleTo(pop) && badge->isEnabled()) badge->click();
+            } else ball.showSettings();
+            audit.require(visited, "actual Settings entry completed for " + name);
+            pop->m_netStatsTimer->stop();
+            pop->m_netStatusRefreshDebounce->stop();
+        }
     }
     void clipboard()
     {
@@ -393,7 +480,7 @@ class AdaptiveUiGuardTest {
     }
 public:
     int run(const QStringList &locales, const QList<qreal> &scales, const QList<int> &widths,
-            const QString &captureDir, qreal expectedDpi)
+            const QString &captureDir, qreal expectedDpi, const QString &updateCaptures = {})
     {
         screenshots = captureDir;
         const QLocale originalLocale;
@@ -419,8 +506,33 @@ public:
                           "independent DPI process matches requested DPR");
             audit.require(AdaptiveGuard::sample(locale) != AdaptiveGuard::sample("invalid") || locale == "en_US",
                           "locale changes actual fixture text");
-            settings(); system(); clipboard(); quickDeck(); launcher();
-            audit.require(audit.panels - panelsBefore == 13, "13 actual populated panels per matrix row");
+            if (updateCaptures.isEmpty()) {
+                AdaptiveGuard::seedUpdate(audit, AdaptiveGuard::UpdateState::Idle);
+                settings(); system(); clipboard(); quickDeck(); launcher();
+                updates();
+                audit.require(audit.panels - panelsBefore == 21,
+                              "13 existing panels plus 8 real update states per matrix row");
+            } else {
+                const QPalette originalPalette = QApplication::palette();
+                const auto originalScheme = QApplication::styleHints()->colorScheme();
+                for (bool dark : {false, true}) {
+                    // Application-only Qt appearance; never changes host settings.
+                    QApplication::styleHints()->setColorScheme(dark ? Qt::ColorScheme::Dark : Qt::ColorScheme::Light);
+                    QPalette palette(originalPalette);
+                    palette.setColor(QPalette::Window, dark ? QColor("#1c2029") : QColor("#f4f6fb"));
+                    palette.setColor(QPalette::WindowText, dark ? QColor("#f4f6fb") : QColor("#202632"));
+                    palette.setColor(QPalette::Base, dark ? QColor("#242a36") : QColor("#ffffff"));
+                    palette.setColor(QPalette::Text, palette.color(QPalette::WindowText));
+                    palette.setColor(QPalette::Button, palette.color(QPalette::Base));
+                    palette.setColor(QPalette::ButtonText, palette.color(QPalette::WindowText));
+                    QApplication::setPalette(palette);
+                    updates(updateCaptures, dark ? "Dark" : "Light");
+                }
+                QApplication::setPalette(originalPalette);
+                QApplication::styleHints()->setColorScheme(originalScheme);
+                audit.require(audit.panels - panelsBefore == 8,
+                              "both real update surfaces captured for two urgencies in Light and Dark");
+            }
             audit.require(audit.texts > textsBefore, "nonempty actual text audit collection per row");
             ++rows;
             QTextStream(stdout) << "ROW " << audit.context << " panels=" << audit.panels-panelsBefore
@@ -441,6 +553,7 @@ public:
 int main(int argc, char **argv)
 {
     qputenv("QT_QPA_PLATFORM", "offscreen");
+    previousMessageHandler = qInstallMessageHandler(offscreenMessage);
     QApplication app(argc, argv);
     app.setQuitOnLastWindowClosed(false);
     app.setOrganizationName(QStringLiteral("FloatingBall"));
@@ -449,7 +562,7 @@ int main(int argc, char **argv)
     if (args.size() < 2 || !QDir::isAbsolutePath(args[1])) return 2;
     QList<qreal> scales{1., 1.25, 1.5}; QList<int> widths{360, 600};
     QStringList locales{"zh_CN", "zh_TW", "en_US", "ja_JP", "ko_KR", "de_DE"};
-    QString screenshots;
+    QString screenshots, updateCaptures;
     qreal expectedDpi = qEnvironmentVariable("QT_SCALE_FACTOR", "1").toDouble();
     for (int i = 2; i < args.size(); i += 2) {
         if (i+1 == args.size()) return 2;
@@ -467,16 +580,17 @@ int main(int argc, char **argv)
             if (!ok || !widths.contains(width)) return 2;
             widths = {width};
         } else if (args[i] == "--screenshots") screenshots = value;
+        else if (args[i] == "--update-captures") updateCaptures = value;
         else if (args[i] == "--dpi") { expectedDpi = value.toDouble(&ok); if (!ok || expectedDpi <= 0) return 2; }
         else return 2;
     }
     if (!QDir().mkpath(args[1])) return 2;
     QTemporaryDir scratch(QDir(args[1]).filePath("adaptive-ui-XXXXXX"));
     if (!scratch.isValid()) return 2;
-    if (!screenshots.isEmpty()) {
+    for (const QString &directory : {screenshots, updateCaptures}) if (!directory.isEmpty()) {
         const QString canonicalRoot = QFileInfo(args[1]).canonicalFilePath() + '/';
-        if (!QDir::isAbsolutePath(screenshots) || !QDir().mkpath(screenshots) ||
-            !QFileInfo(screenshots).canonicalFilePath().startsWith(canonicalRoot)) return 2;
+        if (!QDir::isAbsolutePath(directory) || !QDir().mkpath(directory) ||
+            !QFileInfo(directory).canonicalFilePath().startsWith(canonicalRoot)) return 2;
     }
     QStandardPaths::setTestModeEnabled(true);
     QSettings::setDefaultFormat(QSettings::IniFormat);
@@ -493,5 +607,5 @@ int main(int argc, char **argv)
             !QFileInfo(settings.fileName()).absoluteFilePath().startsWith(scratch.path() + '/')) return 2;
     }
     AdaptiveUiGuardTest test;
-    return test.run(locales, scales, widths, screenshots, expectedDpi);
+    return test.run(locales, scales, widths, screenshots, expectedDpi, updateCaptures);
 }

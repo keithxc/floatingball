@@ -1,5 +1,6 @@
 #include "floatingball_profile.h"
 #include "floatingball.h"
+#include "release_update_checker.h"
 #include "capturesettings.h"
 #include "orbfacestudio.h"
 #include "profile.h"
@@ -91,10 +92,16 @@ FloatingBallProfileSession::FloatingBallProfileSession(FloatingBall *ball, QDial
     QString error;
     if (!Profile::read(settings, &m_draft, &error)) {
         m_draft = fallbackProfile(settings, liveBall(ball), faceJson(StatusOrbRenderer::loadFaceConfig(settings)));
+        m_draft.insert("updates", QJsonObject{{"autoCheckUpdates", settings.value("updates/autoCheckUpdates", true).toBool()}});
         fail(UiLanguage::text("配置文件无效：%1").arg(error));
     }
     // CaptureSettings already loaded raw local commands, including invalid ones.
     loadEditors(false);
+    if (editors.autoCheckUpdates) {
+        connect(editors.autoCheckUpdates, &QCheckBox::toggled, this, [this](bool value) {
+            if (!m_loading && !m_finished) m_draft.insert("updates", QJsonObject{{"autoCheckUpdates", value}});
+        });
+    }
     connect(editors.diameter, qOverload<int>(&QSpinBox::valueChanged), this, [this](int value) {
         if (m_loading || m_finished || !m_ball) return;
         editDiameter(value);
@@ -130,12 +137,10 @@ FloatingBallProfileSession::FloatingBallProfileSession(FloatingBall *ball, QDial
     ball->closeFan(true);
     ball->expandFromEdge();
 }
-
 FloatingBallProfileSession::~FloatingBallProfileSession()
 {
     finish();
 }
-
 void FloatingBallProfileSession::adoptReplica(FloatingBall *ball)
 {
     if (!ball || !m_ball || m_ball->m_profileSession != this) return;
@@ -146,7 +151,6 @@ void FloatingBallProfileSession::adoptReplica(FloatingBall *ball)
     ball->m_settingsOpen = true;
     if (ball->m_idleTimer) ball->m_idleTimer->stop();
 }
-
 void FloatingBallProfileSession::finish()
 {
     if (m_finished) return;
@@ -168,7 +172,6 @@ void FloatingBallProfileSession::finish()
         replica->m_profileSession = nullptr;
     }
 }
-
 QJsonObject FloatingBallProfileSession::liveBall(FloatingBall *ball) const
 {
     return {{"quickFanActions", QJsonArray::fromStringList(ball->m_orbitActions)},
@@ -180,7 +183,6 @@ QJsonObject FloatingBallProfileSession::liveBall(FloatingBall *ball) const
             {"crosshairPull", ball->m_crosshairPullEnabled}, {"dockSide", ball->m_dockSide},
             {"verticalFraction", ball->m_verticalFraction}};
 }
-
 void FloatingBallProfileSession::applyBall(FloatingBall *ball, const QJsonObject &values)
 {
     ball->m_orbitActions.clear();
@@ -199,14 +201,12 @@ void FloatingBallProfileSession::applyBall(FloatingBall *ball, const QJsonObject
     ball->m_dockSide = values.value("dockSide").toInt();
     ball->m_verticalFraction = values.value("verticalFraction").toDouble();
 }
-
 void FloatingBallProfileSession::editBall(const char *key, const QJsonValue &value)
 {
     auto ball = m_draft.value("ball").toObject();
     ball.insert(QLatin1String(key), value);
     m_draft.insert("ball", ball);
 }
-
 void FloatingBallProfileSession::editDiameter(int value)
 {
     QScreen *screen = m_ball->placementScreen();
@@ -223,12 +223,10 @@ void FloatingBallProfileSession::editDiameter(int value)
     screens.insert(key, placement);
     m_draft.insert("screens", screens);
 }
-
 void FloatingBallProfileSession::fail(const QString &message)
 {
     m_editors.error->setText(message);
 }
-
 void FloatingBallProfileSession::loadEditors(bool loadCapture)
 {
     const QScopedValueRollback<bool> loading(m_loading, true);
@@ -240,6 +238,8 @@ void FloatingBallProfileSession::loadEditors(bool loadCapture)
     m_editors.snap->setChecked(ball.value("snapToEdge").toBool());
     m_editors.fullscreen->setChecked(ball.value("autoTuckFullscreen").toBool());
     m_editors.multiScreen->setChecked(ball.value("multiScreenEnabled").toBool());
+    if (m_editors.autoCheckUpdates)
+        m_editors.autoCheckUpdates->setChecked(m_draft.value("updates").toObject().value("autoCheckUpdates").toBool(true));
     m_editors.studio->setConfig(faceConfig(m_draft.value("orbFace").toObject()));
     m_editors.studio->setStatusOrbEnabled(ball.value("statusOrbMode").toBool());
     m_editors.studio->setDiameter(m_editors.diameter->value());
@@ -541,6 +541,7 @@ void FloatingBallProfileSession::restoreDefaults()
     const QJsonObject native{{"executable", QString()}, {"arguments", QJsonArray{}}};
     m_draft.insert("capture", QJsonObject{{"screenshot", native}, {"recording", native}});
     m_draft.insert("motion", QStringLiteral("system"));
+    m_draft.insert("updates", QJsonObject{{"autoCheckUpdates", true}});
     loadEditors();
     m_editors.motion->setCurrentIndex(0);
     preview();
@@ -561,6 +562,7 @@ bool FloatingBallProfileSession::save()
         return false;
     }
     m_committed = true;
+    ReleaseUpdateChecker::instance()->setAutoCheckUpdates(result.value("updates").toObject().value("autoCheckUpdates").toBool(true));
     const bool show = hadBeenShown() || m_ball->m_hasBeenShown || m_ball->isVisible()
         || (m_imported && m_dialog && m_dialog->isVisible());
     const bool userHiddenAll = m_original.first().userHiddenAll;

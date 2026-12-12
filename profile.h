@@ -12,6 +12,9 @@ constexpr double minPanelTintOpacity = 0.10;
 constexpr double maxPanelTintOpacity = 0.88;
 constexpr double defaultPanelTintOpacity = 0.58;
 constexpr bool defaultPanelBlurEnabled = true;
+// JSON v1: updates and its autoCheckUpdates member are optional. Older profiles
+// restore automatic checks to this default; explicit values must be booleans.
+constexpr bool defaultAutoCheckUpdates = true;
 
 bool read(QSettings &settings, QJsonObject *profile, QString *error);
 bool decode(const QByteArray &bytes, QJsonObject *profile, QString *error);

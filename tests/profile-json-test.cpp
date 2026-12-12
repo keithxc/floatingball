@@ -1,10 +1,131 @@
 #include "profile_json_p.h"
+#include "profile.h"
 #include <QCoreApplication>
 #include <QJsonParseError>
+#include <QList>
+#include <QSettings>
+#include <QTemporaryDir>
 #include <QTextStream>
 
 namespace {
 int failures = 0;
+
+void check(bool ok, const char *description)
+{
+    if (!ok) {
+        QTextStream(stderr) << "FAIL: " << description << '\n';
+        ++failures;
+    }
+}
+
+QByteArray bytes(const QJsonObject &profile)
+{
+    return QJsonDocument(profile).toJson(QJsonDocument::Compact);
+}
+
+QVariantMap snapshot(QSettings &settings)
+{
+    QVariantMap result;
+    for (const auto &key : settings.allKeys())
+        result.insert(key, settings.value(key));
+    return result;
+}
+
+void checkUpdatePreferences()
+{
+    QTemporaryDir temporary;
+    check(temporary.isValid(), "isolated update preference fixtures");
+    if (!temporary.isValid()) return;
+    QSettings settings(temporary.filePath("updates.ini"), QSettings::IniFormat);
+    settings.setFallbacksEnabled(false);
+    settings.setValue("updates/etag", "keep-cache");
+    settings.setValue("updates/ignoredTag", "v99.0.0");
+    settings.setValue("unrelated/keep", "sentinel");
+    QString error;
+    QJsonObject baseline;
+    check(Profile::read(settings, &baseline, &error), "read profile with absent update setting");
+    check(baseline.value("updates").toObject() == QJsonObject{{"autoCheckUpdates", true}},
+          "absent QSettings preference exports default true");
+    check(!settings.contains("updates/autoCheckUpdates"), "reading the default never persists it");
+    for (bool enabled : {false, true}) {
+        auto profile = baseline;
+        profile.insert("updates", QJsonObject{{"autoCheckUpdates", enabled}});
+        QJsonObject decoded;
+        check(Profile::decode(bytes(profile), &decoded, &error) && decoded == profile,
+              "both boolean preferences round trip through JSON v1");
+        check(Profile::apply(settings, decoded, &error), "apply explicit update preference");
+        settings.sync();
+        QSettings reloaded(settings.fileName(), QSettings::IniFormat);
+        reloaded.setFallbacksEnabled(false);
+        QJsonObject roundtrip;
+        check(Profile::read(reloaded, &roundtrip, &error) && roundtrip == profile &&
+              reloaded.contains("updates/autoCheckUpdates") &&
+              reloaded.value("updates/autoCheckUpdates").toBool() == enabled,
+              "false and true persist and export unchanged after reopening settings");
+        profile.insert("updates", QJsonObject{{"autoCheckUpdates", !enabled}});
+        check(Profile::applyLocalEdit(settings, profile, &error) &&
+              settings.value("updates/autoCheckUpdates").toBool() == !enabled,
+              "local Settings transaction persists either preference");
+    }
+    for (bool omitSection : {true, false}) {
+        auto legacy = baseline;
+        if (omitSection) legacy.remove("updates");
+        else legacy.insert("updates", QJsonObject{});
+        settings.setValue("updates/autoCheckUpdates", false);
+        const auto before = snapshot(settings);
+        QJsonObject decoded;
+        check(Profile::decode(bytes(legacy), &decoded, &error) && decoded == legacy &&
+              snapshot(settings) == before, "legacy decode preserves JSON shape and stored preference");
+        check(Profile::apply(settings, decoded, &error) &&
+              settings.value("updates/autoCheckUpdates").toBool(),
+              "missing legacy section or field restores documented true default");
+        settings.setValue("updates/autoCheckUpdates", false);
+        check(Profile::validateLocalEdit(legacy, &error) &&
+              Profile::applyLocalEdit(settings, legacy, &error) &&
+              settings.value("updates/autoCheckUpdates").toBool(),
+              "local legacy profile uses the same default and validation");
+    }
+    QList<QJsonObject> invalidProfiles;
+    for (const QJsonValue &wrong : {QJsonValue(QJsonValue::Null), QJsonValue(0), QJsonValue(1),
+                                   QJsonValue("false"), QJsonValue(QJsonArray{}), QJsonValue(QJsonObject{})}) {
+        auto invalid = baseline;
+        invalid.insert("updates", QJsonObject{{"autoCheckUpdates", wrong}});
+        invalidProfiles.append(invalid);
+    }
+    for (const QJsonValue &wrong : {QJsonValue(QJsonValue::Null), QJsonValue(false),
+                                   QJsonValue(1), QJsonValue("true"), QJsonValue(QJsonArray{})}) {
+        auto invalid = baseline;
+        invalid.insert("updates", wrong);
+        invalidProfiles.append(invalid);
+    }
+    auto unknown = baseline;
+    unknown.insert("updates", QJsonObject{{"autoCheckUpdates", true}, {"etag", "untrusted"}});
+    invalidProfiles.append(unknown);
+    unknown.insert("updates", QJsonObject{{"unknown", true}});
+    invalidProfiles.append(unknown);
+    auto invalidOtherField = baseline;
+    invalidOtherField.insert("motion", "invalid");
+    invalidProfiles.append(invalidOtherField);
+    for (int storedPreference : {-1, 0, 1}) {
+        if (storedPreference < 0) settings.remove("updates/autoCheckUpdates");
+        else settings.setValue("updates/autoCheckUpdates", storedPreference != 0);
+        const auto before = snapshot(settings);
+        for (const auto &invalid : invalidProfiles) {
+            const QJsonObject sentinel{{"sentinel", true}};
+            QJsonObject decoded = sentinel;
+            check(!Profile::decode(bytes(invalid), &decoded, &error) && decoded == sentinel,
+                  "wrong preference type, section, unknown field or invalid restore leaves decode output intact");
+            check(!Profile::apply(settings, invalid, &error) && snapshot(settings) == before,
+                  "invalid import preserves preference value or absence and all other settings");
+            check(!Profile::applyLocalEdit(settings, invalid, &error) && snapshot(settings) == before,
+                  "invalid local Save preserves preference value or absence and all other settings");
+        }
+    }
+    check(settings.value("updates/etag").toString() == "keep-cache" &&
+          settings.value("updates/ignoredTag").toString() == "v99.0.0" &&
+          settings.value("unrelated/keep").toString() == "sentinel",
+          "profile persistence preserves updater cache and unrelated preferences");
+}
 
 void expect(const QByteArray &json, bool unique, const char *description)
 {
@@ -32,6 +153,7 @@ void expect(const QByteArray &json, bool unique, const char *description)
 int main(int argc, char **argv)
 {
     QCoreApplication app(argc, argv);
+    checkUpdatePreferences();
     expect("{}", true, "empty object");
     expect("[]", true, "empty array");
     expect(QByteArray::fromHex("efbbbf") + " {\"a\":1} \r\n", true,

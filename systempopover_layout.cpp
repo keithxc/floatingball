@@ -1,6 +1,7 @@
 #include "systempopover.h"
 #include "uilanguage.h"
 #include "systempopover_ui.h"
+#include "release_update_ui.h"
 #include "floatingwindow.h"
 #include "systemstatus.h"
 #include "uiicons.h"
@@ -159,6 +160,8 @@ void SystemPopover::initializeLayout()
 
     m_headerUtilities = new AdaptiveUi::AdaptiveOverflowBar(header, UiLanguage::text("更多操作"));
     hdrRow->addWidget(m_headerUtilities, 1);
+    auto *updateBadge = new ReleaseUpdateUi::Badge(m_headerUtilities);
+    connect(updateBadge, &QToolButton::clicked, this, [this] { hide(); emit updateSettingsRequested(); });
 
     m_hdrNotifBtn = makeHeaderButton(header, QStringLiteral("hdrIconBtn"), FloatingIcons::Bell, QColor("#e2e8f0"), UiLanguage::text("通知中心"));
     connect(m_hdrNotifBtn, &QToolButton::clicked, this, [this] { showPage(PageNotifications); });
@@ -191,6 +194,7 @@ void SystemPopover::initializeLayout()
     connect(m_closeBtn, &QToolButton::clicked, this, &QWidget::hide);
     hdrRow->addWidget(m_closeBtn);
     root->addWidget(header);
+    root->addWidget(new ReleaseUpdateUi::CriticalBanner(card));
 
     // ---- Floating Overlay Action Status Pill (NEVER inserted into layout -> zero layout shift!) ----
     m_statusBanner = new QLabel(this);

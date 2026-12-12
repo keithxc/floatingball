@@ -168,6 +168,7 @@ QJsonObject imported(const QJsonObject &baseline, const QString &screen, const Q
                    {"arguments", QJsonArray{"--shot", "two words", "$(literal); | &", "", "繁體中文"}}});
     result.insert("capture", capture);
     result.insert("appearance", QJsonObject{{"panelTintOpacity", 0.218375}, {"panelBlurEnabled", true}});
+    result.insert("updates", QJsonObject{{"autoCheckUpdates", false}});
     result.insert("motion", QStringLiteral("reduced"));
     result.insert("quickDeckMacros", QJsonArray{QJsonObject{{"name", "Review navigation"},
                       {"actions", QJsonArray{"back", "forward", "nextTab", "copy"}}}});
@@ -295,6 +296,10 @@ int main(int argc, char **argv)
         auto unsupported = profileA;
         unsupported.insert("schemaVersion", 2);
         check(!session.importBytes(bytes(unsupported)), "future schema rejected");
+        auto invalidUpdates = profileA;
+        invalidUpdates.insert("updates", QJsonObject{{"autoCheckUpdates", "false"}});
+        check(!session.importBytes(bytes(invalidUpdates)) && snapshot(settings) == originalValues,
+              "invalid update preference restore preserves stored preference and all settings");
         check(session.exportBytes() == draft && ball.geometry() == previewGeometry &&
               ball.orbFaceConfig().accentTheme == StatusOrbRenderer::AccentTheme::Amber,
               "rejected import preserves previous successful draft and live preview");

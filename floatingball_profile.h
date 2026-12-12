@@ -41,6 +41,7 @@ public:
         QCheckBox *multiScreen;
         QComboBox *motion;
         QLabel *error;
+        QCheckBox *autoCheckUpdates = nullptr;
     };
     FloatingBallProfileSession(FloatingBall *ball, QDialog *dialog, Editors editors);
     ~FloatingBallProfileSession() override;

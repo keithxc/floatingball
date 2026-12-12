@@ -1789,5 +1789,121 @@
       <source>键盘模式：选择记录后按 Enter 复制并收起</source>
       <translation>鍵盤模式：選擇記錄後按 Enter 複製並收起</translation>
     </message>
+    <message>
+      <source>关于与更新</source>
+      <translation>關於與更新</translation>
+    </message>
+    <message>
+      <source>当前版本：%1</source>
+      <translation>目前版本：%1</translation>
+    </message>
+    <message>
+      <source>最新版本：%1</source>
+      <translation>最新版本：%1</translation>
+    </message>
+    <message>
+      <source>尚未检查更新</source>
+      <translation>尚未檢查更新</translation>
+    </message>
+    <message>
+      <source>正在检查更新…</source>
+      <translation>正在檢查更新…</translation>
+    </message>
+    <message>
+      <source>已是最新版本</source>
+      <translation>已是最新版本</translation>
+    </message>
+    <message>
+      <source>发现新版本</source>
+      <translation>有新版本可用</translation>
+    </message>
+    <message>
+      <source>已忽略此版本的提醒</source>
+      <translation>已忽略此版本的提醒</translation>
+    </message>
+    <message>
+      <source>检查失败，请稍后重试。已有的发布信息仍可查看。</source>
+      <translation>檢查失敗，請稍後再試。仍可查看已儲存的版本資訊。</translation>
+    </message>
+    <message>
+      <source>可选更新</source>
+      <translation>選用更新</translation>
+    </message>
+    <message>
+      <source>建议更新</source>
+      <translation>建議更新</translation>
+    </message>
+    <message>
+      <source>安全与关键更新</source>
+      <translation>安全性與關鍵更新</translation>
+    </message>
+    <message>
+      <source>发布日期：%1</source>
+      <translation>發布日期：%1</translation>
+    </message>
+    <message>
+      <source>更新说明</source>
+      <translation>更新說明</translation>
+    </message>
+    <message>
+      <source>暂无更新说明，请查看发布页面。</source>
+      <translation>目前沒有更新說明，請查看發布頁面。</translation>
+    </message>
+    <message>
+      <source>请沿用原安装渠道：Homebrew cask 用户通过 Homebrew 更新；DMG 用户从发布页面下载新的 DMG。</source>
+      <translation>請沿用原本的安裝管道：Homebrew cask 使用者透過 Homebrew 更新；DMG 使用者請從版本頁面下載新的 DMG。</translation>
+    </message>
+    <message>
+      <source>查询 GitHub Releases（keithxc/floatingball）；不发送遥测数据。</source>
+      <translation>查詢 GitHub Releases（keithxc/floatingball）；不會傳送遙測資料。</translation>
+    </message>
+    <message>
+      <source>自动检查更新</source>
+      <translation>自動檢查更新</translation>
+    </message>
+    <message>
+      <source>保存设置后生效；取消会保留原来的选择。</source>
+      <translation>儲存設定後生效；取消會保留原本的選擇。</translation>
+    </message>
+    <message>
+      <source>立即检查</source>
+      <translation>立即檢查</translation>
+    </message>
+    <message>
+      <source>打开发布页面</source>
+      <translation>開啟發布頁面</translation>
+    </message>
+    <message>
+      <source>忽略此版本</source>
+      <translation>忽略此版本</translation>
+    </message>
+    <message>
+      <source>恢复提醒</source>
+      <translation>恢復提醒</translation>
+    </message>
+    <message>
+      <source>安全与关键更新已发布，请尽快查看发布说明并更新。</source>
+      <translation>已有安全性或關鍵更新，請儘快查看版本說明並更新。</translation>
+    </message>
+    <message>
+      <source>发布页面</source>
+      <translation>發布頁面</translation>
+    </message>
+    <message>
+      <source>打开关键更新发布页面</source>
+      <translation>開啟重要更新發布頁面</translation>
+    </message>
+    <message>
+      <source>查看软件更新</source>
+      <translation>查看軟體更新</translation>
+    </message>
+    <message>
+      <source>请沿用原安装渠道：ZIP 用户从发布页面下载新的 ZIP；软件包管理器用户通过原软件包管理器更新。</source>
+      <translation>請沿用原本的安裝管道：ZIP 使用者請從版本頁面下載新的 ZIP；套件管理員使用者請透過原本的套件管理員更新。</translation>
+    </message>
+    <message>
+      <source>请沿用原安装渠道：软件包管理器用户通过原软件包管理器更新；手动安装用户从发布页面下载新的 tarball。</source>
+      <translation>請沿用原本的安裝管道：套件管理員使用者請透過原本的套件管理員更新；手動安裝的使用者請從版本頁面下載新的 tarball。</translation>
+    </message>
   </context>
 </TS>

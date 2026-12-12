@@ -405,9 +405,18 @@ QString settingsKeyIdentity(const QString &key)
 bool validateProfile(const QJsonObject &profile, CommandPolicy policy,
                      const QJsonObject &trustedCapture, QString *error)
 {
-    if (!keys(profile, {"schemaVersion", "ball", "orbFace", "appearance", "screens", "capture",
+    auto required = profile;
+    required.remove("updates");
+    if (!keys(required, {"schemaVersion", "ball", "orbFace", "appearance", "screens", "capture",
                         "motion", "quickDeckMacros"}))
         return fail(error, text("配置缺少字段或包含未知字段。"));
+    if (profile.contains("updates")) {
+        const auto value = profile.value("updates");
+        const auto updates = value.toObject();
+        if (!value.isObject() || (!updates.isEmpty() && !keys(updates, {"autoCheckUpdates"}))
+            || (updates.contains("autoCheckUpdates") && !updates.value("autoCheckUpdates").isBool()))
+            return fail(error, text("配置字段 %1 无效。").arg(QStringLiteral("updates.autoCheckUpdates")));
+    }
     if (!number(profile.value("schemaVersion"), 1, 1, true))
         return fail(error, text("仅支持配置架构版本 1。"));
     for (const char *key : {"ball", "orbFace", "appearance", "screens", "capture"}) {

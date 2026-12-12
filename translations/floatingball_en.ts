@@ -1789,5 +1789,121 @@ Total  ↓ %3 · ↑ %4</translation>
       <source>键盘模式：选择记录后按 Enter 复制并收起</source>
       <translation>Keyboard mode: select an entry and press Enter to copy and collapse</translation>
     </message>
+    <message>
+      <source>关于与更新</source>
+      <translation>About &amp; Updates</translation>
+    </message>
+    <message>
+      <source>当前版本：%1</source>
+      <translation>Current version: %1</translation>
+    </message>
+    <message>
+      <source>最新版本：%1</source>
+      <translation>Latest version: %1</translation>
+    </message>
+    <message>
+      <source>尚未检查更新</source>
+      <translation>Updates have not been checked yet</translation>
+    </message>
+    <message>
+      <source>正在检查更新…</source>
+      <translation>Checking for updates…</translation>
+    </message>
+    <message>
+      <source>已是最新版本</source>
+      <translation>You are up to date</translation>
+    </message>
+    <message>
+      <source>发现新版本</source>
+      <translation>A new version is available</translation>
+    </message>
+    <message>
+      <source>已忽略此版本的提醒</source>
+      <translation>Notices for this version are ignored</translation>
+    </message>
+    <message>
+      <source>检查失败，请稍后重试。已有的发布信息仍可查看。</source>
+      <translation>Could not check for updates. Try again later. Saved release information is still available.</translation>
+    </message>
+    <message>
+      <source>可选更新</source>
+      <translation>Optional update</translation>
+    </message>
+    <message>
+      <source>建议更新</source>
+      <translation>Recommended update</translation>
+    </message>
+    <message>
+      <source>安全与关键更新</source>
+      <translation>Security &amp; Critical</translation>
+    </message>
+    <message>
+      <source>发布日期：%1</source>
+      <translation>Published: %1</translation>
+    </message>
+    <message>
+      <source>更新说明</source>
+      <translation>Release notes</translation>
+    </message>
+    <message>
+      <source>暂无更新说明，请查看发布页面。</source>
+      <translation>No release notes are available. Please check the release page.</translation>
+    </message>
+    <message>
+      <source>请沿用原安装渠道：Homebrew cask 用户通过 Homebrew 更新；DMG 用户从发布页面下载新的 DMG。</source>
+      <translation>Keep your original installation channel: update Homebrew cask installations with Homebrew, or download a new DMG from the release page.</translation>
+    </message>
+    <message>
+      <source>查询 GitHub Releases（keithxc/floatingball）；不发送遥测数据。</source>
+      <translation>Queries GitHub Releases (keithxc/floatingball); no telemetry is sent.</translation>
+    </message>
+    <message>
+      <source>自动检查更新</source>
+      <translation>Check for updates automatically</translation>
+    </message>
+    <message>
+      <source>保存设置后生效；取消会保留原来的选择。</source>
+      <translation>Takes effect when you save Settings. Cancel keeps your previous choice.</translation>
+    </message>
+    <message>
+      <source>立即检查</source>
+      <translation>Check now</translation>
+    </message>
+    <message>
+      <source>打开发布页面</source>
+      <translation>Open Release Page</translation>
+    </message>
+    <message>
+      <source>忽略此版本</source>
+      <translation>Ignore this version</translation>
+    </message>
+    <message>
+      <source>恢复提醒</source>
+      <translation>Restore notice</translation>
+    </message>
+    <message>
+      <source>安全与关键更新已发布，请尽快查看发布说明并更新。</source>
+      <translation>A security or critical update is available. Please review the release notes and update soon.</translation>
+    </message>
+    <message>
+      <source>发布页面</source>
+      <translation>Release page</translation>
+    </message>
+    <message>
+      <source>打开关键更新发布页面</source>
+      <translation>Open critical update release page</translation>
+    </message>
+    <message>
+      <source>查看软件更新</source>
+      <translation>View software updates</translation>
+    </message>
+    <message>
+      <source>请沿用原安装渠道：ZIP 用户从发布页面下载新的 ZIP；软件包管理器用户通过原软件包管理器更新。</source>
+      <translation>Keep your original installation channel: download a new ZIP from the release page for ZIP installations, or update through your original package manager.</translation>
+    </message>
+    <message>
+      <source>请沿用原安装渠道：软件包管理器用户通过原软件包管理器更新；手动安装用户从发布页面下载新的 tarball。</source>
+      <translation>Keep your original installation channel: update through your original package manager, or download a new tarball from the release page for manual installations.</translation>
+    </message>
   </context>
 </TS>

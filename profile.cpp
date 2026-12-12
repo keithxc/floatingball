@@ -138,6 +138,8 @@ Changes prepareChanges(QSettings &settings, const QJsonObject &profile)
     planValue(&changes, QStringLiteral("ball/autoHideV4Migrated"), true);
     planObject(&changes, QStringLiteral("orbFace/"), profile.value("orbFace").toObject());
     planObject(&changes, QStringLiteral("appearance/"), profile.value("appearance").toObject());
+    planValue(&changes, QStringLiteral("updates/autoCheckUpdates"),
+              profile.value("updates").toObject().value("autoCheckUpdates").toBool(Profile::defaultAutoCheckUpdates));
 
     settings.beginGroup("screens");
     const auto groups = settings.childGroups();
@@ -276,6 +278,8 @@ bool read(QSettings &settings, QJsonObject *profile, QString *error)
     const QJsonObject result{
         {"schemaVersion", 1}, {"ball", ball}, {"orbFace", readFace(settings)},
         {"appearance", appearance}, {"screens", screens}, {"capture", capture},
+        {"updates", QJsonObject{{"autoCheckUpdates", settings.value(
+            "updates/autoCheckUpdates", defaultAutoCheckUpdates).toBool()}}},
         {"motion", settings.value("accessibility/motion", "system").toString()},
         {"quickDeckMacros", macroDocument.array()}
     };

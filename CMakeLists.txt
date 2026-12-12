@@ -92,6 +92,14 @@ qt_add_executable(FloatingBall MANUAL_FINALIZATION
 )
 
 add_library(floatingball-core STATIC ${FLOATINGBALL_CORE_SOURCES})
+add_library(floatingball-release STATIC
+    release_update.cpp release_update_json.cpp release_update_cache.cpp release_update_metadata.cpp)
+set_target_properties(floatingball-release PROPERTIES AUTOMOC OFF AUTOUIC OFF AUTORCC OFF)
+target_include_directories(floatingball-release PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
+target_sources(floatingball-core PRIVATE
+    release_update_checker.cpp release_update_checker.h release_update_ui.cpp release_update_ui.h)
+set_source_files_properties(release_update_checker.cpp PROPERTIES
+    COMPILE_DEFINITIONS "FLOATINGBALL_VERSION=\"${PROJECT_VERSION}\"")
 qt_add_lrelease(TS_FILES
     translations/floatingball_en.ts translations/floatingball_zh_TW.ts
     translations/floatingball_ja.ts translations/floatingball_ko.ts
@@ -100,7 +108,7 @@ qt_add_lrelease(TS_FILES
 qt_add_resources(floatingball-core floatingball_ui_catalogs
     PREFIX "/i18n" BASE "${CMAKE_CURRENT_BINARY_DIR}" FILES ${ui_qm_files})
 target_include_directories(floatingball-core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
-target_link_libraries(floatingball-core PUBLIC Qt6::Widgets Qt6::Network)
+target_link_libraries(floatingball-core PUBLIC Qt6::Widgets Qt6::Network floatingball-release)
 target_sources(floatingball-core PRIVATE
     appdock.cpp appdock.h
     appdock_actions.cpp
@@ -254,6 +262,12 @@ if(FLOATINGBALL_BUILD_TESTS)
         set_tests_properties(${name} PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen" TIMEOUT 45)
     endfunction()
 
+    add_executable(floatingball-release-update-core-test tests/release-update-core-test.cpp)
+    set_target_properties(floatingball-release-update-core-test PROPERTIES AUTOMOC OFF AUTOUIC OFF AUTORCC OFF)
+    target_link_libraries(floatingball-release-update-core-test PRIVATE floatingball-release)
+    add_test(NAME release-update-core COMMAND floatingball-release-update-core-test)
+    floatingball_add_check(release-update-network tests/release-update-network-test.cpp "${CMAKE_CURRENT_BINARY_DIR}")
+    set_tests_properties(release-update-network PROPERTIES TIMEOUT 90)
     floatingball_add_check(adaptive-primitives tests/adaptive-primitives-test.cpp)
     floatingball_add_check(profile tests/profile-test.cpp)
     floatingball_add_check(profile-json tests/profile-json-test.cpp)
@@ -263,8 +277,9 @@ if(FLOATINGBALL_BUILD_TESTS)
     floatingball_add_check(panel-keyboard tests/panelkeyboard-test.cpp "${CMAKE_CURRENT_BINARY_DIR}")
     set(adaptive_test_dir "${CMAKE_CURRENT_BINARY_DIR}/adaptive-ui-data")
     floatingball_add_check(adaptive-ui-zero-clip tests/adaptive-ui-guard-test.cpp "${adaptive_test_dir}" --dpi 1)
-    target_sources(floatingball-adaptive-ui-zero-clip-test PRIVATE tests/adaptive-ui-audit.cpp)
-    # Each DPR covers 468 panel visits, including forward and reverse keyboard
+    target_sources(floatingball-adaptive-ui-zero-clip-test PRIVATE
+        tests/adaptive-ui-audit.cpp tests/adaptive-update-audit.cpp)
+    # Each DPR covers all surface states, including forward and reverse keyboard
     # traversal. Allow the instrumented builds time to exercise the same matrix.
     set_tests_properties(adaptive-ui-zero-clip PROPERTIES TIMEOUT 420
         ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_SCALE_FACTOR=1")

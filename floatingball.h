@@ -83,6 +83,7 @@ public:
     void openSystemPopover(int tab);
     void toggleAppLauncher();
     void showSettings();
+    void showUpdateSettings();
 
     ClipboardBubble *clipboardBubble();
     QuickDeck *quickDeck();
@@ -285,6 +286,8 @@ private:
     bool m_pointerInside = false;
     bool m_menuOpen = false;
     bool m_settingsOpen = false;
+    bool m_scrollToUpdates = false;
+    QPointer<QWidget> m_settingsDialog;
     QPointer<FloatingBallProfileSession> m_profileSession;
     bool m_screenAdaptationPending = false;
     bool m_adaptingScreen = false;

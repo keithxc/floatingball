@@ -97,6 +97,12 @@ void AdaptiveOverflowBar::setButtonVisible(QAbstractButton *button, bool visible
     for (auto &entry : d->entries) {
         if (entry.button != button) continue;
         entry.requested = visible;
+        // Hide synchronously: the parent's first show may precede our queued
+        // refresh and must not expose an action excluded during construction.
+        if (!visible) {
+            button->hide();
+            entry.action->setVisible(false);
+        }
         schedule();
         return;
     }
@@ -206,9 +212,11 @@ bool AdaptiveOverflowBar::eventFilter(QObject *object, QEvent *event)
     if (!d->refreshing) {
         for (auto &entry : d->entries) {
             if (entry.button != object) continue;
-            if (event->type() == QEvent::Hide || event->type() == QEvent::HideToParent)
+            // Show/Hide also arrive when an ancestor changes visibility. Only
+            // the ToParent events express an external button show/hide request.
+            if (event->type() == QEvent::HideToParent)
                 entry.requested = !entry.button->isHidden();
-            if (event->type() == QEvent::Show || event->type() == QEvent::ShowToParent)
+            if (event->type() == QEvent::ShowToParent)
                 entry.requested = true;
         }
         if (metricEvent(event->type()) || event->type() == QEvent::Hide

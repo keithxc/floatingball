@@ -6,6 +6,7 @@
 #include "panelbackdrop.h"
 #include "panelkeyboard.h"
 #include "quickdeck.h"
+#include "release_update_checker.h"
 #include "singleinstance.h"
 #include "systempopover.h"
 #include "uilanguage.h"
@@ -149,6 +150,7 @@ int main(int argc, char *argv[])
 
     FloatingBall w;
     w.show();
+    ReleaseUpdateChecker::instance()->startBackgroundChecks();
 
     // Dispatch keyboard requests after the IPC callback returns, so a modal
     // settings dialog cannot hold up the ACK. While any modal owns focus, keep

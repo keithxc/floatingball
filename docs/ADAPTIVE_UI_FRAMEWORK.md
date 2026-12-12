@@ -83,20 +83,23 @@ widgets receive the requested application font metrics and displayed translation
 | Device pixel ratio, separate offscreen processes | 1, 1.5, 2 | 3 |
 | Total configurations | 6 × 3 × 2 × 3 | **108** |
 
-Each configuration paints **13 populated panel states**: Settings; all seven
-Control Center pages (Home, Wi-Fi, Hotspot, Bluetooth, Proxy, Cellular,
-Notifications); Hotspot editing; the Wi-Fi password prompt; Clipboard;
-Quick Deck; and Launcher. That is **1,404 state visits** across the matrix.
-The fixtures populate lists, capture editors, notifications and sliders.
+Each configuration paints **21 panel states**. The 13 original states cover
+Settings, the seven Control Center pages, Hotspot editing, the Wi-Fi password
+prompt, Clipboard, Quick Deck and Launcher. Eight additional visits exercise
+Settings and Control Center with a current, recommended, critical or ignored
+release. The idle state uses an empty cache. Each available-update badge opens
+the production Settings dialog. The audit checks the localized release notice,
+the critical action and which actions appear in the overflow menu.
+Together the 108 configurations cover **2,268 panel visits**.
 
-The expanded macOS arm64 audit passed all 108 configurations. It checked 25,152 accessible controls and recorded 49,980 focus visits. Each test process prints its per-DPR totals.
+The expanded macOS arm64 audit passed all 108 configurations. It checked 50,994 accessible controls and recorded 102,528 focus visits. Each test process prints its per-DPR totals.
 
 | DPR | Recorded checks |
 | --- | ---: |
-| 1 | 450,989 |
-| 1.5 | 450,989 |
-| 2 | 451,700 |
-| **Total** | **1,353,678** |
+| 1 | 929,726 |
+| 1.5 | 929,726 |
+| 2 | 930,797 |
+| **Total** | **2,790,249** |
 
 The [audit implementation](../tests/adaptive-ui-audit.cpp) uses paint-device
 font metrics and actual style/delegate text rectangles, including mixed-script
@@ -114,9 +117,7 @@ The keyboard audit queries the production Qt accessibility interfaces for each v
 
 The separate [mixed-DPI tests](../tests/multiscreen-test.cpp) enter production
 touch handlers using registered synthetic QScreens through a
-[test-only QPA fixture](../tests/multiscreen-fixture.cpp). They exercise geometry,
-not the adaptive text assertion matrix above; their counts are not included in
-the 1,353,678 figure.
+[test-only QPA fixture](../tests/multiscreen-fixture.cpp). The mixed-DPI suite reports its geometry results separately from the adaptive UI matrix.
 
 | Synthetic output | Native rectangle (x, y, width, height) | DPR | Qt logical rectangle |
 | --- | --- | --- | --- |

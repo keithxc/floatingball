@@ -4,6 +4,7 @@
 #include "adaptive_flow_layout.h"
 #include "capturesettings.h"
 #include "floatingball_profile.h"
+#include "release_update_ui.h"
 #include "floatingwindow.h"
 #include "motionpreferences.h"
 #include <QComboBox>
@@ -358,6 +359,20 @@ void FloatingBall::showSettings()
     openSettingsOnScreen(targetScreen.data(), this);
 }
 
+void FloatingBall::showUpdateSettings()
+{
+    FloatingBall *owner = m_primaryPeer ? m_primaryPeer.data() : this;
+    if (owner->m_settingsDialog) {
+        auto *card = owner->m_settingsDialog->findChild<ReleaseUpdateUi::UpdateCard *>(QStringLiteral("updateCard"));
+        if (card) card->focusHeading();
+        owner->m_settingsDialog->raise();
+        owner->m_settingsDialog->activateWindow();
+        return;
+    }
+    owner->m_scrollToUpdates = true;
+    showSettings();
+}
+
 void FloatingBall::openSettingsOnScreen(QScreen *screen, FloatingBall *invokingBall)
 {
     if (m_settingsOpen) return;
@@ -391,6 +406,7 @@ void FloatingBall::openSettingsOnScreen(QScreen *screen, FloatingBall *invokingB
     // A replica can be deleted when its screen is unplugged while exec() is
     // running. Keep the stack dialog on the primary orb's QObject lifetime.
     QDialog dialog(this);
+    m_settingsDialog = &dialog;
     dialog.setObjectName(QStringLiteral("floatingballSettings"));
     dialog.setWindowTitle(UiLanguage::text("FloatingBall · 悬浮球设置"));
     dialog.setScreen(targetScreen.data());
@@ -399,7 +415,9 @@ void FloatingBall::openSettingsOnScreen(QScreen *screen, FloatingBall *invokingB
     auto *outerLayout = new QVBoxLayout(&dialog);
     // Keep layout minimum hints from exceeding a genuinely small work area.
     outerLayout->setSizeConstraint(QLayout::SetNoConstraint);
+    outerLayout->addWidget(new ReleaseUpdateUi::CriticalBanner(&dialog));
     auto *scroll = new QScrollArea(&dialog);
+    scroll->setObjectName(QStringLiteral("settingsScroll"));
     scroll->setWidgetResizable(true);
     scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
     scroll->setFrameShape(QFrame::NoFrame);
@@ -489,6 +507,8 @@ void FloatingBall::openSettingsOnScreen(QScreen *screen, FloatingBall *invokingB
     motionLabel->setBuddy(motion);
     layout->addWidget(motionLabel);
     layout->addWidget(motion);
+    auto *updateCard = new ReleaseUpdateUi::UpdateCard(content);
+    layout->addWidget(updateCard);
     auto *profileError = new QLabel(content);
     profileError->setObjectName(QStringLiteral("settingsProfileError"));
     profileError->setTextFormat(Qt::PlainText);
@@ -517,7 +537,7 @@ void FloatingBall::openSettingsOnScreen(QScreen *screen, FloatingBall *invokingB
     outerLayout->addWidget(buttons);
 
     FloatingBallProfileSession session(this, &dialog,
-        {orbStudio, captureSettings, diameter, opacity, snap, autoTuckFs, multiScreen, motion, profileError});
+        {orbStudio, captureSettings, diameter, opacity, snap, autoTuckFs, multiScreen, motion, profileError, updateCard->autoCheckBox()});
     connect(cancel, &QPushButton::clicked, &dialog, &QDialog::reject);
     connect(restore, &QPushButton::clicked, &session, &FloatingBallProfileSession::restoreDefaults);
     connect(importProfile, &QPushButton::clicked, &session, &FloatingBallProfileSession::importFile);
@@ -542,5 +562,9 @@ void FloatingBall::openSettingsOnScreen(QScreen *screen, FloatingBall *invokingB
                        workArea.right() - dialog.width() + 1),
                 qBound(workArea.top(), centered.y(),
                        workArea.bottom() - dialog.height() + 1));
+    if (m_scrollToUpdates) {
+        m_scrollToUpdates = false;
+        QTimer::singleShot(0, updateCard, &ReleaseUpdateUi::UpdateCard::focusHeading);
+    }
     dialog.exec();
 }

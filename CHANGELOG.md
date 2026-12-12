@@ -2,6 +2,7 @@
 
 ## v0.4.0 candidate
 
+- **GitHub release checks.** Settings shows the latest stable version, release date and localized advisory, including the last saved result when offline. Control Center links to new releases. Optional and recommended notices can be ignored per tag and restored. Critical updates keep a visible alert in both surfaces. The automatic-check preference travels with version 1 profile backups.
 - **Profile backup and restore.** Settings can export and preview a versioned JSON profile containing orb slots, per-screen placements, themes, Quick Deck macros and capture commands. Save applies the draft. Cancel restores the previous appearance.
 - **Quick Deck macros.** Name a sequence of up to eight Back, Forward, Next Tab or Copy actions, edit it from the deck and include it in backups.
 - **Reduced motion and keyboard access.** Settings offers a system motion preference and explicit overrides. Panel controls support keyboard traversal and activation, and provide names and descriptions to accessibility clients.

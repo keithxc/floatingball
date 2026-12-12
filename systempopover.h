@@ -77,6 +77,7 @@ signals:
     void brightnessStateChanged(int percent);
     void quickDeckRequested();
     void orbSettingsRequested();
+    void updateSettingsRequested();
     void notificationActivated(const NotificationItem &item);
 
 protected:

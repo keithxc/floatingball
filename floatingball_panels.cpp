@@ -46,6 +46,7 @@ SystemPopover *FloatingBall::systemPopover()
         });
         connect(m_systemPopover, &SystemPopover::quickDeckRequested, this, &FloatingBall::toggleQuickDeck);
         connect(m_systemPopover, &SystemPopover::orbSettingsRequested, this, &FloatingBall::showSettings);
+        connect(m_systemPopover, &SystemPopover::updateSettingsRequested, this, &FloatingBall::showUpdateSettings);
         connect(m_systemPopover, &SystemPopover::notificationActivated, this, &FloatingBall::openNotificationTarget);
     }
     return m_systemPopover;

@@ -205,6 +205,13 @@ if [[ -n "$SOURCE_APP" ]]; then
 else
   python3 -B "${REPO_DIR}/scripts/relocate-macos-bundle.py" "$APP"
 fi
+for runtime in "${APP}/Contents/Frameworks/QtNetwork.framework/QtNetwork" \
+               "${APP}/Contents/PlugIns/tls/libqsecuretransportbackend.dylib"; do
+  [[ -s "$runtime" && -f "$runtime" ]] || {
+    echo "Missing or empty TLS runtime: $runtime" >&2; exit 1
+  }
+  lipo -verify_arch arm64 "$runtime"
+done
 
 sign_bundle() {
   local target_app="$1"
