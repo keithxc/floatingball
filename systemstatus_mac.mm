@@ -1,5 +1,8 @@
 #include "systemstatus.h"
 #include "desktopactions.h"
+#include "systemstatus_mac_delivery_p.h"
+#include "systemstatus_mac_state_p.h"
+#include "systemstatus_mac_wifi_p.h"
 
 #include <QDir>
 #include <QFile>
@@ -9,6 +12,8 @@
 #include <QMetaObject>
 #include <QPointer>
 #include <QProcess>
+#include <QVariant>
+#include <algorithm>
 
 #import <AppKit/AppKit.h>
 #import <Carbon/Carbon.h>
@@ -95,8 +100,9 @@ QString securityStringForNetwork(CWNetwork *net)
         return QStringLiteral("WPA3-Ent");
     if ([net supportsSecurity:kCWSecurityWPA2Personal] || [net supportsSecurity:kCWSecurityWPAPersonalMixed])
         return QStringLiteral("WPA2");
-    if ([net supportsSecurity:kCWSecurityWPA2Enterprise] || [net supportsSecurity:kCWSecurityWPAEnterprise])
+    if ([net supportsSecurity:kCWSecurityWPA2Enterprise])
         return QStringLiteral("WPA2-Ent");
+    if ([net supportsSecurity:kCWSecurityWPAEnterprise]) return QStringLiteral("WPA-Ent");
     if ([net supportsSecurity:kCWSecurityWPAPersonal])
         return QStringLiteral("WPA");
     if ([net supportsSecurity:kCWSecurityWEP])
@@ -113,8 +119,8 @@ QString securityStringForInterface(CWInterface *iface)
     case kCWSecurityWPA3Enterprise: return QStringLiteral("WPA3-Ent");
     case kCWSecurityWPA2Personal:
     case kCWSecurityWPAPersonalMixed: return QStringLiteral("WPA2");
-    case kCWSecurityWPA2Enterprise:
-    case kCWSecurityWPAEnterprise: return QStringLiteral("WPA2-Ent");
+    case kCWSecurityWPA2Enterprise: return QStringLiteral("WPA2-Ent");
+    case kCWSecurityWPAEnterprise: return QStringLiteral("WPA-Ent");
     case kCWSecurityWPAPersonal: return QStringLiteral("WPA");
     case kCWSecurityWEP: return QStringLiteral("WEP");
     default: return QStringLiteral("--");
@@ -132,36 +138,10 @@ QString bandFreqStringForChannel(CWChannel *ch)
     }
 }
 
-QString iconTypeForBluetoothDevice(IOBluetoothDevice *dev)
-{
-    if (!dev) return {};
-    const BluetoothDeviceClassMajor major = dev.deviceClassMajor;
-    const BluetoothDeviceClassMinor minor = dev.deviceClassMinor;
-    if (major == kBluetoothDeviceClassMajorAudio) {
-        if (minor == kBluetoothDeviceClassMinorAudioLoudspeaker ||
-            minor == kBluetoothDeviceClassMinorAudioPortable)
-            return QStringLiteral("audio-speakers");
-        return QStringLiteral("audio-headset");
-    }
-    if (major == kBluetoothDeviceClassMajorPeripheral) {
-        if (minor & kBluetoothDeviceClassMinorPeripheral1Keyboard)
-            return QStringLiteral("input-keyboard");
-        if (minor & kBluetoothDeviceClassMinorPeripheral1Pointing)
-            return QStringLiteral("input-mouse");
-        if (minor == kBluetoothDeviceClassMinorPeripheral2Gamepad ||
-            minor == kBluetoothDeviceClassMinorPeripheral2Joystick)
-            return QStringLiteral("input-gaming");
-    }
-    if (major == kBluetoothDeviceClassMajorPhone) return QStringLiteral("phone");
-    return {};
-}
-
 bool readMacFocusEnabled()
 {
     const QString path = QDir::homePath() + QStringLiteral("/Library/DoNotDisturb/DB/Assertions.json");
-    QFile f(path);
-    if (!f.open(QIODevice::ReadOnly)) return false;
-    const QJsonDocument doc = QJsonDocument::fromJson(f.readAll());
+    const QJsonDocument doc = QJsonDocument::fromJson(Private::readRegularFile(path, 1024 * 1024));
     if (!doc.isObject()) return false;
     const QJsonArray data = doc.object().value(QStringLiteral("data")).toArray();
     for (const QJsonValue &v : data) {
@@ -186,7 +166,7 @@ void resolveIOBluetoothPower(BTGetPowerFn *getFn, BTSetPowerFn *setFn)
     if (setFn) *setFn = sSet;
 }
 
-bool bluetoothPoweredNow()
+bool bluetoothPoweredNowInternal()
 {
     BTGetPowerFn getFn = nullptr;
     resolveIOBluetoothPower(&getFn, nullptr);
@@ -196,6 +176,8 @@ bool bluetoothPoweredNow()
 }
 
 } // namespace
+
+bool bluetoothPoweredNow() { return bluetoothPoweredNowInternal(); }
 
 void populateSnapshot(SystemStatusSnapshot *out)
 {
@@ -317,7 +299,7 @@ QString toggleBluetooth()
             openSystemSettings(QStringLiteral("bluetooth"));
             return QStringLiteral("已打开蓝牙设置");
         }
-        const bool turnOn = !bluetoothPoweredNow();
+        const bool turnOn = !bluetoothPoweredNowInternal();
         setFn(turnOn ? 1 : 0);
         return turnOn ? QStringLiteral("✓ 蓝牙已开启") : QStringLiteral("✓ 蓝牙已关闭");
     }
@@ -366,14 +348,13 @@ bool openSystemSettings(const QString &moduleName)
 
 bool lockScreen()
 {
-    using LockFn = void (*)();
+    using LockFn = OSStatus (*)();
     static void *handle = dlopen("/System/Library/PrivateFrameworks/login.framework/login", RTLD_LAZY);
     static LockFn lockFn = handle ? reinterpret_cast<LockFn>(dlsym(handle, "SACLockScreenImmediate")) : nullptr;
     if (lockFn) {
-        lockFn();
-        return true;
+        return lockFn() == noErr;
     }
-    return QProcess::startDetached(QStringLiteral("/usr/bin/pmset"), {QStringLiteral("displaysleepnow")});
+    return false; // Display sleep does not guarantee a locked session.
 }
 
 bool openPowerMenu()
@@ -410,9 +391,10 @@ bool openSpotlight()
 void queryWifiAsync(QObject *context, bool rescan, std::function<void(const MacWifiState &)> cb)
 {
     if (!cb) return;
-    QPointer<QObject> guard(context);
+    auto delivery = std::make_shared<Private::Delivery>(context);
     dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
         MacWifiState st;
+        QHash<QString, Private::WifiIdentity> choices;
         @autoreleasepool {
             CWInterface *iface = [CWWiFiClient sharedWiFiClient].interface;
             if (iface) {
@@ -440,7 +422,7 @@ void queryWifiAsync(QObject *context, bool rescan, std::function<void(const MacW
                     cur.security = curSec;
                     cur.rate = curRate;
                     cur.freq = curFreq;
-                    seenIdx.insert(curSsid, 0);
+                    seenIdx.insert(curSsid + QChar(0) + curSec, 0);
                     st.networks.append(cur);
                 }
 
@@ -459,11 +441,14 @@ void queryWifiAsync(QObject *context, bool rescan, std::function<void(const MacW
                     for (CWNetwork *net in nets) {
                         if (!net.ssid || net.ssid.length == 0) continue;
                         const QString ssid = QString::fromNSString(net.ssid);
+                        Private::addWifiCandidate(choices[ssid], net.bssid ? QString::fromNSString(net.bssid) : QString(),
+                                                  Private::wifiSecurity(net), int(net.rssiValue));
                         const int sig = rssiToQuality(net.rssiValue);
                         const QString sec = securityStringForNetwork(net);
                         const QString freq = bandFreqStringForChannel(net.wlanChannel);
-                        if (seenIdx.contains(ssid)) {
-                            MacWifiNetwork &ex = st.networks[seenIdx[ssid]];
+                        const QString key = ssid + QChar(0) + sec;
+                        if (seenIdx.contains(key)) {
+                            MacWifiNetwork &ex = st.networks[seenIdx[key]];
                             ex.signal = qMax(ex.signal, sig);
                             if (ex.freq.isEmpty()) ex.freq = freq;
                             if (ex.security.isEmpty() || ex.security == QLatin1String("--")) ex.security = sec;
@@ -473,9 +458,9 @@ void queryWifiAsync(QObject *context, bool rescan, std::function<void(const MacW
                             e.signal = sig;
                             e.security = sec;
                             e.freq = freq;
-                            e.active = (!curSsid.isEmpty() && ssid == curSsid);
+                            e.active = (!curSsid.isEmpty() && ssid == curSsid && sec == curSec);
                             if (e.active) e.rate = curRate;
-                            seenIdx.insert(ssid, st.networks.size());
+                            seenIdx.insert(key, st.networks.size());
                             st.networks.append(e);
                         }
                     }
@@ -486,16 +471,22 @@ void queryWifiAsync(QObject *context, bool rescan, std::function<void(const MacW
                 });
             }
         }
-        if (guard) {
-            QMetaObject::invokeMethod(guard, [cb = std::move(cb), st]() { cb(st); }, Qt::QueuedConnection);
-        }
+        delivery->post([cb, st, choices](QObject *receiver) {
+            receiver->setProperty("_floatingballMacWifiScan", QVariant::fromValue(Private::WifiScan{choices}));
+            cb(st);
+        });
     });
 }
 
 void connectWifiAsync(QObject *context, const QString &ssid, const QString &password,
                       std::function<void(bool ok, const QString &msg)> cb)
 {
-    QPointer<QObject> guard(context);
+    const QString ssidValue = ssid;
+    const QString passwordValue = password;
+    const auto expectedNetwork = context
+        ? context->property("_floatingballMacWifiScan").value<Private::WifiScan>().choices.value(ssid)
+        : Private::WifiIdentity{};
+    auto delivery = std::make_shared<Private::Delivery>(context);
     dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
         bool ok = false;
         QString msg;
@@ -503,55 +494,36 @@ void connectWifiAsync(QObject *context, const QString &ssid, const QString &pass
             CWInterface *iface = [CWWiFiClient sharedWiFiClient].interface;
             if (iface) {
                 NSError *scanErr = nil;
-                NSSet<CWNetwork *> *nets = [iface scanForNetworksWithName:ssid.toNSString() error:&scanErr];
-                CWNetwork *target = nets.anyObject;
+                NSSet<CWNetwork *> *nets = [iface scanForNetworksWithName:ssidValue.toNSString() error:&scanErr];
+                CWNetwork *target = nil;
+                for (CWNetwork *candidate in nets) {
+                    if (!candidate.ssid || QString::fromNSString(candidate.ssid) != ssidValue) continue;
+                    const QString bssid = candidate.bssid ? QString::fromNSString(candidate.bssid) : QString();
+                    if (Private::matchesWifi(expectedNetwork, bssid, Private::wifiSecurity(candidate))) {
+                        target = candidate;
+                        break;
+                    }
+                }
                 if (target) {
                     NSError *assocErr = nil;
-                    NSString *pass = password.isEmpty() ? nil : password.toNSString();
+                    NSString *pass = passwordValue.isEmpty() ? nil : passwordValue.toNSString();
                     ok = [iface associateToNetwork:target password:pass error:&assocErr];
                     if (ok) {
-                        msg = QStringLiteral("✓ 已连接 ") + ssid;
+                        msg = QStringLiteral("✓ 已连接 ") + ssidValue;
                     } else {
                         msg = assocErr && assocErr.localizedDescription
                             ? QStringLiteral("连接失败：") + QString::fromNSString(assocErr.localizedDescription)
-                            : QStringLiteral("连接 %1 失败").arg(ssid);
+                            : QStringLiteral("连接 %1 失败").arg(ssidValue);
                     }
                 } else {
-                    const QString dev = iface.interfaceName ? QString::fromNSString(iface.interfaceName) : QStringLiteral("en0");
-                    QStringList args{QStringLiteral("-setairportnetwork"), dev, ssid};
-                    if (!password.isEmpty()) args.append(password);
-                    ok = (QProcess::execute(QStringLiteral("/usr/sbin/networksetup"), args) == 0);
-                    msg = ok ? (QStringLiteral("✓ 已连接 ") + ssid) : QStringLiteral("连接 %1 失败").arg(ssid);
+                    msg = QStringLiteral("无法确认 Wi-Fi 网络及安全模式，请使用系统 Wi-Fi 设置");
                 }
             } else {
                 msg = QStringLiteral("未找到 Wi-Fi 网卡");
             }
         }
-        if (guard && cb) {
-            QMetaObject::invokeMethod(guard, [cb = std::move(cb), ok, msg]() { cb(ok, msg); }, Qt::QueuedConnection);
-        }
+        if (cb) delivery->post([cb, ok, msg](QObject *) { cb(ok, msg); });
     });
-}
-
-bool readNetInterfaceBytes(const QString &iface, quint64 *rxBytes, quint64 *txBytes)
-{
-    if (iface.isEmpty()) return false;
-    const QByteArray target = iface.toUtf8();
-    struct ifaddrs *ifap = nullptr;
-    if (getifaddrs(&ifap) != 0 || !ifap) return false;
-    bool ok = false;
-    for (struct ifaddrs *ifa = ifap; ifa != nullptr; ifa = ifa->ifa_next) {
-        if (!ifa->ifa_name || !ifa->ifa_addr || !ifa->ifa_data) continue;
-        if (ifa->ifa_addr->sa_family != AF_LINK) continue;
-        if (target != ifa->ifa_name) continue;
-        const auto *data = reinterpret_cast<const struct if_data *>(ifa->ifa_data);
-        if (rxBytes) *rxBytes = static_cast<quint64>(data->ifi_ibytes);
-        if (txBytes) *txBytes = static_cast<quint64>(data->ifi_obytes);
-        ok = true;
-        break;
-    }
-    freeifaddrs(ifap);
-    return ok;
 }
 
 bool isInternetSharingActive()
@@ -559,128 +531,5 @@ bool isInternetSharingActive()
     return !ipv4ForInterface(QStringLiteral("bridge100")).isEmpty();
 }
 
-void queryBluetoothAsync(QObject *context,
-                         std::function<void(bool powered, const QList<MacBluetoothDevice> &)> cb)
-{
-    if (!cb) return;
-    QPointer<QObject> guard(context);
-    dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
-        bool powered = false;
-        QList<MacBluetoothDevice> list;
-        @autoreleasepool {
-            powered = bluetoothPoweredNow();
-            NSArray *paired = [IOBluetoothDevice pairedDevices];
-            for (id obj in paired) {
-                if (![obj isKindOfClass:[IOBluetoothDevice class]]) continue;
-                IOBluetoothDevice *dev = (IOBluetoothDevice *)obj;
-                MacBluetoothDevice d;
-                d.address = dev.addressString ? QString::fromNSString(dev.addressString) : QString();
-                d.name = dev.name ? QString::fromNSString(dev.name) : d.address;
-                if (d.name.isEmpty()) continue;
-                d.connected = dev.isConnected;
-                d.iconType = iconTypeForBluetoothDevice(dev);
-                list.append(d);
-            }
-            std::sort(list.begin(), list.end(), [](const MacBluetoothDevice &a, const MacBluetoothDevice &b) {
-                if (a.connected != b.connected) return a.connected;
-                return a.name.compare(b.name, Qt::CaseInsensitive) < 0;
-            });
-        }
-        if (guard) {
-            QMetaObject::invokeMethod(guard, [cb = std::move(cb), powered, list]() { cb(powered, list); },
-                                      Qt::QueuedConnection);
-        }
-    });
-}
-
-void toggleBluetoothDeviceAsync(QObject *context, const QString &address, bool currentlyConnected,
-                                std::function<void(bool ok, const QString &msg)> cb)
-{
-    QPointer<QObject> guard(context);
-    dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
-        bool ok = false;
-        QString msg;
-        @autoreleasepool {
-            IOBluetoothDevice *dev = [IOBluetoothDevice deviceWithAddressString:address.toNSString()];
-            if (!dev) {
-                msg = QStringLiteral("未找到该蓝牙设备");
-            } else {
-                const QString name = dev.name ? QString::fromNSString(dev.name) : address;
-                if (currentlyConnected) {
-                    ok = ([dev closeConnection] == kIOReturnSuccess);
-                    msg = ok ? QStringLiteral("✓ 已断开 %1").arg(name) : QStringLiteral("断开 %1 失败").arg(name);
-                } else {
-                    ok = ([dev openConnection:nil withPageTimeout:5000 authenticationRequired:NO] == kIOReturnSuccess);
-                    msg = ok ? QStringLiteral("✓ 已连接 %1").arg(name)
-                             : QStringLiteral("连接 %1 未完成（设备可能未开机/未在附近）").arg(name);
-                }
-            }
-        }
-        if (guard && cb) {
-            QMetaObject::invokeMethod(guard, [cb = std::move(cb), ok, msg]() { cb(ok, msg); }, Qt::QueuedConnection);
-        }
-    });
-}
-
-void queryNowPlayingAsync(QObject *context,
-                          std::function<void(const QString &title, const QString &artist,
-                                             bool playing, bool visible)> cb)
-{
-    if (!cb) return;
-    using GetInfoFn = void (*)(dispatch_queue_t, void (^)(CFDictionaryRef));
-    using GetPlayingFn = void (*)(dispatch_queue_t, void (^)(Boolean));
-    static void *mr = dlopen("/System/Library/PrivateFrameworks/MediaRemote.framework/MediaRemote", RTLD_LAZY);
-    static GetInfoFn getInfo = mr ? reinterpret_cast<GetInfoFn>(dlsym(mr, "MRMediaRemoteGetNowPlayingInfo")) : nullptr;
-    static GetPlayingFn getPlaying = mr ? reinterpret_cast<GetPlayingFn>(dlsym(mr, "MRMediaRemoteGetNowPlayingApplicationIsPlaying")) : nullptr;
-    if (!getInfo) {
-        cb({}, {}, false, false);
-        return;
-    }
-
-    QPointer<QObject> guard(context);
-    dispatch_queue_t q = dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0);
-    getInfo(q, ^(CFDictionaryRef info) {
-        QString title;
-        QString artist;
-        bool playing = false;
-        if (info) {
-            NSDictionary *dict = (__bridge NSDictionary *)info;
-            NSString *t = dict[@"kMRMediaRemoteNowPlayingInfoTitle"];
-            NSString *a = dict[@"kMRMediaRemoteNowPlayingInfoArtist"];
-            if (!a || a.length == 0) a = dict[@"kMRMediaRemoteNowPlayingInfoAlbum"];
-            NSNumber *rate = dict[@"kMRMediaRemoteNowPlayingInfoPlaybackRate"];
-            if ([t isKindOfClass:[NSString class]]) title = QString::fromNSString(t).trimmed();
-            if ([a isKindOfClass:[NSString class]]) artist = QString::fromNSString(a).trimmed();
-            if ([rate isKindOfClass:[NSNumber class]]) playing = (rate.doubleValue > 0.01);
-        }
-        const bool visible = !title.isEmpty();
-        if (visible && getPlaying) {
-            getPlaying(q, ^(Boolean isPlaying) {
-                if (guard) {
-                    QMetaObject::invokeMethod(guard, [cb, title, artist, p = (playing || isPlaying), visible]() {
-                        cb(title, artist, p, visible);
-                    }, Qt::QueuedConnection);
-                }
-            });
-        } else if (guard) {
-            QMetaObject::invokeMethod(guard, [cb, title, artist, playing, visible]() {
-                cb(title, artist, playing, visible);
-            }, Qt::QueuedConnection);
-        }
-    });
-}
-
-void sendMediaCommand(const QString &method)
-{
-    using SendCmdFn = Boolean (*)(unsigned int, CFDictionaryRef);
-    static void *mr = dlopen("/System/Library/PrivateFrameworks/MediaRemote.framework/MediaRemote", RTLD_LAZY);
-    static SendCmdFn sendCmd = mr ? reinterpret_cast<SendCmdFn>(dlsym(mr, "MRMediaRemoteSendCommand")) : nullptr;
-    if (!sendCmd) return;
-    // MRCommand: TogglePlayPause = 2, NextTrack = 4, PreviousTrack = 5
-    unsigned int cmd = 2;
-    if (method == QLatin1String("Next")) cmd = 4;
-    else if (method == QLatin1String("Previous")) cmd = 5;
-    sendCmd(cmd, nullptr);
-}
 
 } // namespace SystemStatusMac

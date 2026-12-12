@@ -3,7 +3,7 @@
 #include <QEvent>
 #include <QGuiApplication>
 #include <QPointer>
-#include <QScopedValueRollback>
+#include <QScopeGuard>
 #include <QThread>
 #include <QTimer>
 #include <QVariant>
@@ -186,9 +186,12 @@ public:
     }
     bool setEnabled(bool enabled)
     {
+        const QPointer<MacPanelBackdrop> self(this);
         m_enabled = enabled;
         if (m_widget) m_widget->setProperty("panelBackdropBlurEnabled", enabled);
+        if (!self) return false;
         sync();
+        if (!self) return false;
         scheduleSync();
         return m_widget && m_widget->property("panelBackdropBlurActive").toBool();
     }
@@ -196,6 +199,7 @@ protected:
     bool eventFilter(QObject *, QEvent *event) override
     {
         if (m_syncing) return false;
+        const QPointer<QWidget> watched = m_widget;
         switch (event->type()) {
         case QEvent::Show:
         case QEvent::Resize:
@@ -204,8 +208,8 @@ protected:
             break;
         case QEvent::WinIdChange:
             clear();
-            publish(false, QStringLiteral("awaiting-native-view"));
             scheduleSync();
+            publish(false, QStringLiteral("awaiting-native-view"));
             break;
         case QEvent::Hide:
             if (m_effect) m_effect.hidden = YES;
@@ -218,24 +222,24 @@ protected:
         default:
             break;
         }
-        return false;
+        return watched.isNull();
     }
 private:
     void publish(bool active, const QString &status)
     {
-        if (!m_widget) return;
-        QScopedValueRollback<bool> guard(m_syncing, true);
-        const bool changed = m_widget->property("panelBackdropBlurActive").toBool() != active ||
-                             m_widget->property("panelBackdropBlurStatus").toString() != status;
-        m_widget->setProperty("panelBackdropBlurActive", active);
-        m_widget->setProperty("panelBackdropBlurStatus", status);
-        if (!changed) return;
         const QPointer<QWidget> root = m_widget;
+        if (!root) return;
+        const bool changed = root->property("panelBackdropBlurActive").toBool() != active ||
+                             root->property("panelBackdropBlurStatus").toString() != status;
+        root->setProperty("panelBackdropBlurActive", active);
+        if (!root) return;
+        root->setProperty("panelBackdropBlurStatus", status);
+        if (!root || !changed) return;
         QList<QPointer<QWidget>> children;
         for (auto child : root->findChildren<QWidget *>()) children.append(child);
         const auto sheet = root->styleSheet();
         if (sheet.isEmpty()) root->setStyleSheet(QStringLiteral("/* native backdrop state refresh */"));
-        root->setStyleSheet(sheet);
+        if (root) root->setStyleSheet(sheet);
         for (const auto &child : children) {
             if (child && !child->styleSheet().isEmpty()) child->setStyleSheet(child->styleSheet());
         }
@@ -259,9 +263,12 @@ private:
     void sync()
     {
         if (m_syncing || !m_widget) return;
-        QScopedValueRollback<bool> guard(m_syncing, true);
+        const QPointer<MacPanelBackdrop> self(this);
+        m_syncing = true;
+        const auto guard = qScopeGuard([self] { if (self) self->m_syncing = false; });
         const bool reduced = [NSWorkspace sharedWorkspace].accessibilityDisplayShouldReduceTransparency;
         m_widget->setProperty("panelBackdropReduceTransparency", reduced);
+        if (!self || !m_widget) return;
         if (!m_enabled || reduced || !m_widget->isWindow()) {
             clear();
             publish(false, !m_enabled ? QStringLiteral("disabled")
@@ -275,6 +282,7 @@ private:
             return;
         }
         NSView *qtView = reinterpret_cast<NSView *>(m_widget->winId());
+        if (!self || !m_widget) return;
         NSView *parent = qtView.superview;
         if (!qtView || !parent || !qtView.window) {
             clear();
@@ -348,18 +356,19 @@ MacPanelBackdrop *bridge(QWidget *widget)
 
 bool PanelBackdrop::supported()
 {
-    return QGuiApplication::platformName() == QStringLiteral("cocoa") &&
+    return QThread::isMainThread() && QGuiApplication::platformName() == QStringLiteral("cocoa") &&
            (NSClassFromString(@"NSGlassEffectView") != nil ||
             NSClassFromString(@"NSVisualEffectView") != nil);
 }
 
 bool PanelBackdrop::setEnabled(QWidget *widget, bool enabled)
 {
-    if (!widget || QThread::currentThread() != widget->thread()) return false;
+    if (!QThread::isMainThread() || !widget) return false;
     if (!supported()) {
+        const QPointer<QWidget> live(widget);
         widget->setProperty("panelBackdropBlurEnabled", enabled);
-        widget->setProperty("panelBackdropBlurActive", false);
-        widget->setProperty("panelBackdropBlurStatus", QStringLiteral("unsupported-platform"));
+        if (live) live->setProperty("panelBackdropBlurActive", false);
+        if (live) live->setProperty("panelBackdropBlurStatus", QStringLiteral("unsupported-platform"));
         return false;
     }
     return bridge(widget)->setEnabled(enabled);
@@ -393,6 +402,7 @@ void PanelBackdrop::configureFloatingSurface(QWidget *widget, bool activateOnSho
 
 namespace {
 struct MacPointerMonitorPack {
+    QPointer<QObject> dispatch;
     id globalMonitor = nil;
     id localMonitor = nil;
 };
@@ -400,11 +410,15 @@ struct MacPointerMonitorPack {
 
 void *PanelBackdrop::installGlobalPointerDownMonitor(QObject *owner, std::function<void(const QPoint &)> callback)
 {
-    if (!owner || !callback || QGuiApplication::platformName() != QStringLiteral("cocoa"))
+    if (!QThread::isMainThread() || !owner || owner->thread() != QThread::currentThread() ||
+        !callback || QGuiApplication::platformName() != QStringLiteral("cocoa"))
         return nullptr;
     @autoreleasepool {
         auto *pack = new MacPointerMonitorPack();
-        const QPointer<QObject> guard(owner);
+        // Both AppKit event monitor handlers run on the main thread. Destroying
+        // this per-registration context cancels posts even if the owner survives.
+        pack->dispatch = new QObject(owner);
+        const QPointer<QObject> guard(pack->dispatch);
         const NSEventMask mask = NSEventMaskLeftMouseDown | NSEventMaskRightMouseDown | NSEventMaskOtherMouseDown;
 
         pack->globalMonitor = [NSEvent addGlobalMonitorForEventsMatchingMask:mask handler:^(NSEvent *) {
@@ -430,6 +444,7 @@ void PanelBackdrop::removeGlobalPointerDownMonitor(void *raw)
         auto *pack = static_cast<MacPointerMonitorPack *>(raw);
         if (pack->globalMonitor) [NSEvent removeMonitor:pack->globalMonitor];
         if (pack->localMonitor) [NSEvent removeMonitor:pack->localMonitor];
+        delete pack->dispatch.data();
         delete pack;
     }
 }

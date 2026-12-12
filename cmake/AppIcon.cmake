@@ -67,6 +67,7 @@ elseif(APPLE)
 endif()
 
 if(UNIX AND NOT APPLE)
+    install(FILES LICENSE DESTINATION "${CMAKE_INSTALL_DATADIR}/licenses/floatingball")
     install(FILES packaging/floatingball.desktop DESTINATION "${CMAKE_INSTALL_DATADIR}/applications")
     install(FILES assets/floatingball.svg DESTINATION "${CMAKE_INSTALL_DATADIR}/icons/hicolor/scalable/apps")
     foreach(size 16 32 48 64 128 256 512)

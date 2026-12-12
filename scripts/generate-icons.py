@@ -7,6 +7,8 @@ Apple's layered .icon document is maintained separately, using the same geometry
 import sys
 sys.dont_write_bytecode = True
 import argparse
+import os
+import tempfile
 from pathlib import Path
 import shutil
 import subprocess
@@ -22,10 +24,32 @@ def main():
     paths = BuildPaths("icons")
     output = paths.validate(args.output)
     paths.prepare(output)
+    paths.mkdir(output.parent)
+    # Render privately before publishing. Keep prior files usable until their
+    # replacements are complete, even when the caller reuses a staging folder.
+    with tempfile.TemporaryDirectory(prefix=".icons-", dir=output.parent) as temporary:
+        stage = Path(temporary) / "rendered"
+        stage.mkdir(mode=0o700)
+        render(source, stage)
+        if not output.exists() and not output.is_symlink():
+            os.rename(stage, output)
+            return
+        paths.mkdir(output)
+        staged = sorted(stage.rglob('*'))
+        for source_file in staged:
+            destination = output / source_file.relative_to(stage)
+            if source_file.is_dir():
+                paths.mkdir(destination)
+            elif destination.is_dir() and not destination.is_symlink():
+                raise ValueError(f'Icon file destination is a directory: {destination}')
+        for source_file in staged:
+            if source_file.is_file():
+                # Replaces the directory entry itself, including an old leaf symlink.
+                os.replace(source_file, output / source_file.relative_to(stage))
+
+
+def render(source, output):
     from PIL import Image
-    if output == source.parent.parent or source.parent.parent in output.parents:
-        parser.error("stage generated icons outside the source checkout")
-    output.mkdir(parents=True, exist_ok=True)
     master = output / "floatingball-1024.png"
     subprocess.run(["magick", "-background", "none", str(source),
                     "-depth", "8", str(master)], check=True)

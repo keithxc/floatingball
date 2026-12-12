@@ -1,5 +1,7 @@
 #pragma once
 
+#include "motionpreferences.h"
+
 #include <QAbstractButton>
 #include <QAbstractScrollArea>
 #include <QEasingCurve>
@@ -10,6 +12,7 @@
 #include <QPointer>
 #include <QScrollArea>
 #include <QScrollBar>
+#include <QSignalBlocker>
 #include <QVariantAnimation>
 #include <QWheelEvent>
 #include <QWidget>
@@ -24,7 +27,7 @@ class TouchScrollController final : public QObject
 {
 public:
     explicit TouchScrollController(QAbstractScrollArea *area)
-        : QObject(area), m_area(area)
+        : QObject(area), m_area(area), m_scrollAreaMode(true)
     {
         if (!area) return;
         if (QWidget *vp = area->viewport()) {
@@ -57,9 +60,11 @@ public:
     static TouchScrollController *install(QAbstractScrollArea *area)
     {
         if (!area) return nullptr;
-        if (auto *existing = static_cast<TouchScrollController *>(
-                area->findChild<QObject *>(QStringLiteral("floatingballTouchScroll")))) {
-            return existing;
+        for (QObject *child : area->children()) {
+            if (child->objectName() == QLatin1String("floatingballTouchScroll")) {
+                if (auto *existing = dynamic_cast<TouchScrollController *>(child))
+                    return existing;
+            }
         }
         auto *ctrl = new TouchScrollController(area);
         ctrl->setObjectName(QStringLiteral("floatingballTouchScroll"));
@@ -78,7 +83,9 @@ public:
 protected:
     bool eventFilter(QObject *watched, QEvent *ev) override
     {
-        QScrollBar *sb = m_area ? m_area->verticalScrollBar() : nullptr;
+        auto *area = scrollArea();
+        if (m_scrollAreaMode && !area) return false;
+        QScrollBar *sb = area ? area->verticalScrollBar() : nullptr;
 
         switch (ev->type()) {
         case QEvent::MouseButtonPress: {
@@ -142,8 +149,11 @@ protected:
                 m_lastPos = cur;
                 m_sampleTimer.restart();
 
-                const int target = qBound(sb->minimum(), qRound(m_startScroll - totalDy), sb->maximum());
-                sb->setValue(target);
+                const double target = double(m_startScroll) - double(totalDy);
+                if (std::isfinite(target)) {
+                    const double bounded = qBound(double(sb->minimum()), std::round(target), double(sb->maximum()));
+                    sb->setValue(static_cast<int>(bounded));
+                }
                 return true;
             }
             return false;
@@ -163,7 +173,8 @@ protected:
                 const bool fastFlick = m_sampleTimer.isValid() && m_sampleTimer.elapsed() < 110 &&
                                        std::abs(totalDx) >= 24.0 && std::abs(m_velocityX) >= 0.30;
                 if (onHorizontalSwipe && (std::abs(totalDx) >= 48.0 || fastFlick)) {
-                    onHorizontalSwipe(totalDx < 0.0 ? 1 : -1);
+                    const auto callback = onHorizontalSwipe;
+                    callback(totalDx < 0.0 ? 1 : -1);
                 }
                 return true;
             }
@@ -183,6 +194,13 @@ protected:
             if (!onHorizontalSwipe) return false;
             auto *we = static_cast<QWheelEvent *>(ev);
             const Qt::ScrollPhase phase = we->phase();
+            if (phase == Qt::NoScrollPhase) {
+                if (!m_wheelIdle.isValid() || m_wheelIdle.elapsed() > 180) {
+                    m_wheelSwipeX = 0.0;
+                    m_wheelSwipeFired = false;
+                }
+                m_wheelIdle.restart();
+            }
             // macOS Magic Trackpad / laptop two-finger horizontal swipe gesture
             if (phase == Qt::ScrollBegin) {
                 m_wheelSwipeX = 0.0;
@@ -195,7 +213,9 @@ protected:
                 return false;
             }
             const QPoint pd = we->pixelDelta();
-            if (!pd.isNull() && std::abs(pd.x()) > std::abs(pd.y()) * 1.35 && std::abs(pd.x()) >= 2) {
+            const double absX = std::abs(double(pd.x()));
+            const double absY = std::abs(double(pd.y()));
+            if (!pd.isNull() && absX > absY * 1.35 && absX >= 2.0) {
                 if (m_wheelSwipeFired) {
                     we->accept();
                     return true;
@@ -205,7 +225,8 @@ protected:
                     const int delta = (m_wheelSwipeX < 0.0) ? 1 : -1;
                     m_wheelSwipeFired = true;
                     m_wheelSwipeX = 0.0;
-                    onHorizontalSwipe(delta);
+                    const auto callback = onHorizontalSwipe;
+                    callback(delta);
                 }
                 we->accept();
                 return true;
@@ -218,21 +239,34 @@ protected:
     }
 
 private:
+    friend class UxSecurityTest;
     enum Axis {
         AxisNone = 0,
         AxisVertical,
         AxisHorizontal
     };
 
+    QAbstractScrollArea *scrollArea() const
+    {
+        // QWidget destroys children after the QAbstractScrollArea destructor has run.
+        // Keep the guarded pointer untyped until its current dynamic type is checked.
+        return qobject_cast<QAbstractScrollArea *>(m_area.data());
+    }
+
     void stopMomentum()
     {
-        if (m_momentumAnim) m_momentumAnim->stop();
+        if (m_momentumAnim) {
+            const QSignalBlocker blocker(m_momentumAnim);
+            m_momentumAnim->stop();
+        }
     }
 
     void startMomentum(qreal pxPerMs)
     {
-        if (!m_area) return;
-        QScrollBar *sb = m_area->verticalScrollBar();
+        if (MotionPreferences::reduced()) return;
+        auto *area = scrollArea();
+        if (!area || !std::isfinite(pxPerMs)) return;
+        QScrollBar *sb = area->verticalScrollBar();
         if (!sb || sb->maximum() <= sb->minimum()) return;
 
         const qreal clampedV = qBound(-3.2, pxPerMs, 3.2);
@@ -240,28 +274,33 @@ private:
         if (std::abs(delta) < 12) return;
 
         const int startVal = sb->value();
-        const int endVal = qBound(sb->minimum(), startVal + delta, sb->maximum());
+        const int endVal = static_cast<int>(qBound(qint64(sb->minimum()), qint64(startVal) + delta, qint64(sb->maximum())));
         if (endVal == startVal) return;
 
         if (!m_momentumAnim) {
             m_momentumAnim = new QVariantAnimation(this);
             m_momentumAnim->setEasingCurve(QEasingCurve::OutCubic);
             connect(m_momentumAnim, &QVariantAnimation::valueChanged, this, [this](const QVariant &v) {
-                if (m_area && m_area->verticalScrollBar()) {
-                    m_area->verticalScrollBar()->setValue(v.toInt());
+                if (auto *area = scrollArea()) {
+                    if (auto *sb = area->verticalScrollBar())
+                        sb->setValue(v.toInt());
                 }
             });
         }
-        m_momentumAnim->stop();
-        m_momentumAnim->setStartValue(startVal);
-        m_momentumAnim->setEndValue(endVal);
-        m_momentumAnim->setDuration(qBound(180, qRound(std::abs(endVal - startVal) * 0.9), 480));
-        m_momentumAnim->start();
+        {
+            const QSignalBlocker blocker(m_momentumAnim);
+            m_momentumAnim->stop();
+            m_momentumAnim->setStartValue(startVal);
+            m_momentumAnim->setEndValue(endVal);
+            m_momentumAnim->setDuration(qRound(qBound(180.0, std::abs(qint64(endVal) - startVal) * 0.9, 480.0)));
+        }
+        m_momentumAnim->start(); // May synchronously delete the controller; no access afterward.
     }
 
-    QPointer<QAbstractScrollArea> m_area;
+    QPointer<QObject> m_area;
     QVariantAnimation *m_momentumAnim = nullptr;
     QElapsedTimer m_sampleTimer;
+    QElapsedTimer m_wheelIdle;
     QPointF m_pressPos;
     QPointF m_lastPos;
     int m_startScroll = 0;
@@ -270,5 +309,6 @@ private:
     qreal m_wheelSwipeX = 0.0;
     bool m_wheelSwipeFired = false;
     bool m_tracking = false;
+    bool m_scrollAreaMode = false;
     Axis m_axis = AxisNone;
 };

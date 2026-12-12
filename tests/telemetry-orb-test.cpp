@@ -18,6 +18,8 @@
 #include <QSystemTrayIcon>
 #include <QTabWidget>
 #include <QTimer>
+#include <QDeadlineTimer>
+#include <QThread>
 #include <QToolButton>
 #include <QtMath>
 #include <cstdio>
@@ -108,18 +110,31 @@ int main(int argc, char **argv)
               "smoothCpuPercent seeds first sample directly and applies EMA smoothing thereafter");
     }
 
-    // 2. Live native host telemetry check (works on both macOS and Linux!)
+    // 2. Live native host telemetry check (CPU and memory support: macOS and Linux)
     {
         SystemTelemetry::Sampler sampler;
         const auto sample1 = sampler.sample();
-        const auto sample2 = sampler.sample();
-        check(sample1.cpuAvailable && sample1.cpuPercent >= 0 && sample1.cpuPercent <= 100 &&
-                  sample2.cpuAvailable && sample2.cpuPercent >= 0 && sample2.cpuPercent <= 100,
-              "native SystemTelemetry::Sampler reads valid CPU load on current host");
+#if defined(Q_OS_MACOS) || defined(Q_OS_LINUX)
+        check(!sample1.cpuAvailable, "first CPU tick reading establishes the sampling baseline");
+        SystemTelemetry::Sample sample2;
+        QDeadlineTimer deadline(2000);
+        do {
+            QThread::msleep(20);
+            sample2 = sampler.sample();
+        } while (!sample2.cpuAvailable && !deadline.hasExpired());
+        check(sample2.cpuAvailable && sample2.cpuPercent >= 0 && sample2.cpuPercent <= 100,
+              "native SystemTelemetry::Sampler calculates CPU usage between readings");
         check(sample1.memoryAvailable && sample1.memoryTotalGiB > 0.5 &&
                   sample1.memoryUsedGiB >= 0.0 && sample1.memoryUsedGiB <= sample1.memoryTotalGiB + 0.01 &&
                   sample1.memoryPercent >= 0 && sample1.memoryPercent <= 100,
               "native SystemTelemetry::Sampler reads valid Memory usage on current host");
+#else
+        check(!sample1.cpuAvailable && !sample1.memoryAvailable,
+              "unsupported host reports CPU and Memory unavailable on first sample");
+        const auto sample2 = sampler.sample();
+        check(!sample2.cpuAvailable && !sample2.memoryAvailable,
+              "unsupported host keeps CPU and Memory unavailable on repeated sample");
+#endif
     }
 
     // 3. Slot resolution & color thresholds (Desktop vs Laptop vs Mixed)

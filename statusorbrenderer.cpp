@@ -1,4 +1,5 @@
 #include "statusorbrenderer.h"
+#include "uilanguage.h"
 #include "systemstatus.h"
 
 #include <QDate>
@@ -131,19 +132,19 @@ void appendMetricTooltip(QStringList &tips, MetricSlot slot, const SystemStatusS
     switch (slot) {
     case MetricSlot::Battery:
         if (st.batteryPresent)
-            addUnique(QStringLiteral("电量 %1%%2")
+            addUnique(UiLanguage::text("电量 %1%%2")
                           .arg(st.batteryPercent)
-                          .arg(st.batteryPluggedIn ? QStringLiteral("（充电中）") : QString()));
+                          .arg(st.batteryPluggedIn ? UiLanguage::text("（充电中）") : QString()));
         break;
     case MetricSlot::Memory:
         if (st.memoryAvailable) {
             if (st.memoryTotalGiB > 0.1) {
-                addUnique(QStringLiteral("内存 %1% (%2/%3 GB)")
+                addUnique(UiLanguage::text("内存 %1% (%2/%3 GB)")
                               .arg(st.memoryPercent)
                               .arg(st.memoryUsedGiB, 0, 'f', 1)
                               .arg(st.memoryTotalGiB, 0, 'f', 0));
             } else {
-                addUnique(QStringLiteral("内存 %1%").arg(st.memoryPercent));
+                addUnique(UiLanguage::text("内存 %1%").arg(st.memoryPercent));
             }
         }
         break;
@@ -154,26 +155,26 @@ void appendMetricTooltip(QStringList &tips, MetricSlot slot, const SystemStatusS
         if (st.diskAvailable) {
             if (st.diskTotalGiB > 0.5) {
                 const double freeGiB = qMax(0.0, st.diskTotalGiB - st.diskUsedGiB);
-                addUnique(QStringLiteral("磁盘 %1% (剩 %2 GB)")
+                addUnique(UiLanguage::text("磁盘 %1% (剩 %2 GB)")
                               .arg(st.diskPercent)
                               .arg(freeGiB, 0, 'f', 0));
             } else {
-                addUnique(QStringLiteral("磁盘 %1%").arg(st.diskPercent));
+                addUnique(UiLanguage::text("磁盘 %1%").arg(st.diskPercent));
             }
         }
         break;
     case MetricSlot::Brightness:
-        if (st.brightnessAvailable) addUnique(QStringLiteral("亮度 %1%").arg(st.brightnessPercent));
+        if (st.brightnessAvailable) addUnique(UiLanguage::text("亮度 %1%").arg(st.brightnessPercent));
         break;
     case MetricSlot::Volume:
         if (st.volumeAvailable)
-            addUnique(st.volumeMuted ? QStringLiteral("音量 静音") : QStringLiteral("音量 %1%").arg(st.volumePercent));
+            addUnique(st.volumeMuted ? UiLanguage::text("音量 静音") : UiLanguage::text("音量 %1%").arg(st.volumePercent));
         break;
     case MetricSlot::Network:
         if (!st.networkText.isEmpty()) addUnique(st.networkText);
         break;
     case MetricSlot::DayProgress:
-        addUnique(QStringLiteral("今日已过 %1%").arg(currentDayProgressPercent()));
+        addUnique(UiLanguage::text("今日已过 %1%").arg(currentDayProgressPercent()));
         break;
     default:
         break;
@@ -473,13 +474,13 @@ QString buildTooltip(const SystemStatusSnapshot &st, const FaceConfig &cfg)
         appendMetricTooltip(tips, MetricSlot::Memory, st);
     }
     if (st.inputPresent && !st.inputDescription.isEmpty())
-        tips.append(QStringLiteral("输入法 %1").arg(st.inputDescription));
+        tips.append(UiLanguage::text("输入法 %1").arg(st.inputDescription));
     if (cfg.showPrivacyDots && st.micActive)
-        tips.append(QStringLiteral("麦克风：%1").arg(st.micUsers.join(QStringLiteral("、"))));
+        tips.append(UiLanguage::text("麦克风：%1").arg(st.micUsers.join(QStringLiteral("、"))));
     if (cfg.showPrivacyDots && st.cameraActive)
-        tips.append(QStringLiteral("摄像头：%1").arg(st.cameraUsers.join(QStringLiteral("、"))));
+        tips.append(UiLanguage::text("摄像头：%1").arg(st.cameraUsers.join(QStringLiteral("、"))));
     if (cfg.showRadarDots && st.hasNotificationDot())
-        tips.append(st.lastNotificationSummary.isEmpty() ? QStringLiteral("有未读通知") : st.lastNotificationSummary);
+        tips.append(st.lastNotificationSummary.isEmpty() ? UiLanguage::text("有未读通知") : st.lastNotificationSummary);
     return tips.join(QStringLiteral(" · "));
 }
 

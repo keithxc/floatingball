@@ -1,21 +1,33 @@
 # FloatingBall Roadmap
 
-Updated: 2026-12-02. Reason: published standalone Developer ID signed & Apple notarized macOS arm64 release `v0.3.0` (`scripts/package-macos.sh` + `scripts/relocate-macos-bundle.py`), added Homebrew Cask `keithxc/tap/floatingball` (installing `FloatingBall.app` + `floatingball` CLI wrapper), and updated README & 5-language GitHub Pages.
+Updated 2026-12-12. [Version history](CHANGELOG.md)
 
-## Phase 1: Touch-PC Core on macOS & Linux KDE Wayland
+## Published v0.3.0 baseline
 
-- [x] **Duo Status Orb + 2-Ring Branching Hub (`RadialFanOverlay`)**: single-canvas zero-jitter radial fan, deterministic A → Z / Chinese Pinyin open-window app clustering (preserving intra-app window creation order), continuous-drag drill-down into `Windows ›`, `Tray ›`, and `Tools ›` rings with `←` backtrack breadcrumb, plus 4-edge docking and per-screen multi-monitor replicas.
-- [x] **Desktop Telemetry & Customizable Orb Face (`SystemTelemetry`, `StatusOrbRenderer`, `OrbFaceStudio`)**: native macOS Mach & Linux `/proc` CPU/Memory/Disk telemetry, automatic Battery/Brightness → Memory/CPU fallback on desktops, single-page Settings merging 3-view live preview (2× hero, 1:1 actual size, edge capsule), 4 presets, 4 themes, slot pickers, and core size/opacity/behavior toggles with live desktop preview and Cancel rollback.
-- [x] **2026 Liquid Glass Control Center (`SystemPopover`)**: Bento home layout with Battery/Power-Profile or compact desktop `C XX% · M XX%` header pill, direct **FloatingBall Settings** orb header button, left-orb instant toggles, inline Wi-Fi / Hotspot / Bluetooth / Mihomo subpages, vertical Volume & Brightness touch sliders (with desktop quick-tile fallback when display brightness is unavailable), DND, Lock / Power controls, and auto-hiding media bar.
-- [x] **7-Column Categorized App Launcher (`AppLauncherPopover`)**: inertial touch/trackpad scrolling, live search, `.desktop` and `LSApplicationCategoryType` categorization.
-- [x] **Non-Activating Native Surfaces & Clean OS Footprint**: `LSUIElement = true` + `NSApplicationActivationPolicyAccessory` + `NSWindowStyleMaskNonactivatingPanel` + macOS 26/27 `NSGlassEffectView` on macOS; `LayerShellQt` `LayerOverlay` + `KeyboardInteractivityNone` on KDE Plasma Wayland; removed tray icon and Dock presence while keeping OS App Search discoverability and cross-platform single-instance IPC.
-- [x] **Touch Clipboard (`ClipboardBubble`) & Quick Deck (`QuickDeck`)**: 1-tap Paste to Active Window, pinned snippets, scratchpad, and `58pt` touch window-rescue tiles.
-- [x] **Lightweight Native Screenshot & Recording Bridges**: dropped `Qt6::Multimedia`, PipeWire, Tesseract, and Apple Vision dependencies; Linux bridges cleanly to KDE Spectacle (`spectacle`, matching native `PrtSc` for both screenshots and full-screen/region recording); macOS bridges to `macshot://capture` / `macshot://record` with graceful `Screenshot.app` fallback.
-- [x] Automated `touch-ux-workflow`, `telemetry-orb-workflow`, and `macos-parity-workflow` verification on macOS arm64 (`mm4`) and NixOS Linux x86_64 (`pk4`).
-- [x] **Standalone Signed & Notarized macOS Release (`v0.3.0`) & Homebrew Cask (`keithxc/tap/floatingball`)**: added `scripts/package-macos.sh` and `scripts/relocate-macos-bundle.py` (0 `/nix/store` leaks, Developer ID signing, Apple notarization & stapling, `.dmg` / `.zip` / `SHA256SUMS.txt`), published `v0.3.0` on GitHub Releases, added `Casks/floatingball.rb` to `keithxc/homebrew-tap`, and updated README + 5-language GitHub Pages.
+- [x] Published standalone macOS arm64 Developer ID signed and Apple notarized v0.3.0, with `.dmg`, `.zip` and checksums; added the Homebrew cask `keithxc/tap/floatingball` and CLI wrapper. Packaging entry points are `scripts/package-macos.sh` and `scripts/relocate-macos-bundle.py`.
+- [x] Touch orb and radial hub: inward press-slide-release, hold-to-drag, four-edge docking/capsules, deterministic A–Z / Chinese Pinyin window clustering and independent per-screen placement.
+- [x] Native macOS Mach / Linux `/proc` telemetry, automatic laptop/desktop gauge selection, customizable orb slots/themes/presets and live appearance preview with Cancel rollback.
+- [x] Control Center with inline network/Bluetooth/proxy pages, volume/brightness controls, desktop alternatives, media, notifications and power actions; categorized app launcher, touch clipboard and Quick Deck.
+- [x] Native floating-surface architecture: macOS accessory app/non-activating panels and Liquid Glass with older-system fallback; KDE Wayland layer-shell overlays, app-search discoverability and local re-launch handoff.
+- [x] Lightweight capture-tool bridges without bundling Qt Multimedia, PipeWire, Tesseract or Apple Vision as capture/OCR engines.
 
-## Phase 2: Windows Touch Parity & Extended Polish
+## v0.4.0 candidate
 
-- [ ] Native Windows `WS_EX_NOACTIVATE` touch surface integration, `SendInput` navigation/window chords, and CoreAudio endpoint volume slider.
-- [ ] Live multi-monitor mixed-DPI touchscreen drag acceptance across macOS, KDE Wayland, and Windows 11.
-- [ ] Optional user-configurable external command overrides for screenshot/recording actions in Settings.
+- [x] Add schema-v1 profile export, validated import, live preview and Cancel rollback, including capture argv, Quick Deck macros and per-screen settings.
+- [x] Support system and user motion preferences, keyboard operation and accessibility metadata across the five panel surfaces.
+- [x] Exercise Win32 geometry, DPI, desktop and foreground matching, non-activation and endpoint volume policy in native cross-host tests.
+
+- [x] Add per-action executable and literal argument settings for screenshots and recordings, including validation and native fallback. [Capture settings](README.md#screenshot--screen-recording-configuration)
+- [x] Fix mixed-DPI drag handoff, docking and screen reconnection. Test synthetic 1×, 1.5× and 2× displays, gaps and independent per-screen replicas.
+- [x] Adapt Qt controls to translated text and larger fonts. The offscreen suite covers six app languages, three font scales, two widths and three device pixel ratios. [Adaptive layout guide](docs/ADAPTIVE_UI_FRAMEWORK.md)
+- [x] Harden single-instance IPC, system helpers, clipboard reads, window actions and package staging. [Security and local IPC](README.md#security--local-ipc)
+- [x] Implement Win32 non-activation, navigation and window shortcuts, and volume and mute on the default audio endpoint.
+- [x] Run the macOS arm64 Release suite on mm4 for `8372344`. All 29 CTests passed, including profile, motion, keyboard and Win32 policy checks. The layout matrix passed 1,353,678 checks.
+- [x] Cross-compile Windows x86_64 Release on wmn with LLVM-MinGW. All 204 build steps passed. The import audit resolved every DLL across the 35 bundled AMD64 PE files and 23 test executables. CTest registered 26 Windows tests for native execution.
+- [x] Run Linux x86_64 Release on wmn. All 28 CTests passed. The offscreen matrix at 1×, 1.5× and 2× covered 108 configurations and 1,404 panel visits, with 1,353,755 checks and zero clipping failures.
+- [x] Verify the staged Linux desktop entry, eight icons and GPLv3 license against the extracted tarball. All 117 ELF objects resolved their dependencies. The extracted app started and acknowledged a second instance on a filesystem with host glibc 2.44 and no Nix store. Its conventional Linux entry point requires glibc 2.43 or newer.
+- [x] Run the full Linux suite with ASan, UBSan and leak detection on wmn, including scroll-area teardown, malformed IPC frames, capture arguments and extreme layout sizes. All 153 C++ compilation entries were instrumented. All 28 CTests passed with zero sanitizer reports.
+- [x] Add a manual candidate workflow that runs native CTest on each platform and records archive checksums and build provenance. [Release workflow](.github/workflows/release.yml)
+- [ ] Check non-activation, shortcut delivery, endpoint changes and custom recording commands on a physical Windows 11 system.
+- [ ] Exercise mixed-DPI drag handoff, edge docking and unplug/reconnect with physical touchscreens on macOS, KDE Wayland and Windows.
+- [ ] Sign, notarize and publish the macOS candidate for distribution.

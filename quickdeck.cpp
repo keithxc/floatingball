@@ -1,10 +1,16 @@
 #include "quickdeck.h"
+#include "quickdeckmacros.h"
+#include "panelkeyboard.h"
+#include "motionpreferences.h"
+#include "uilanguage.h"
+#include "adaptive_ui.h"
+#include "adaptive_flow_layout.h"
 #include "desktopactions.h"
+#include "relative_slider_horizontal.h"
 #include "floatingwindow.h"
 #include "uiicons.h"
 
 #include <QGuiApplication>
-#include <QGridLayout>
 #include <QHBoxLayout>
 #include <QKeyEvent>
 #include <QLabel>
@@ -13,6 +19,7 @@
 #include <QPointer>
 #include <QPropertyAnimation>
 #include <QScreen>
+#include <QScrollArea>
 #include <QSignalBlocker>
 #include <QSlider>
 #include <QStyle>
@@ -42,7 +49,7 @@ QuickDeck::QuickDeck(QWidget *parent) : QWidget(parent)
 {
     setObjectName(QStringLiteral("quickDeck"));
     setProperty("floatingballSurface", true);
-    setWindowTitle(QStringLiteral("FloatingBall · 触控甲板"));
+    setWindowTitle(UiLanguage::text("FloatingBall · 触控甲板"));
     setWindowFlags(Qt::Tool | Qt::FramelessWindowHint |
                    Qt::WindowStaysOnTopHint | Qt::WindowDoesNotAcceptFocus);
     setAttribute(Qt::WA_MacAlwaysShowToolWindow);
@@ -56,16 +63,24 @@ QuickDeck::QuickDeck(QWidget *parent) : QWidget(parent)
     outer->setContentsMargins(10, 10, 10, 10);
     auto *card = new QWidget(this);
     card->setObjectName(QStringLiteral("deckCard"));
-    outer->addWidget(card);
+    auto *contentScroll = new QScrollArea(this);
+    contentScroll->setObjectName(QStringLiteral("adaptiveContentScroll"));
+    contentScroll->setWidgetResizable(true);
+    contentScroll->viewport()->setAutoFillBackground(false);
+    contentScroll->setFrameShape(QFrame::NoFrame);
+    contentScroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    contentScroll->setStyleSheet(QStringLiteral("QScrollArea { background:transparent; border:none; }"));
+    contentScroll->setWidget(card);
+    outer->addWidget(contentScroll);
 
     FloatingWindow::setPanelStyleSheet(
         card,
         "QWidget#deckCard { background:transparent; border:none; }"
-        "QLabel { color:rgba(226,232,240,175); font-size:11px; background:transparent; }"
-        "QLabel#deckTitle { color:#f5f8fd; font-size:14.5px; font-weight:700; }"
-        "QLabel#sectionTag { color:rgba(203,213,225,165); font-size:11px; font-weight:600; }"
+        "QLabel { color:rgba(226,232,240,175); background:transparent; }"
+        "QLabel#deckTitle { color:#f5f8fd; font-weight:700; }"
+        "QLabel#sectionTag { color:rgba(203,213,225,165); font-weight:600; }"
         "QToolButton { background:rgba(255,255,255,11); color:#f2f6fc; border:1px solid rgba(255,255,255,22);"
-        "              border-radius:14px; padding:6px 4px; font-size:12px; font-weight:500; }"
+        "              border-radius:14px; padding:6px 4px; font-weight:500; }"
         "QToolButton:hover { background:rgba(255,255,255,22); border:1px solid rgba(255,255,255,36); }"
         "QToolButton:pressed { background:rgba(255,255,255,32); }"
         "QToolButton#dangerTile { background:rgba(244,63,94,24); border:1px solid rgba(251,113,133,65); color:#ffdce2; }"
@@ -80,7 +95,7 @@ QuickDeck::QuickDeck(QWidget *parent) : QWidget(parent)
         "QSlider[muted=\"true\"]::handle:horizontal { background:#94a3b8; }");
 
     auto *layout = new QVBoxLayout(card);
-    layout->setContentsMargins(14, 12, 14, 14);
+    layout->setContentsMargins(12, 12, 12, 14);
     layout->setSpacing(10);
 
     // Header
@@ -88,21 +103,34 @@ QuickDeck::QuickDeck(QWidget *parent) : QWidget(parent)
     header->setCursor(Qt::OpenHandCursor);
     auto *hRow = new QHBoxLayout(header);
     hRow->setContentsMargins(0, 0, 0, 0);
-    auto *title = new QLabel(QStringLiteral("触控快捷甲板"), header);
+    auto *title = new QLabel(UiLanguage::text("触控快捷甲板"), header);
     title->setObjectName(QStringLiteral("deckTitle"));
     title->setAttribute(Qt::WA_TransparentForMouseEvents);
-    hRow->addWidget(title);
-    hRow->addStretch(1);
-    auto *sub = new QLabel(QStringLiteral("点按直接作用于当前窗口"), header);
+    AdaptiveUi::configureWrapLabel(title);
+    auto *heading = new QVBoxLayout();
+    heading->addWidget(title);
+    auto *sub = new QLabel(UiLanguage::text("点按直接作用于当前窗口"), header);
     sub->setAttribute(Qt::WA_TransparentForMouseEvents);
-    hRow->addWidget(sub);
+    AdaptiveUi::configureWrapLabel(sub);
+    heading->addWidget(sub);
+    hRow->addLayout(heading, 1);
     auto *closeBtn = new QToolButton(header);
     closeBtn->setObjectName(QStringLiteral("deckClose"));
-    closeBtn->setAccessibleName(QStringLiteral("关闭触控甲板"));
+    closeBtn->setAccessibleName(UiLanguage::text("关闭触控甲板"));
     closeBtn->setIcon(FloatingIcons::make(FloatingIcons::Close, QColor("#dce3ed"), 18));
-    closeBtn->setFixedSize(32, 32);
+    closeBtn->setToolButtonStyle(Qt::ToolButtonIconOnly);
+    AdaptiveUi::fitButton(closeBtn);
     closeBtn->setCursor(Qt::PointingHandCursor);
     connect(closeBtn, &QToolButton::clicked, this, &QWidget::hide);
+    auto *keyboardBtn = new QToolButton(header);
+    keyboardBtn->setObjectName(QStringLiteral("deckKeyboard"));
+    keyboardBtn->setAccessibleName(UiLanguage::text("键盘操作"));
+    keyboardBtn->setToolTip(keyboardBtn->accessibleName());
+    keyboardBtn->setIcon(FloatingIcons::make(FloatingIcons::Keyboard, QColor("#dce3ed"), 18));
+    keyboardBtn->setToolButtonStyle(Qt::ToolButtonIconOnly);
+    AdaptiveUi::fitButton(keyboardBtn);
+    connect(keyboardBtn, &QToolButton::clicked, this, [this] { PanelKeyboard::begin(this); });
+    hRow->addWidget(keyboardBtn);
     hRow->addWidget(closeBtn);
     layout->addWidget(header);
 
@@ -115,161 +143,149 @@ QuickDeck::QuickDeck(QWidget *parent) : QWidget(parent)
         b->setIcon(FloatingIcons::make(icon, danger ? QColor("#ffb8c4") : QColor("#eef4fc"), 20));
         b->setIconSize(QSize(20, 20));
         b->setToolButtonStyle(Qt::ToolButtonTextUnderIcon);
-        b->setMinimumSize(76, 58);
-        b->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+        AdaptiveUi::fitButton(b);
+        b->setMinimumHeight(qMax(58, b->sizeHint().height()));
+        b->setSizePolicy(QSizePolicy::Minimum, QSizePolicy::Fixed);
         b->setCursor(Qt::PointingHandCursor);
         return b;
     };
 
     auto runAndFeedback = [this](std::function<DesktopActions::Outcome()> fn, bool autoClose = false) {
         const QPoint center = geometry().center();
-        if (autoClose) hide();
-        QTimer::singleShot(autoClose ? 35 : 0, this, [fn, center] {
-            const auto res = fn();
-            DesktopActions::showToast(res.message, center);
-        });
+        // Dispatch without a stale foreground-action timer. Non-activating deck
+        // actions must be resolved by the backend at this click, before hiding.
+        QPointer<QuickDeck> guard(this);
+        const auto res = fn();
+        if (guard && autoClose) guard->hide();
+        DesktopActions::showToast(res.message, center);
     };
 
     // Row 1: Window Touch Rescue (replaces 12pt traffic lights!)
-    auto *winTag = new QLabel(QStringLiteral("当前窗口与标签控制"), card);
+    auto *winTag = new QLabel(UiLanguage::text("当前窗口与标签控制"), card);
     winTag->setObjectName(QStringLiteral("sectionTag"));
+    AdaptiveUi::configureWrapLabel(winTag);
     layout->addWidget(winTag);
 
-    auto *grid = new QGridLayout();
+    auto *grid = new AdaptiveUi::AdaptiveFlowLayout();
     grid->setSpacing(8);
-    auto *closeWin = makeTile(QStringLiteral("关闭标签/窗"), FloatingIcons::Close, "deckCloseWindow", true);
-    auto *minWin = makeTile(QStringLiteral("最小化"), FloatingIcons::Minimize, "deckMinimizeWindow");
-    auto *fullWin = makeTile(QStringLiteral("全屏/最大化"), FloatingIcons::Maximize, "deckFullscreenWindow");
-    auto *nextTab = makeTile(QStringLiteral("切标签页"), FloatingIcons::TabNext, "deckNextTab");
+    m_closeWindow = makeTile(UiLanguage::text("关闭标签/窗"), FloatingIcons::Close, "deckCloseWindow", true);
+    auto *minWin = makeTile(UiLanguage::text("最小化"), FloatingIcons::Minimize, "deckMinimizeWindow");
+    auto *fullWin = makeTile(UiLanguage::text("全屏/最大化"), FloatingIcons::Maximize, "deckFullscreenWindow");
+    auto *nextTab = makeTile(UiLanguage::text("切标签页"), FloatingIcons::TabNext, "deckNextTab");
 
-    auto *backBtn = makeTile(QStringLiteral("返回"), FloatingIcons::Back, "deckBack");
-    auto *fwdBtn = makeTile(QStringLiteral("前进"), FloatingIcons::Forward, "deckForward");
-    auto *copyBtn = makeTile(QStringLiteral("复制"), FloatingIcons::Copy, "deckCopy");
-    auto *pasteBtn = makeTile(QStringLiteral("粘贴"), FloatingIcons::Paste, "deckPaste");
+    auto *backBtn = makeTile(UiLanguage::text("返回"), FloatingIcons::Back, "deckBack");
+    auto *fwdBtn = makeTile(UiLanguage::text("前进"), FloatingIcons::Forward, "deckForward");
+    auto *copyBtn = makeTile(UiLanguage::text("复制"), FloatingIcons::Copy, "deckCopy");
+    m_paste = makeTile(UiLanguage::text("粘贴"), FloatingIcons::Paste, "deckPaste");
 
-    grid->addWidget(closeWin, 0, 0);
-    grid->addWidget(minWin, 0, 1);
-    grid->addWidget(fullWin, 0, 2);
-    grid->addWidget(nextTab, 0, 3);
-    grid->addWidget(backBtn, 1, 0);
-    grid->addWidget(fwdBtn, 1, 1);
-    grid->addWidget(copyBtn, 1, 2);
-    grid->addWidget(pasteBtn, 1, 3);
+    // These backends require the original application to remain foreground.
+    // Keyboard mode must never send their shortcuts to FloatingBall itself.
+    for (QToolButton *b : {m_closeWindow, minWin, fullWin, nextTab, backBtn, fwdBtn, copyBtn, m_paste})
+        b->setProperty("panelRequiresForeground", true);
+    grid->addWidget(m_closeWindow);
+    grid->addWidget(minWin);
+    grid->addWidget(fullWin);
+    grid->addWidget(nextTab);
+    grid->addWidget(backBtn);
+    grid->addWidget(fwdBtn);
+    grid->addWidget(copyBtn);
+    grid->addWidget(m_paste);
     layout->addLayout(grid);
+    contentScroll->viewport()->installEventFilter(this);
+    m_closeWindow->installEventFilter(this);
 
-    connect(closeWin, &QToolButton::clicked, this, [runAndFeedback] { runAndFeedback(DesktopActions::closeActiveWindow, true); });
+    connect(m_closeWindow, &QToolButton::clicked, this, [this, runAndFeedback] {
+        runAndFeedback([target = m_target] { return ForegroundAction::close(target); }, true);
+    });
+    connect(m_paste, &QToolButton::clicked, this, [this, runAndFeedback] {
+        runAndFeedback([target = m_target] { return ForegroundAction::paste(target); }, true);
+    });
     connect(minWin, &QToolButton::clicked, this, [runAndFeedback] { runAndFeedback(DesktopActions::minimizeActiveWindow, true); });
     connect(fullWin, &QToolButton::clicked, this, [runAndFeedback] { runAndFeedback(DesktopActions::toggleFullscreenActiveWindow, true); });
     connect(nextTab, &QToolButton::clicked, this, [runAndFeedback] { runAndFeedback(DesktopActions::nextTab, false); });
     connect(backBtn, &QToolButton::clicked, this, [runAndFeedback] { runAndFeedback(DesktopActions::navigateBack, false); });
     connect(fwdBtn, &QToolButton::clicked, this, [runAndFeedback] { runAndFeedback(DesktopActions::navigateForward, false); });
     connect(copyBtn, &QToolButton::clicked, this, [runAndFeedback] { runAndFeedback(DesktopActions::copySelection, false); });
-    connect(pasteBtn, &QToolButton::clicked, this, [runAndFeedback] { runAndFeedback(DesktopActions::pasteClipboard, true); });
 
     // Row 3: System Volume Touch Slider
     auto *volRow = new QHBoxLayout();
     volRow->setSpacing(8);
     m_muteBtn = new QToolButton(card);
     m_muteBtn->setObjectName(QStringLiteral("deckMuteBtn"));
-    m_muteBtn->setAccessibleName(QStringLiteral("静音切换"));
+    m_muteBtn->setAccessibleName(UiLanguage::text("静音切换"));
     m_muteBtn->setIcon(FloatingIcons::make(FloatingIcons::Volume, QColor("#eef4fc"), 20));
-    m_muteBtn->setFixedSize(42, 42);
+    m_muteBtn->setToolButtonStyle(Qt::ToolButtonIconOnly);
+    AdaptiveUi::fitButton(m_muteBtn);
+    m_muteBtn->setMinimumSize(42, qMax(42, AdaptiveUi::minControlHeight(font())));
     m_muteBtn->setCursor(Qt::PointingHandCursor);
     volRow->addWidget(m_muteBtn);
 
-    m_volumeSlider = new QSlider(Qt::Horizontal, card);
+    m_volumeSlider = new RelativeHorizontalSlider(card);
     m_volumeSlider->setObjectName(QStringLiteral("deckVolumeSlider"));
+    m_volumeSlider->setAccessibleName(UiLanguage::text("音量"));
     m_volumeSlider->setRange(0, 100);
     m_volumeSlider->setValue(60);
     m_volumeSlider->setMinimumHeight(36);
+    // Native slider minimum hints can otherwise force a hidden horizontal range.
+    m_volumeSlider->setMinimumWidth(32);
+    m_volumeSlider->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Fixed);
     volRow->addWidget(m_volumeSlider, 1);
 
     m_volumeValue = new QLabel(QStringLiteral("60%"), card);
-    m_volumeValue->setFixedWidth(40);
+    m_volumeValue->setMinimumWidth(qMax(m_volumeValue->fontMetrics().horizontalAdvance(QStringLiteral("100%")),
+                                       m_volumeValue->fontMetrics().horizontalAdvance(UiLanguage::text("静音"))) + 8);
     m_volumeValue->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
     volRow->addWidget(m_volumeValue);
     layout->addLayout(volRow);
 
     m_volumeDebounce = new QTimer(this);
+    m_volumeDebounce->setObjectName(QStringLiteral("deckVolumeWriteTimer"));
     m_volumeDebounce->setSingleShot(true);
     m_volumeDebounce->setInterval(90);
     connect(m_volumeSlider, &QSlider::valueChanged, this, [this](int val) {
+        ++m_volumeRevision;
+        m_pendingVolume = val;
         const bool nowMuted = (val <= 0);
         applyAudioVisuals(val, nowMuted, true);
-        emit audioStateChanged(val, nowMuted);
         m_volumeDebounce->start();
+        emit audioStateChanged(val, nowMuted);
     });
     connect(m_volumeDebounce, &QTimer::timeout, this, [this] {
-        DesktopActions::setVolume(m_volumeSlider->value());
+        DesktopActions::setVolume(m_pendingVolume);
     });
     connect(m_muteBtn, &QToolButton::clicked, this, [this] {
         QPointer<QuickDeck> self(this);
-        DesktopActions::toggleMute([self](int vol, bool muted, bool ok) {
-            if (!self || !ok) return;
+        m_volumeDebounce->stop();
+        const auto revision = ++m_volumeRevision;
+        DesktopActions::toggleMute([self, revision](int vol, bool muted, bool ok) {
+            if (!self || !ok || revision != self->m_volumeRevision) return;
             self->applyAudioVisuals(vol, muted, true);
             emit self->audioStateChanged(vol, muted);
         });
     });
 
-    // Row 3b: Screen Brightness Touch Slider (auto-shown when hardware brightness is supported, e.g. Linux laptops)
-    m_brightnessRow = new QWidget(card);
-    m_brightnessRow->setObjectName(QStringLiteral("deckBrightnessRow"));
-    auto *brightLayout = new QHBoxLayout(m_brightnessRow);
-    brightLayout->setContentsMargins(0, 0, 0, 0);
-    brightLayout->setSpacing(8);
-    auto *brightIcon = new QToolButton(m_brightnessRow);
-    brightIcon->setEnabled(false);
-    brightIcon->setIcon(FloatingIcons::make(FloatingIcons::Sun, QColor("#fde68a"), 19));
-    brightIcon->setFixedSize(42, 42);
-    brightLayout->addWidget(brightIcon);
-
-    m_brightnessSlider = new QSlider(Qt::Horizontal, m_brightnessRow);
-    m_brightnessSlider->setObjectName(QStringLiteral("deckBrightnessSlider"));
-    m_brightnessSlider->setRange(1, 100);
-    m_brightnessSlider->setValue(70);
-    m_brightnessSlider->setMinimumHeight(36);
-    brightLayout->addWidget(m_brightnessSlider, 1);
-
-    m_brightnessValue = new QLabel(QStringLiteral("70%"), m_brightnessRow);
-    m_brightnessValue->setFixedWidth(40);
-    m_brightnessValue->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
-    brightLayout->addWidget(m_brightnessValue);
-    m_brightnessRow->hide();
-    layout->addWidget(m_brightnessRow);
-
-    m_brightnessDebounce = new QTimer(this);
-    m_brightnessDebounce->setSingleShot(true);
-    m_brightnessDebounce->setInterval(80);
-    connect(m_brightnessSlider, &QSlider::valueChanged, this, [this](int val) {
-        m_brightnessValue->setText(QStringLiteral("%1%").arg(val));
-        emit brightnessStateChanged(val);
-        m_brightnessDebounce->start();
-    });
-    connect(m_brightnessDebounce, &QTimer::timeout, this, [this] {
-        DesktopActions::setBrightness(m_brightnessSlider->value());
-    });
+    setupBrightness(card, layout);
 
     // Row 4: Utilities
-    auto *utilRow = new QHBoxLayout();
-    utilRow->setSpacing(8);
-    auto *imeBtn = makeTile(QStringLiteral("切输入法"), FloatingIcons::Globe, "deckIme");
+    auto *utilRow = new AdaptiveUi::AdaptiveOverflowBar(card, UiLanguage::text("更多操作"));
+    auto *imeBtn = makeTile(UiLanguage::text("切输入法"), FloatingIcons::Globe, "deckIme");
 #ifdef Q_OS_LINUX
-    auto *shotsBtn = makeTile(QStringLiteral("截屏 / 录屏"), FloatingIcons::Crosshair, "deckCapture");
-    auto *deskBtn = makeTile(QStringLiteral("显示桌面"), FloatingIcons::Desktop, "deckDesktop");
-    auto *setBtn = makeTile(QStringLiteral("悬浮球设置"), FloatingIcons::Settings, "deckSettings");
-    for (QToolButton *b : {imeBtn, shotsBtn, deskBtn, setBtn}) utilRow->addWidget(b);
-    layout->addLayout(utilRow);
+    auto *shotsBtn = makeTile(UiLanguage::text("截屏 / 录屏"), FloatingIcons::Crosshair, "deckCapture");
+    auto *deskBtn = makeTile(UiLanguage::text("显示桌面"), FloatingIcons::Desktop, "deckDesktop");
+    auto *setBtn = makeTile(UiLanguage::text("悬浮球设置"), FloatingIcons::Settings, "deckSettings");
+    for (QToolButton *b : {imeBtn, shotsBtn, deskBtn, setBtn}) utilRow->addButton(b);
+    layout->addWidget(utilRow);
 
     connect(imeBtn, &QToolButton::clicked, this, [runAndFeedback] { runAndFeedback(DesktopActions::switchInputMethod, false); });
     connect(shotsBtn, &QToolButton::clicked, this, [this] { hide(); emit captureRequested(); });
     connect(deskBtn, &QToolButton::clicked, this, [runAndFeedback] { runAndFeedback(DesktopActions::showDesktop, true); });
     connect(setBtn, &QToolButton::clicked, this, [this] { hide(); emit settingsRequested(); });
 #else
-    auto *shotsBtn = makeTile(QStringLiteral("区域截图"), FloatingIcons::Crosshair, "deckCapture");
-    auto *recBtn = makeTile(QStringLiteral("屏幕录制"), FloatingIcons::Record, "deckRecord");
-    auto *setBtn = makeTile(QStringLiteral("悬浮球设置"), FloatingIcons::Settings, "deckSettings");
-    for (QToolButton *b : {imeBtn, shotsBtn, recBtn, setBtn}) utilRow->addWidget(b);
-    layout->addLayout(utilRow);
+    auto *shotsBtn = makeTile(UiLanguage::text("区域截图"), FloatingIcons::Crosshair, "deckCapture");
+    auto *recBtn = makeTile(UiLanguage::text("屏幕录制"), FloatingIcons::Record, "deckRecord");
+    auto *setBtn = makeTile(UiLanguage::text("悬浮球设置"), FloatingIcons::Settings, "deckSettings");
+    for (QToolButton *b : {imeBtn, shotsBtn, recBtn, setBtn}) utilRow->addButton(b);
+    layout->addWidget(utilRow);
 
     connect(imeBtn, &QToolButton::clicked, this, [runAndFeedback] { runAndFeedback(DesktopActions::switchInputMethod, false); });
     connect(shotsBtn, &QToolButton::clicked, this, [this] { hide(); emit captureRequested(); });
@@ -277,36 +293,57 @@ QuickDeck::QuickDeck(QWidget *parent) : QWidget(parent)
     connect(setBtn, &QToolButton::clicked, this, [this] { hide(); emit settingsRequested(); });
 #endif
 
+    layout->addWidget(QuickDeckMacros::createWidget(card));
     FloatingWindow::prepare(this, false);
+    PanelKeyboard::install(this, [this] { hide(); });
 }
 
-void QuickDeck::reveal(const QPoint &anchor, bool toggle)
+void QuickDeck::reveal(const QPoint &anchor, bool toggle, ForegroundAction::Target foreground)
 {
     if (isVisible()) {
         if (toggle) hide();
         else raise();
         return;
     }
+    m_target = std::move(foreground);
+    m_closeWindow->setEnabled(m_target.canClose());
+    m_closeWindow->setToolTip(m_target.canClose() ? UiLanguage::text("关闭打开甲板前的目标窗口")
+                                                  : UiLanguage::text("无法确认目标窗口"));
+    m_paste->setEnabled(m_target.canPaste());
+    m_paste->setText(m_target.canPaste() ? UiLanguage::text("粘贴") : UiLanguage::text("请手动粘贴"));
+    m_paste->setAccessibleName(m_paste->text());
+    m_anchor = anchor;
+    // Injected backends may complete synchronously and signal receivers may
+    // delete the deck. Check the guard between both syncs and before layout.
+    QPointer<QuickDeck> self(this);
     syncVolume();
+    if (!self) return;
     syncBrightness();
+    if (!self) return;
 
-    adjustSize();
+    AdaptiveUi::fitButton(m_paste);
     QScreen *screen = QGuiApplication::screenAt(anchor);
     if (!screen) screen = QGuiApplication::primaryScreen();
     QPoint target = anchor + QPoint(24, -height() / 2);
     if (screen) {
+        disconnect(m_screenDestroyed);
         setProperty("floatingballAssignedScreen", QVariant::fromValue(screen));
+        m_screenDestroyed = connect(screen, &QObject::destroyed, this, [this] {
+            setProperty("floatingballAssignedScreen", QVariant());
+        });
+        fitToScreen(screen);
         const QRect bounds = screen->availableGeometry();
         if (anchor.x() > bounds.center().x())
             target.setX(anchor.x() - width() - 24);
         else
             target.setX(anchor.x() + 28);
-        target.setX(qBound(bounds.left() + 6, target.x(), bounds.right() - width() - 5));
-        target.setY(qBound(bounds.top() + 6, anchor.y() - height() / 2, bounds.bottom() - height() - 5));
+        target.setX(qBound(bounds.left() + 6, target.x(), qMax(bounds.left() + 6, bounds.right() - width() - 5)));
+        target.setY(qBound(bounds.top() + 6, anchor.y() - height() / 2, qMax(bounds.top() + 6, bounds.bottom() - height() - 5)));
     }
-    move(target + QPoint(0, 10));
+    move(MotionPreferences::reduced() ? target : target + QPoint(0, 10));
     show();
     raise();
+    if (MotionPreferences::reduced()) return;
     auto *anim = new QPropertyAnimation(this, "pos", this);
     anim->setDuration(180);
     anim->setStartValue(pos());
@@ -338,38 +375,68 @@ void QuickDeck::applyAudioVisuals(int percent, bool muted, bool supported)
         muted ? FloatingIcons::VolumeMute : FloatingIcons::Volume,
         muted ? QColor("#ffb8c4") : QColor("#eef4fc"), 20));
     m_muteBtn->setToolTip(muted
-        ? QStringLiteral("系统已静音（静音前 %1%），点击取消静音").arg(m_lastVolume)
-        : QStringLiteral("系统音量 %1%，点击静音").arg(m_lastVolume));
-    m_volumeValue->setText(muted ? QStringLiteral("静音") : QStringLiteral("%1%").arg(m_lastVolume));
+        ? UiLanguage::text("系统已静音（静音前 %1%），点击取消静音").arg(m_lastVolume)
+        : UiLanguage::text("系统音量 %1%，点击静音").arg(m_lastVolume));
+    m_volumeValue->setText(muted ? UiLanguage::text("静音") : QStringLiteral("%1%").arg(m_lastVolume));
     m_volumeValue->setStyleSheet(muted ? QStringLiteral("color:#ff9dad; font-weight:600;") : QString());
 }
 
 void QuickDeck::syncVolume()
 {
-    if (QGuiApplication::platformName() == QStringLiteral("offscreen")) return;
+    const auto platform = QGuiApplication::platformName();
+    if ((platform == QStringLiteral("offscreen") || platform == QStringLiteral("minimal"))
+        && !DesktopActions::hasDisplayBrightnessBackendForTesting()) return;
     QPointer<QuickDeck> self(this);
-    DesktopActions::queryVolume([self](int vol, bool muted, bool ok) {
-        if (!self) return;
-        self->applyAudioVisuals(vol, muted, ok);
-        if (ok) emit self->audioStateChanged(vol, muted);
+    if (m_volumeDebounce->isActive()) return;
+    const auto revision = ++m_volumeRevision;
+    DesktopActions::queryVolume([self, revision](int vol, bool muted, bool ok) {
+        if (self) self->acceptVolume(revision, vol, muted, ok);
     });
 }
 
-void QuickDeck::syncBrightness()
+void QuickDeck::acceptVolume(quint64 revision, int percent, bool muted, bool supported)
 {
-    if (QGuiApplication::platformName() == QStringLiteral("offscreen")) return;
-    QPointer<QuickDeck> self(this);
-    DesktopActions::queryBrightness([self](int pct, bool ok) {
-        if (!self || !self->m_brightnessRow) return;
-        self->m_brightnessRow->setVisible(ok);
-        if (ok) {
-            const QSignalBlocker b(self->m_brightnessSlider);
-            self->m_brightnessSlider->setValue(qBound(1, pct, 100));
-            self->m_brightnessValue->setText(QStringLiteral("%1%").arg(qBound(1, pct, 100)));
-            self->adjustSize();
-            emit self->brightnessStateChanged(pct);
+    if (revision != m_volumeRevision || m_volumeDebounce->isActive()) return;
+    applyAudioVisuals(percent, muted, supported);
+    if (supported) emit audioStateChanged(percent, muted);
+}
+
+void QuickDeck::fitToScreen(QScreen *screen)
+{
+    if (!screen) return;
+    const QSize available = screen->availableGeometry().size() - QSize(12, 12);
+    const int w = qMin(qMax(372, fontMetrics().horizontalAdvance(QStringLiteral("M")) * 28),
+                       qMax(1, available.width()));
+    auto *scroll = findChild<QScrollArea *>(QStringLiteral("adaptiveContentScroll"));
+    QLayout *content = scroll->widget()->layout();
+    content->invalidate();
+    const int contentWidth = w - 20 - scroll->style()->pixelMetric(QStyle::PM_ScrollBarExtent);
+    const int h = content->hasHeightForWidth() ? content->totalHeightForWidth(qMax(1, contentWidth))
+                                              : content->sizeHint().height();
+    resize(w, qMin(qMax(360, h + 20), qMax(1, available.height())));
+}
+
+bool QuickDeck::eventFilter(QObject *object, QEvent *event)
+{
+    if (event->type() == QEvent::Resize || event->type() == QEvent::FontChange) {
+        auto *scroll = findChild<QScrollArea *>(QStringLiteral("adaptiveContentScroll"));
+        if (scroll && (object == scroll->viewport() || object == m_closeWindow)) {
+            const QString full = UiLanguage::text("关闭标签/窗");
+            const auto margins = scroll->widget()->layout()->contentsMargins();
+            const int available = scroll->viewport()->width() - margins.left() - margins.right();
+            // Retain the full action in the description when a translated tile
+            // cannot fit on its own row at the current screen and text size.
+            const bool compact = m_closeWindow->fontMetrics().horizontalAdvance(full) + 24 > available;
+            const QString caption = compact ? UiLanguage::text("关闭") : full;
+            if (m_closeWindow->text() != caption) {
+                m_closeWindow->setText(caption);
+                m_closeWindow->setAccessibleName(caption);
+                m_closeWindow->setAccessibleDescription(full);
+                AdaptiveUi::fitButton(m_closeWindow);
+            }
         }
-    });
+    }
+    return QWidget::eventFilter(object, event);
 }
 
 void QuickDeck::paintEvent(QPaintEvent *)

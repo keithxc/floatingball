@@ -3,6 +3,8 @@
 #include "systemtelemetry.h"
 
 #include <QDateTime>
+#include <QByteArray>
+#include <QElapsedTimer>
 #include <QHash>
 #include <QIcon>
 #include <QList>
@@ -39,7 +41,7 @@ struct NotificationItem {
             if (d.endsWith(QLatin1String(".desktop"), Qt::CaseInsensitive)) d.chop(8);
             const int dot = d.lastIndexOf(QLatin1Char('.'));
             if (dot >= 0 && dot + 1 < d.size()) d = d.mid(dot + 1);
-            return d;
+            if (!d.isEmpty()) return d;
         }
         return QStringLiteral("系统通知");
     }
@@ -184,6 +186,9 @@ public:
                                             NotificationItem *out,
                                             bool *isTransientOut = nullptr);
 
+    static bool parseDbusNotifyMessage(const QByteArray &message, NotificationItem *out,
+                                       bool *isTransientOut = nullptr);
+
     // Activate virtual desktop (0-based index); returns true if request dispatched
     // and sets *alreadyCurrent=true when the target desktop is already active.
     bool switchVirtualDesktop(int index, bool *alreadyCurrent = nullptr, QString *labelOut = nullptr);
@@ -244,9 +249,11 @@ private:
     void startPlatformWatchers();
     void stopPlatformWatchers();
     void pollSlowMetrics();
+    void refreshBrightness();
+    void queryBrightness();
+    static constexpr int kBrightnessDebounceMs = 350;
     void emitIfChanged(const SystemStatusSnapshot &next);
     void syncNotificationSnapshot();
-    void processDbusNotifyBlock(const QString &block);
 
 #ifdef Q_OS_LINUX
     struct LinuxKbdDevice {
@@ -271,10 +278,15 @@ private:
     QList<TrayItemInfo> m_trayItems;
     QList<NotificationItem> m_notifications;
     quint64 m_nextNotifSeqId = 1;
-    QString m_notifBuffer;
-    QTimer *m_notifFlushTimer = nullptr;
+    QByteArray m_notifBuffer;
     QTimer *m_pollTimer = nullptr;
     QTimer *m_telemetryTimer = nullptr;
+    QTimer *m_brightnessRefreshTimer = nullptr;
+    QElapsedTimer m_brightnessLastQuery;
+    quint64 m_brightnessQueryGeneration = 0;
+    quint64 m_brightnessActiveQuery = 0;
+    quint64 m_brightnessEditVersion = 0;
+    bool m_brightnessRefreshPending = false;
     QTimer *m_imeFastTimer = nullptr;
     QTimer *m_imeKeySyncTimer = nullptr;
     QProcess *m_notifMonitor = nullptr;
@@ -285,7 +297,6 @@ private:
     QTimer *m_kbdRescanTimer = nullptr;
 #endif
     std::unique_ptr<SystemTelemetry::Sampler> m_telemetrySampler;
-    int m_brightnessMax = 100;
 #ifdef Q_OS_MACOS
     void *m_macLiveWatchers = nullptr;
 #endif

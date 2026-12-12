@@ -1,4 +1,10 @@
 #include "clipboardbubble.h"
+#include "panelkeyboard.h"
+#include "motionpreferences.h"
+#include "uilanguage.h"
+#include "adaptive_ui.h"
+#include "adaptive_flow_layout.h"
+#include "clipboardreader.h"
 #include "desktopactions.h"
 #include "floatingwindow.h"
 #include "touchscroll.h"
@@ -18,11 +24,14 @@
 #include <QPainter>
 #include <QPropertyAnimation>
 #include <QScreen>
+#include <QScrollArea>
 #include <QSettings>
+#include "clipboard_preview_delegate.h"
 #include <QTimer>
 #include <QToolButton>
 #include <QVBoxLayout>
 #include <algorithm>
+#include <typeinfo>
 
 namespace {
 QSettings clipSettings()
@@ -47,11 +56,11 @@ private:
 };
 } // namespace
 
-ClipboardBubble::ClipboardBubble(QWidget *parent) : QWidget(parent)
+ClipboardBubble::ClipboardBubble(QWidget *parent) : QWidget(parent), m_reader(new ClipboardReader(this))
 {
     setObjectName(QStringLiteral("clipboardBubble"));
     setProperty("floatingballSurface", true);
-    setWindowTitle(QStringLiteral("FloatingBall · 触控剪贴板"));
+    setWindowTitle(UiLanguage::text("FloatingBall · 触控剪贴板"));
     setWindowFlags(Qt::Tool | Qt::FramelessWindowHint | Qt::WindowStaysOnTopHint);
     setAttribute(Qt::WA_MacAlwaysShowToolWindow);
     setAttribute(Qt::WA_TranslucentBackground);
@@ -63,23 +72,31 @@ ClipboardBubble::ClipboardBubble(QWidget *parent) : QWidget(parent)
     outer->setContentsMargins(10, 10, 10, 10);
     auto *card = new QWidget(this);
     card->setObjectName(QStringLiteral("clipCard"));
-    outer->addWidget(card);
+    auto *contentScroll = new QScrollArea(this);
+    contentScroll->setObjectName(QStringLiteral("adaptiveContentScroll"));
+    contentScroll->setWidgetResizable(true);
+    contentScroll->viewport()->setAutoFillBackground(false);
+    contentScroll->setFrameShape(QFrame::NoFrame);
+    contentScroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    contentScroll->setStyleSheet(QStringLiteral("QScrollArea { background:transparent; border:none; }"));
+    contentScroll->setWidget(card);
+    outer->addWidget(contentScroll);
 
     FloatingWindow::setPanelStyleSheet(
         card,
         "QWidget#clipCard { background:transparent; border:none; }"
-        "QLabel { color:rgba(226,232,240,195); font-size:12px; background:transparent; }"
-        "QLabel#clipTitle { color:#ffffff; font-size:15px; font-weight:700; }"
-        "QLabel#clipStatus { color:rgba(226,232,240,165); font-size:11px; }"
-        "QCheckBox { color:#e2e8f0; font-size:12px; spacing:6px; }"
+        "QLabel { color:rgba(226,232,240,195); background:transparent; }"
+        "QLabel#clipTitle { color:#ffffff; font-weight:700; }"
+        "QLabel#clipStatus { color:rgba(226,232,240,165); }"
+        "QCheckBox { color:#e2e8f0; spacing:6px; }"
         "QCheckBox::indicator { width:16px; height:16px; border-radius:6px;"
         "                       border:1px solid rgba(255,255,255,56); background:rgba(255,255,255,16); }"
         "QCheckBox::indicator:checked { background:rgba(59,130,246,215); border:1px solid rgba(147,197,253,225); }"
         "QLineEdit { background:rgba(255,255,255,18); color:#ffffff; border:1px solid rgba(255,255,255,28);"
-        "            border-radius:12px; padding:7px 10px; font-size:12.5px; }"
+        "            border-radius:12px; padding:7px 10px; }"
         "QLineEdit:focus { border:1px solid rgba(125,211,252,185); }"
         "QListWidget { background:rgba(255,255,255,14); color:#f8fafc; border:1px solid rgba(255,255,255,24);"
-        "              border-radius:16px; padding:4px; outline:0; font-size:12.5px; }"
+        "              border-radius:16px; padding:4px; outline:0; }"
         "QListWidget::item { padding:10px 9px; border-radius:11px; margin:2px 0; }"
         "QListWidget::item:selected { background:rgba(59,130,246,84); color:#ffffff; }"
         "QListWidget::item:hover { background:rgba(255,255,255,18); }"
@@ -88,7 +105,7 @@ ClipboardBubble::ClipboardBubble(QWidget *parent) : QWidget(parent)
         "QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical { height:0; }"
         "QScrollBar:horizontal { height:0px; background:transparent; }"
         "QToolButton { background:rgba(255,255,255,20); color:#f8fafc; border:1px solid rgba(255,255,255,28);"
-        "              border-radius:13px; padding:6px 10px; font-size:12.5px; font-weight:600; }"
+        "              border-radius:13px; padding:6px 10px; font-weight:600; }"
         "QToolButton:hover { background:rgba(255,255,255,32); }"
         "QToolButton:pressed { background:rgba(255,255,255,44); }"
         "QToolButton#pastePrimary { background:rgba(59,130,246,185); border:1px solid rgba(147,197,253,200); color:#ffffff; font-weight:600; }"
@@ -101,51 +118,62 @@ ClipboardBubble::ClipboardBubble(QWidget *parent) : QWidget(parent)
 
     auto *header = new BubbleHeader(card);
     header->setCursor(Qt::OpenHandCursor);
-    auto *hRow = new QHBoxLayout(header);
-    hRow->setContentsMargins(0, 0, 0, 0);
-    auto *title = new QLabel(QStringLiteral("触控剪贴板"), header);
+    auto *headerLayout = new QVBoxLayout(header);
+    headerLayout->setContentsMargins(0, 0, 0, 0);
+    auto *hRow = new QHBoxLayout();
+    headerLayout->addLayout(hRow);
+    auto *title = new QLabel(UiLanguage::text("触控剪贴板"), header);
     title->setObjectName(QStringLiteral("clipTitle"));
     title->setAttribute(Qt::WA_TransparentForMouseEvents);
-    hRow->addWidget(title);
-    hRow->addStretch(1);
+    AdaptiveUi::configureWrapLabel(title);
+    hRow->addWidget(title, 1);
 
-    m_recordToggle = new QCheckBox(QStringLiteral("自动收录"), header);
+    m_recordToggle = new QCheckBox(UiLanguage::text("自动收录"), header);
     m_recordToggle->setObjectName(QStringLiteral("clipRecordToggle"));
     m_recordToggle->setChecked(clipSettings().value("clipboard/enabled", true).toBool());
-    hRow->addWidget(m_recordToggle);
+    AdaptiveUi::fitButton(m_recordToggle);
+    headerLayout->addWidget(m_recordToggle);
+    auto *keyboardBtn = new QToolButton(header);
+    keyboardBtn->setObjectName(QStringLiteral("clipKeyboard"));
+    keyboardBtn->setText(UiLanguage::text("键盘操作"));
+    AdaptiveUi::fitButton(keyboardBtn);
+    connect(keyboardBtn, &QToolButton::clicked, this, [this] { enableKeyboardMode(m_filterEdit); });
+    headerLayout->addWidget(keyboardBtn);
 
     auto *closeBtn = new QToolButton(header);
     closeBtn->setObjectName(QStringLiteral("clipClose"));
-    closeBtn->setAccessibleName(QStringLiteral("关闭剪贴板"));
+    closeBtn->setAccessibleName(UiLanguage::text("关闭剪贴板"));
     closeBtn->setIcon(FloatingIcons::make(FloatingIcons::Close, QColor("#dce3ed"), 18));
-    closeBtn->setFixedSize(32, 32);
+    closeBtn->setToolButtonStyle(Qt::ToolButtonIconOnly);
+    AdaptiveUi::fitButton(closeBtn);
     closeBtn->setCursor(Qt::PointingHandCursor);
     connect(closeBtn, &QToolButton::clicked, this, &QWidget::hide);
     hRow->addWidget(closeBtn);
     layout->addWidget(header);
 
     // Hero Touch Action Row
-    auto *heroRow = new QHBoxLayout();
-    heroRow->setSpacing(8);
+    auto *heroRow = new AdaptiveUi::AdaptiveOverflowBar(card, UiLanguage::text("更多操作"));
     m_pasteNowBtn = new QToolButton(card);
     m_pasteNowBtn->setObjectName(QStringLiteral("pastePrimary"));
-    m_pasteNowBtn->setText(QStringLiteral("粘贴到当前窗口"));
-    m_pasteNowBtn->setAccessibleName(QStringLiteral("粘贴到当前窗口"));
+    m_pasteNowBtn->setText(UiLanguage::text("复制并收起"));
+    m_pasteNowBtn->setAccessibleName(UiLanguage::text("复制并收起"));
     m_pasteNowBtn->setIcon(FloatingIcons::make(FloatingIcons::Paste, QColor("#ffffff"), 18));
     m_pasteNowBtn->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
-    m_pasteNowBtn->setMinimumHeight(44);
+    AdaptiveUi::fitButton(m_pasteNowBtn);
     m_pasteNowBtn->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
     m_pasteNowBtn->setCursor(Qt::PointingHandCursor);
-    heroRow->addWidget(m_pasteNowBtn, 1);
+    heroRow->addButton(m_pasteNowBtn, 10);
 
     auto *scratchToggle = new QToolButton(card);
     scratchToggle->setObjectName(QStringLiteral("toggleScratchBtn"));
-    scratchToggle->setText(QStringLiteral("＋速记"));
+    scratchToggle->setText(UiLanguage::text("＋速记"));
+    scratchToggle->setToolButtonStyle(Qt::ToolButtonTextOnly);
+    scratchToggle->setAccessibleName(scratchToggle->text());
     scratchToggle->setCheckable(true);
-    scratchToggle->setMinimumHeight(44);
+    AdaptiveUi::fitButton(scratchToggle);
     scratchToggle->setCursor(Qt::PointingHandCursor);
-    heroRow->addWidget(scratchToggle);
-    layout->addLayout(heroRow);
+    heroRow->addButton(scratchToggle);
+    layout->addWidget(heroRow);
 
     // Quick scratchpad input row
     m_scratchRow = new QWidget(card);
@@ -154,12 +182,17 @@ ClipboardBubble::ClipboardBubble(QWidget *parent) : QWidget(parent)
     sRow->setSpacing(6);
     m_scratchEdit = new QLineEdit(m_scratchRow);
     m_scratchEdit->setObjectName(QStringLiteral("clipScratchInput"));
-    m_scratchEdit->setPlaceholderText(QStringLiteral("随手记一句并固定在顶部…"));
-    m_scratchEdit->setMinimumHeight(38);
+    m_scratchEdit->setPlaceholderText(UiLanguage::text("速记"));
+    m_scratchEdit->setToolTip(UiLanguage::text("随手记一句并固定在顶部…"));
+    m_scratchEdit->setAccessibleDescription(m_scratchEdit->toolTip());
+    m_scratchEdit->setMinimumWidth(0);
+    m_scratchEdit->setMinimumHeight(AdaptiveUi::minControlHeight(m_scratchEdit->font(), 20));
     auto *addScratchBtn = new QToolButton(m_scratchRow);
     addScratchBtn->setObjectName(QStringLiteral("saveScratchBtn"));
-    addScratchBtn->setText(QStringLiteral("固定"));
-    addScratchBtn->setMinimumHeight(38);
+    addScratchBtn->setText(UiLanguage::text("固定"));
+    addScratchBtn->setToolButtonStyle(Qt::ToolButtonTextOnly);
+    addScratchBtn->setAccessibleName(addScratchBtn->text());
+    AdaptiveUi::fitButton(addScratchBtn);
     sRow->addWidget(m_scratchEdit, 1);
     sRow->addWidget(addScratchBtn);
     m_scratchRow->hide();
@@ -168,8 +201,7 @@ ClipboardBubble::ClipboardBubble(QWidget *parent) : QWidget(parent)
     connect(scratchToggle, &QToolButton::toggled, this, [this](bool open) {
         m_scratchRow->setVisible(open);
         if (open) {
-            activateWindow();
-            m_scratchEdit->setFocus();
+            enableKeyboardMode(m_scratchEdit);
         }
     });
     connect(addScratchBtn, &QToolButton::clicked, this, &ClipboardBubble::addQuickScratch);
@@ -177,15 +209,23 @@ ClipboardBubble::ClipboardBubble(QWidget *parent) : QWidget(parent)
 
     m_filterEdit = new QLineEdit(card);
     m_filterEdit->setObjectName(QStringLiteral("clipFilterEdit"));
-    m_filterEdit->setPlaceholderText(QStringLiteral("筛选历史记录…"));
-    m_filterEdit->setMinimumHeight(36);
+    m_filterEdit->setPlaceholderText(UiLanguage::text("筛选记录"));
+    m_filterEdit->setToolTip(UiLanguage::text("筛选历史记录…"));
+    m_filterEdit->setAccessibleDescription(m_filterEdit->toolTip());
+    m_filterEdit->setMinimumWidth(0);
+    m_filterEdit->setMinimumHeight(AdaptiveUi::minControlHeight(m_filterEdit->font(), 20));
     layout->addWidget(m_filterEdit);
 
     m_list = new QListWidget(card);
     m_list->setObjectName(QStringLiteral("clipHistoryList"));
+    m_list->setAccessibleName(UiLanguage::text("剪贴板历史"));
     m_list->setIconSize(QSize(56, 40));
+    m_list->setMinimumHeight(m_list->fontMetrics().height() * 5);
+    m_list->setMinimumWidth(0);
     m_list->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
     m_list->setTextElideMode(Qt::ElideRight);
+    m_list->setItemDelegate(new ClipboardPreviewDelegate(m_list));
+    m_list->setResizeMode(QListView::Adjust);
     m_list->setVerticalScrollMode(QAbstractItemView::ScrollPerPixel);
     if (auto *ts = TouchScrollController::install(m_list)) {
         ts->onHorizontalSwipe = [this](int delta) {
@@ -196,36 +236,34 @@ ClipboardBubble::ClipboardBubble(QWidget *parent) : QWidget(parent)
     layout->addWidget(m_list, 1);
 
     // Bottom touch action bar
-    auto *bottomRow = new QHBoxLayout();
-    bottomRow->setSpacing(6);
+    auto *bottomRow = new AdaptiveUi::AdaptiveOverflowBar(card, UiLanguage::text("更多操作"));
     auto makeBtn = [card](const QString &label, const char *name) {
         auto *b = new QToolButton(card);
         b->setObjectName(QLatin1String(name));
         b->setText(label);
+        b->setToolButtonStyle(Qt::ToolButtonTextOnly);
         b->setAccessibleName(label);
-        b->setMinimumHeight(38);
+        AdaptiveUi::fitButton(b);
         b->setCursor(Qt::PointingHandCursor);
         return b;
     };
-    auto *copyBtn = makeBtn(QStringLiteral("仅复制"), "clipCopyBtn");
-    auto *pinBtn = makeBtn(QStringLiteral("★ 置顶"), "clipPinBtn");
-    auto *delBtn = makeBtn(QStringLiteral("删除"), "clipDeleteBtn");
-    auto *clearBtn = makeBtn(QStringLiteral("清空未置顶"), "clipClearBtn");
-    for (QToolButton *b : {copyBtn, pinBtn, delBtn, clearBtn}) bottomRow->addWidget(b);
-    layout->addLayout(bottomRow);
+    auto *copyBtn = makeBtn(UiLanguage::text("仅复制"), "clipCopyBtn");
+    auto *pinBtn = makeBtn(UiLanguage::text("★ 置顶"), "clipPinBtn");
+    auto *delBtn = makeBtn(UiLanguage::text("删除"), "clipDeleteBtn");
+    auto *clearBtn = makeBtn(UiLanguage::text("清空未置顶"), "clipClearBtn");
+    for (QToolButton *b : {copyBtn, pinBtn, delBtn, clearBtn}) bottomRow->addButton(b);
+    layout->addWidget(bottomRow);
 
-    m_status = new QLabel(QStringLiteral("上下滑动浏览 · 轻点复制 · 双击粘贴 · 右划置顶 / 左划删除"), card);
+    m_status = new QLabel(UiLanguage::text("上下滑动浏览 · 轻点复制 · 双击复制并收起 · 右划置顶 / 左划删除"), card);
     m_status->setObjectName(QStringLiteral("clipStatus"));
+    AdaptiveUi::configureWrapLabel(m_status);
     layout->addWidget(m_status);
 
     connect(m_pasteNowBtn, &QToolButton::clicked, this, [this] {
         if (m_list->currentItem()) {
             copySelected(true);
         } else {
-            const auto out = DesktopActions::pasteClipboard();
-            m_status->setText(out.message);
-            DesktopActions::showToast(out.message, geometry().center());
-            if (out.ok) hide();
+            m_status->setText(UiLanguage::text("请先选择历史条目"));
         }
     });
     connect(copyBtn, &QToolButton::clicked, this, [this] { copySelected(false); });
@@ -239,12 +277,13 @@ ClipboardBubble::ClipboardBubble(QWidget *parent) : QWidget(parent)
     connect(m_recordToggle, &QCheckBox::toggled, this, [this](bool enabled) {
         clipSettings().setValue("clipboard/enabled", enabled);
         if (!enabled) {
+            m_reader->cancel();
             m_items.clear();
             refreshList();
-            m_status->setText(QStringLiteral("已暂停收录并清空内存历史"));
+            m_status->setText(UiLanguage::text("已暂停收录并清空内存历史"));
         } else {
             observeSystemClipboard();
-            m_status->setText(QStringLiteral("已开启剪贴板收录（仅保存在内存）"));
+            m_status->setText(UiLanguage::text("已开启剪贴板收录（仅保存在内存）"));
         }
     });
 
@@ -256,6 +295,8 @@ ClipboardBubble::ClipboardBubble(QWidget *parent) : QWidget(parent)
 
     FloatingWindow::prepare(this, false);
     qApp->installEventFilter(this);
+    PanelKeyboard::install(this, [this] { hide(); });
+    PanelKeyboard::setActivation(m_list, [this] { copySelected(true); });
 }
 
 bool ClipboardBubble::isRecordingEnabled() const
@@ -268,13 +309,20 @@ void ClipboardBubble::setRecordingEnabled(bool enabled)
     if (m_recordToggle) m_recordToggle->setChecked(enabled);
 }
 
-void ClipboardBubble::reveal(const QPoint &anchor, bool toggle)
+void ClipboardBubble::reveal(const QPoint &anchor, bool toggle, ForegroundAction::Target foreground)
 {
     if (isVisible()) {
         if (toggle) hide();
         else raise();
         return;
     }
+    m_target = std::move(foreground);
+    const QString action = m_target.canPaste() ? UiLanguage::text("粘贴到目标窗口") : UiLanguage::text("复制并收起");
+    m_pasteNowBtn->setText(action);
+    m_pasteNowBtn->setAccessibleName(action);
+    AdaptiveUi::fitButton(m_pasteNowBtn);
+    m_status->setText(m_target.canPaste() ? UiLanguage::text("轻点复制 · 双击粘贴到目标窗口")
+                                          : UiLanguage::text("轻点复制 · 双击收起后在目标窗口粘贴"));
     if (m_recordToggle->isChecked()) observeSystemClipboard();
     refreshList();
 
@@ -284,16 +332,25 @@ void ClipboardBubble::reveal(const QPoint &anchor, bool toggle)
     if (screen) {
         setProperty("floatingballAssignedScreen", QVariant::fromValue(screen));
         const QRect bounds = screen->availableGeometry();
+        const int w = qMin(qMax(372, fontMetrics().horizontalAdvance(QStringLiteral("M")) * 28),
+                           qMax(1, bounds.width() - 12));
+        auto *scroll = findChild<QScrollArea *>(QStringLiteral("adaptiveContentScroll"));
+        QLayout *content = scroll->widget()->layout();
+        content->invalidate();
+        const int h = content->hasHeightForWidth() ? content->totalHeightForWidth(qMax(1, w - 36))
+                                                  : content->sizeHint().height();
+        resize(w, qMin(qMax(444, h + 20), qMax(1, bounds.height() - 12)));
         if (anchor.x() > bounds.center().x())
             target.setX(anchor.x() - width() - 24);
         else
             target.setX(anchor.x() + 28);
-        target.setX(qBound(bounds.left() + 6, target.x(), bounds.right() - width() - 5));
-        target.setY(qBound(bounds.top() + 6, anchor.y() - height() / 2, bounds.bottom() - height() - 5));
+        target.setX(qBound(bounds.left() + 6, target.x(), qMax(bounds.left() + 6, bounds.right() - width() - 5)));
+        target.setY(qBound(bounds.top() + 6, anchor.y() - height() / 2, qMax(bounds.top() + 6, bounds.bottom() - height() - 5)));
     }
-    move(target + QPoint(0, 10));
+    move(MotionPreferences::reduced() ? target : target + QPoint(0, 10));
     show();
     raise();
+    if (MotionPreferences::reduced()) return;
     auto *anim = new QPropertyAnimation(this, "pos", this);
     anim->setDuration(180);
     anim->setStartValue(pos());
@@ -302,17 +359,18 @@ void ClipboardBubble::reveal(const QPoint &anchor, bool toggle)
     anim->start(QAbstractAnimation::DeleteWhenStopped);
 }
 
-void ClipboardBubble::recordText(const QString &text, bool pinned)
+bool ClipboardBubble::recordText(const QString &text, bool pinned)
 {
+    if (text.size() > 1024 * 1024) return false;
     const QString cleaned = text.trimmed();
-    if (cleaned.isEmpty() || cleaned.size() > 1024 * 1024) return;
+    if (cleaned.isEmpty()) return false;
     for (int i = 0; i < m_items.size(); ++i) {
         if (m_items[i].image.isNull() && m_items[i].text == cleaned) {
-            const bool keepPin = m_items[i].pinned || pinned;
-            m_items.removeAt(i);
-            m_items.prepend({cleaned, {}, keepPin});
+            Item item = m_items.takeAt(i);
+            item.pinned = item.pinned || pinned;
+            m_items.prepend(item);
             refreshList();
-            return;
+            return true;
         }
     }
     while (m_items.size() >= 50) {
@@ -320,49 +378,86 @@ void ClipboardBubble::recordText(const QString &text, bool pinned)
         for (int i = m_items.size() - 1; i >= 0; --i) {
             if (!m_items[i].pinned) { victim = i; break; }
         }
-        if (victim < 0) return;
+        if (victim < 0) return false;
         m_items.removeAt(victim);
     }
-    m_items.prepend({cleaned, {}, pinned});
+    m_items.prepend({cleaned, {}, pinned, ++m_nextItemId});
     refreshList();
+    return true;
 }
 
 void ClipboardBubble::observeSystemClipboard()
 {
     const QMimeData *mime = QApplication::clipboard()->mimeData();
-    if (!mime) return;
+    if (!mime || !isRecordingEnabled()) {
+        m_reader->cancel();
+        return;
+    }
+    const bool local = QApplication::clipboard()->ownsClipboard() ||
+                       QGuiApplication::platformName() == QStringLiteral("offscreen");
+    if (!local || typeid(*mime) != typeid(QMimeData)) {
+        // Query only the offer's formats here. A native or lazy provider may
+        // materialize an unbounded payload in response to text()/imageData().
+        const QStringList formats = mime->formats();
+        const bool image = formats.contains(QStringLiteral("application/x-qt-image")) ||
+            std::any_of(formats.cbegin(), formats.cend(), [](const QString &f) {
+                return f.startsWith(QLatin1String("image/"));
+            });
+        if (image || mime->hasText()) {
+            m_reader->request(image, [this](ClipboardRead::Item item) {
+                if (isRecordingEnabled()) admitItem({std::move(item.text), std::move(item.image)});
+            });
+        } else {
+            m_reader->cancel();
+        }
+        return;
+    }
+    m_reader->cancel();
     Item item;
     if (mime->hasImage()) {
         item.image = qvariant_cast<QImage>(mime->imageData());
         if (item.image.isNull() || item.image.sizeInBytes() > 8 * 1024 * 1024) return;
     } else if (mime->hasText()) {
         item.text = mime->text();
-        if (item.text.trimmed().isEmpty() || item.text.size() > 1024 * 1024) return;
+        if (item.text.size() > 1024 * 1024 || item.text.trimmed().isEmpty()) return;
     } else {
         return;
     }
-    if (!m_items.isEmpty() && m_items.first().text == item.text && m_items.first().image == item.image)
-        return;
+    admitItem(std::move(item));
+}
 
-    auto totalImageBytes = [this]() {
+bool ClipboardBubble::admitItem(Item item)
+{
+    if (item.image.sizeInBytes() > 8 * 1024 * 1024 || item.text.size() > 1024 * 1024) return false;
+    if (!m_items.isEmpty() && m_items.first().text == item.text && m_items.first().image == item.image)
+        return true;
+
+    // Work on a cheap implicitly-shared copy; rejection leaves rows and history intact.
+    QList<Item> admitted = m_items;
+    auto totalImageBytes = [&admitted]() {
         qint64 sum = 0;
-        for (const auto &c : m_items) sum += c.image.sizeInBytes();
+        for (const auto &c : admitted) sum += c.image.sizeInBytes();
         return sum;
     };
-    while (m_items.size() >= 50 || totalImageBytes() + item.image.sizeInBytes() > 32 * 1024 * 1024) {
+    while (admitted.size() >= 50 || totalImageBytes() + item.image.sizeInBytes() > 32 * 1024 * 1024) {
         int victim = -1;
-        for (int i = m_items.size() - 1; i >= 0; --i) {
-            if (!m_items[i].pinned) { victim = i; break; }
+        for (int i = admitted.size() - 1; i >= 0; --i) {
+            if (!admitted[i].pinned) { victim = i; break; }
         }
-        if (victim < 0) return;
-        m_items.removeAt(victim);
+        if (victim < 0) return false;
+        admitted.removeAt(victim);
     }
-    m_items.prepend(item);
+    item.id = ++m_nextItemId;
+    admitted.prepend(item);
+    m_items = std::move(admitted);
     refreshList();
+    return true;
 }
 
 void ClipboardBubble::refreshList()
 {
+    const auto *selected = m_list->currentItem();
+    const quint64 selectedId = selected ? selected->data(Qt::UserRole + 1).toULongLong() : 0;
     m_list->clear();
     const QString filter = m_filterEdit->text().trimmed();
     for (int pass = 0; pass < 2; ++pass) {
@@ -370,19 +465,25 @@ void ClipboardBubble::refreshList()
             const auto &c = m_items[i];
             if (c.pinned != (pass == 0)) continue;
             if (!filter.isEmpty() && !c.text.contains(filter, Qt::CaseInsensitive)) continue;
+            const QString plain = c.text.simplified();
             const QString summary = c.image.isNull()
-                ? c.text.simplified().left(110)
-                : QStringLiteral("图片 · %1 × %2 px").arg(c.image.width()).arg(c.image.height());
+                ? (plain.size() > 110 ? plain.left(110) + QStringLiteral("…") : plain)
+                : UiLanguage::text("图片 · %1 × %2 px").arg(c.image.width()).arg(c.image.height());
             auto *row = new QListWidgetItem((c.pinned ? QStringLiteral("★ ") : QString()) + summary, m_list);
+            row->setToolTip(QStringLiteral("<qt><pre>%1</pre></qt>").arg(
+                (c.image.isNull() ? c.text : summary).toHtmlEscaped()));
+            row->setData(Qt::AccessibleTextRole, c.image.isNull() ? c.text : summary);
+            row->setData(Qt::AccessibleDescriptionRole, c.pinned ? UiLanguage::text("已置顶") : UiLanguage::text("未置顶"));
             row->setData(Qt::UserRole, i);
+            row->setData(Qt::UserRole + 1, QVariant::fromValue(c.id));
+            if (selectedId != 0 && c.id == selectedId) m_list->setCurrentItem(row);
             if (!c.image.isNull()) {
                 row->setIcon(QPixmap::fromImage(
                     c.image.scaled(112, 80, Qt::KeepAspectRatio, Qt::SmoothTransformation)));
             }
         }
     }
-    if (m_list->count() > 0 && !m_list->currentItem())
-        m_list->setCurrentRow(0);
+    // Never silently choose a replacement for an evicted or filtered selection.
 }
 
 void ClipboardBubble::copySelected(bool pasteIntoWindow)
@@ -393,6 +494,7 @@ void ClipboardBubble::copySelected(bool pasteIntoWindow)
     if (idx < 0 || idx >= m_items.size()) return;
     const Item item = m_items.at(idx);
 
+    m_reader->cancel();
     m_internalCopy = true;
     if (item.image.isNull()) {
         QApplication::clipboard()->setText(item.text);
@@ -402,13 +504,16 @@ void ClipboardBubble::copySelected(bool pasteIntoWindow)
     m_internalCopy = false;
 
     if (pasteIntoWindow) {
+        const auto target = m_target;
+        const bool keyboardMode = PanelKeyboard::active(this);
+        const QPoint center = geometry().center();
         hide();
-        QTimer::singleShot(45, this, [] {
-            const auto out = DesktopActions::pasteClipboard();
-            DesktopActions::showToast(out.message);
-        });
+        if (target.canPaste() && !keyboardMode) {
+            const auto result = ForegroundAction::paste(target);
+            if (!result.ok) DesktopActions::showToast(result.message, center);
+        }
     } else {
-        m_status->setText(QStringLiteral("✓ 已写入剪贴板 · 点顶部蓝键可直接贴入窗口"));
+        m_status->setText(UiLanguage::text("✓ 已复制，请在目标窗口粘贴"));
     }
 }
 
@@ -438,42 +543,27 @@ void ClipboardBubble::clearUnpinned()
                                  [](const Item &c) { return !c.pinned; }),
                   m_items.end());
     refreshList();
-    m_status->setText(QStringLiteral("✓ 已清空未置顶条目"));
+    m_status->setText(UiLanguage::text("✓ 已清空未置顶条目"));
 }
 
 void ClipboardBubble::addQuickScratch()
 {
     const QString text = m_scratchEdit->text().trimmed();
     if (text.isEmpty()) return;
-    recordText(text, true);
+    if (!recordText(text, true)) {
+        m_status->setText(UiLanguage::text("无法保存速记，请先取消固定部分条目"));
+        return;
+    }
+    m_reader->cancel();
     m_internalCopy = true;
     QApplication::clipboard()->setText(text);
     m_internalCopy = false;
     m_scratchEdit->clear();
-    m_status->setText(QStringLiteral("✓ 已固定速记并复制到剪贴板"));
+    m_status->setText(UiLanguage::text("✓ 已固定速记并复制到剪贴板"));
 }
 
 void ClipboardBubble::paintEvent(QPaintEvent *)
 {
     QPainter p(this);
     FloatingWindow::paintLiquidGlass(p, rect(), 10.0, 24.0);
-}
-
-void ClipboardBubble::keyPressEvent(QKeyEvent *event)
-{
-    if (event->key() == Qt::Key_Escape) {
-        hide();
-        return;
-    }
-    QWidget::keyPressEvent(event);
-}
-
-bool ClipboardBubble::eventFilter(QObject *watched, QEvent *event)
-{
-    if ((watched == m_filterEdit || watched == m_scratchEdit) &&
-        event->type() == QEvent::MouseButtonPress && isVisible()) {
-        activateWindow();
-        static_cast<QWidget *>(watched)->setFocus();
-    }
-    return QWidget::eventFilter(watched, event);
 }

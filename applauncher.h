@@ -5,11 +5,11 @@
 #include <QHash>
 #include <QList>
 #include <QPoint>
+#include <QPointer>
 #include <QString>
 #include <QWidget>
 
-class QGridLayout;
-class QHBoxLayout;
+namespace AdaptiveUi { class AdaptiveFlowLayout; }
 class QLabel;
 class QLineEdit;
 class QScrollArea;
@@ -19,7 +19,7 @@ class QToolButton;
 // macOS Tahoe-style centered floating App Launcher popover.
 // Reads the live XDG .desktop catalog & KWin running window state directly
 // from AppDockModel (zero duplicated database), offers instant keyboard search,
-// category filter pills, 5-column touch icon grid with running indicator dots,
+// category filter pills, wrapping touch icon grid with running indicator dots,
 // launch-frequency ranking, and click-outside / Esc auto-dismiss on Wayland.
 class AppLauncherPopover : public QWidget
 {
@@ -41,13 +41,16 @@ protected:
     bool eventFilter(QObject *watched, QEvent *event) override;
 
 private:
+    friend class UxSecurityTest;
+    friend class AdaptiveUiGuardTest;
+    friend class PanelKeyboardTest;
     void positionCenteredOnScreen(const QPoint &anchorGlobal);
     void reloadCatalog();
     void rebuildCategoryBar();
     void stepCategory(int delta);
     void applyFilter();
     void rebuildGrid();
-    void activateApp(const DockAppEntry &entry, bool forceNewWindow = false);
+    void activateApp(DockAppEntry entry, bool forceNewWindow = false);
     void showTileContextMenu(const DockAppEntry &entry, const QPoint &globalPos);
 
     void loadLaunchCounts();
@@ -55,7 +58,7 @@ private:
     int launchCountFor(const DockAppEntry &entry) const;
     static QString categoryBucketFor(const DockAppEntry &entry);
 
-    AppDockModel *m_dockModel = nullptr;
+    QPointer<AppDockModel> m_dockModel;
     bool m_autoDismissEnabled = true;
     bool m_menuOpen = false;
     QElapsedTimer m_openedTimer;
@@ -64,9 +67,9 @@ private:
 
     QLineEdit *m_searchEdit = nullptr;
     QToolButton *m_clearBtn = nullptr;
-    QHBoxLayout *m_catLayout = nullptr;
+    AdaptiveUi::AdaptiveFlowLayout *m_catLayout = nullptr;
     QScrollArea *m_gridScroll = nullptr;
-    QGridLayout *m_gridLayout = nullptr;
+    AdaptiveUi::AdaptiveFlowLayout *m_gridLayout = nullptr;
     QLabel *m_footerLbl = nullptr;
 
     QString m_activeCategory = QStringLiteral("all");
