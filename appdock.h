@@ -9,6 +9,9 @@
 #include <QString>
 #include <QStringList>
 #include <functional>
+#ifdef Q_OS_WIN
+#include <QSharedPointer>
+#endif
 
 class QFileSystemWatcher;
 class QTimer;
@@ -114,6 +117,11 @@ private:
     QList<DockAppEntry> m_macRunningWindows;
     bool m_macWindowCacheReady = false;
     QString m_macLastActivatedKey;
+#elif defined(Q_OS_WIN)
+    struct WindowsFullscreenPoll;
+    void pollWindowsFullscreen();
+    QSharedPointer<WindowsFullscreenPoll> m_windowsFullscreenPoll;
+    quint64 m_windowsFullscreenGeneration = 0;
 #elif defined(Q_OS_LINUX)
     struct CachedX11WindowIcon {
         int iconRev = -1;

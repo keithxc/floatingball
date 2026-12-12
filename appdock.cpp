@@ -13,6 +13,18 @@
 #include <QSettings>
 #include <QTimer>
 #include <algorithm>
+#ifdef Q_OS_WIN
+#include "windowsnative.h"
+#include <QAtomicInt>
+#include <memory>
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
+#endif
 
 namespace AppDockInternal {
 QString normalizeTarget(const QString &target)
@@ -30,12 +42,38 @@ using AppDockDesktop::defaultLinuxPinnedDesktops;
 using AppDockIcons::ensureLinuxIconThemeConfigured;
 #endif
 
+#ifdef Q_OS_WIN
+struct AppDockModel::WindowsFullscreenPoll {
+    QAtomicInt complete{0};
+    bool fullscreen = false; // Published by complete.storeRelease().
+    quint64 generation = 0;
+
+    static void CALLBACK query(PTP_CALLBACK_INSTANCE, void *context)
+    {
+        // Own the callback context independently of the model and Qt's event
+        // loop, even if the native query outlives the model or application.
+        const std::unique_ptr<QSharedPointer<WindowsFullscreenPoll>> result(
+            static_cast<QSharedPointer<WindowsFullscreenPoll> *>(context));
+        (*result)->fullscreen = WindowsNative::foregroundFullscreen(
+            WindowsNative::queryForegroundFullscreen());
+        (*result)->complete.storeRelease(1);
+    }
+};
+#endif
+
 AppDockModel::AppDockModel(QObject *parent) : QObject(parent)
 {
     loadPinned();
 #ifdef Q_OS_MACOS
     if (QGuiApplication::platformName() == QStringLiteral("cocoa")) {
         m_macObservers = AppDockMac::installWorkspaceObservers(this);
+    }
+#elif defined(Q_OS_WIN)
+    if (QGuiApplication::platformName() == QStringLiteral("windows")) {
+        auto *timer = new QTimer(this);
+        timer->setInterval(500);
+        connect(timer, &QTimer::timeout, this, &AppDockModel::pollWindowsFullscreen);
+        timer->start();
     }
 #elif defined(Q_OS_LINUX)
     if (QGuiApplication::platformName() != QStringLiteral("offscreen")) {
@@ -60,6 +98,42 @@ AppDockModel::~AppDockModel()
     teardownKWinBridge();
 #endif
 }
+
+#ifdef Q_OS_WIN
+void AppDockModel::pollWindowsFullscreen()
+{
+    // All model access stays on its owning thread. Offscreen and synthetic
+    // window tests must never query or consume the real desktop's state.
+    if (m_hasTestWindows || QGuiApplication::platformName() != QStringLiteral("windows"))
+        return;
+
+    if (m_windowsFullscreenPoll) {
+        if (!m_windowsFullscreenPoll->complete.loadAcquire()) return;
+        const auto completed = m_windowsFullscreenPoll;
+        m_windowsFullscreenPoll.clear();
+        if (completed->generation == m_windowsFullscreenGeneration &&
+            m_activeFullscreen != completed->fullscreen) {
+            m_activeFullscreen = completed->fullscreen;
+            emit activeFullscreenChanged(m_activeFullscreen);
+            return; // A direct signal handler may have deleted this model.
+        }
+    }
+
+    const auto pending = QSharedPointer<WindowsFullscreenPoll>::create();
+    pending->generation = m_windowsFullscreenGeneration;
+    m_windowsFullscreenPoll = pending;
+    // One outstanding query per model, using the default Windows thread pool.
+    // Only a shared result crosses threads; teardown neither waits for a
+    // stalled shell call nor involves Qt's global thread pool.
+    auto *context = new QSharedPointer<WindowsFullscreenPoll>(pending);
+    // On success the callback owns context and may already have deleted it
+    // before submission returns. On failure no callback will run.
+    if (!TrySubmitThreadpoolCallback(&WindowsFullscreenPoll::query, context, nullptr)) {
+        delete context;
+        m_windowsFullscreenPoll.clear(); // Retry on the next timer tick.
+    }
+}
+#endif
 
 void AppDockModel::loadPinned()
 {
@@ -281,6 +355,9 @@ void AppDockModel::clearAllAttention()
 
 void AppDockModel::setOpenWindowsForTest(const QList<DockAppEntry> &windows)
 {
+#ifdef Q_OS_WIN
+    ++m_windowsFullscreenGeneration;
+#endif
     m_hasTestWindows = true;
     m_testWindows = windows;
     for (DockAppEntry &e : m_testWindows) {
@@ -292,6 +369,9 @@ void AppDockModel::setOpenWindowsForTest(const QList<DockAppEntry> &windows)
 
 void AppDockModel::clearOpenWindowsForTest()
 {
+#ifdef Q_OS_WIN
+    ++m_windowsFullscreenGeneration;
+#endif
     m_hasTestWindows = false;
     m_testWindows.clear();
     emit appsChanged();

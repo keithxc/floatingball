@@ -11,8 +11,8 @@ namespace {
 bool externalForeground(HWND window)
 {
     DWORD pid = 0;
-    return window && IsWindow(window) && GetWindowThreadProcessId(window, &pid) &&
-           pid && pid != GetCurrentProcessId();
+    const bool valid = window && IsWindow(window) && GetWindowThreadProcessId(window, &pid);
+    return externalWindow(reinterpret_cast<std::uintptr_t>(window), valid, pid, GetCurrentProcessId());
 }
 std::vector<INPUT> nativeEvents(const std::vector<KeyEvent> &events)
 {

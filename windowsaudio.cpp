@@ -39,15 +39,12 @@ struct Endpoint {
     }
     VolumeState read() const
     {
-        VolumeState state;
-        if (!volume.value) return state;
+        if (!volume.value) return {};
         float scalar = 0;
         BOOL muted = FALSE;
-        if (FAILED(volume.value->GetMasterVolumeLevelScalar(&scalar)) ||
-            FAILED(volume.value->GetMute(&muted)) || !volumePercent(scalar, &state.percent)) return state;
-        state.muted = muted != FALSE;
-        state.available = true;
-        return state;
+        const bool scalarRead = SUCCEEDED(volume.value->GetMasterVolumeLevelScalar(&scalar));
+        const bool muteRead = SUCCEEDED(volume.value->GetMute(&muted));
+        return endpointState(scalarRead, scalar, muteRead, muted != FALSE);
     }
 };
 }
@@ -56,8 +53,9 @@ bool setVolume(int percent)
 {
     Endpoint endpoint;
     if (!endpoint.volume.value) return false;
-    if (FAILED(endpoint.volume.value->SetMasterVolumeLevelScalar(volumeScalar(percent), nullptr))) return false;
-    return SUCCEEDED(endpoint.volume.value->SetMute(percent <= 0, nullptr));
+    const auto level = endpointLevel(percent);
+    if (FAILED(endpoint.volume.value->SetMasterVolumeLevelScalar(level.scalar, nullptr))) return false;
+    return SUCCEEDED(endpoint.volume.value->SetMute(level.muted, nullptr));
 }
 VolumeState toggleMute()
 {
