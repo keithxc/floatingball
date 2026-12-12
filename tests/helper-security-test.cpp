@@ -110,7 +110,7 @@ int main(int argc, char **argv)
     const auto args = app.arguments();
     if (args.value(1) == QLatin1String("--child-echo")) {
         QFile output;
-        output.open(stdout, QIODevice::WriteOnly);
+        if (!output.open(stdout, QIODevice::WriteOnly)) return 1;
         for (const auto &arg : args.mid(2)) output.write(arg.toUtf8().toBase64() + argvTokenSeparator);
         return 0;
     }
