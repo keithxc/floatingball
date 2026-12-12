@@ -6,6 +6,7 @@
 #include "adaptive_ui.h"
 #include "adaptive_flow_layout.h"
 #include "desktopactions.h"
+#include "relative_slider_horizontal.h"
 #include "floatingwindow.h"
 #include "uiicons.h"
 
@@ -190,6 +191,8 @@ QuickDeck::QuickDeck(QWidget *parent) : QWidget(parent)
     grid->addWidget(copyBtn);
     grid->addWidget(m_paste);
     layout->addLayout(grid);
+    contentScroll->viewport()->installEventFilter(this);
+    m_closeWindow->installEventFilter(this);
 
     connect(m_closeWindow, &QToolButton::clicked, this, [this, runAndFeedback] {
         runAndFeedback([target = m_target] { return ForegroundAction::close(target); }, true);
@@ -217,7 +220,7 @@ QuickDeck::QuickDeck(QWidget *parent) : QWidget(parent)
     m_muteBtn->setCursor(Qt::PointingHandCursor);
     volRow->addWidget(m_muteBtn);
 
-    m_volumeSlider = new QSlider(Qt::Horizontal, card);
+    m_volumeSlider = new RelativeHorizontalSlider(card);
     m_volumeSlider->setObjectName(QStringLiteral("deckVolumeSlider"));
     m_volumeSlider->setAccessibleName(UiLanguage::text("音量"));
     m_volumeSlider->setRange(0, 100);
@@ -261,51 +264,7 @@ QuickDeck::QuickDeck(QWidget *parent) : QWidget(parent)
         });
     });
 
-    // Row 3b: Screen Brightness Touch Slider (auto-shown when hardware brightness is supported, e.g. Linux laptops)
-    m_brightnessRow = new QWidget(card);
-    m_brightnessRow->setObjectName(QStringLiteral("deckBrightnessRow"));
-    auto *brightLayout = new QHBoxLayout(m_brightnessRow);
-    brightLayout->setContentsMargins(0, 0, 0, 0);
-    brightLayout->setSpacing(8);
-    auto *brightIcon = new QToolButton(m_brightnessRow);
-    brightIcon->setEnabled(false);
-    brightIcon->setIcon(FloatingIcons::make(FloatingIcons::Sun, QColor("#fde68a"), 19));
-    brightIcon->setToolButtonStyle(Qt::ToolButtonIconOnly);
-    brightIcon->setAccessibleName(UiLanguage::text("亮度"));
-    AdaptiveUi::fitButton(brightIcon);
-    brightIcon->setMinimumSize(42, qMax(42, AdaptiveUi::minControlHeight(font())));
-    brightLayout->addWidget(brightIcon);
-
-    m_brightnessSlider = new QSlider(Qt::Horizontal, m_brightnessRow);
-    m_brightnessSlider->setObjectName(QStringLiteral("deckBrightnessSlider"));
-    m_brightnessSlider->setAccessibleName(UiLanguage::text("亮度"));
-    m_brightnessSlider->setRange(1, 100);
-    m_brightnessSlider->setValue(70);
-    m_brightnessSlider->setMinimumHeight(36);
-    m_brightnessSlider->setMinimumWidth(32);
-    m_brightnessSlider->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Fixed);
-    brightLayout->addWidget(m_brightnessSlider, 1);
-
-    m_brightnessValue = new QLabel(QStringLiteral("70%"), m_brightnessRow);
-    m_brightnessValue->setMinimumWidth(m_brightnessValue->fontMetrics().horizontalAdvance(QStringLiteral("100%")) + 8);
-    m_brightnessValue->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
-    brightLayout->addWidget(m_brightnessValue);
-    m_brightnessRow->hide();
-    layout->addWidget(m_brightnessRow);
-
-    m_brightnessDebounce = new QTimer(this);
-    m_brightnessDebounce->setSingleShot(true);
-    m_brightnessDebounce->setInterval(80);
-    connect(m_brightnessSlider, &QSlider::valueChanged, this, [this](int val) {
-        ++m_brightnessRevision;
-        m_pendingBrightness = val;
-        m_brightnessValue->setText(QStringLiteral("%1%").arg(val));
-        m_brightnessDebounce->start();
-        emit brightnessStateChanged(val);
-    });
-    connect(m_brightnessDebounce, &QTimer::timeout, this, [this] {
-        DesktopActions::setBrightness(m_pendingBrightness);
-    });
+    setupBrightness(card, layout);
 
     // Row 4: Utilities
     auto *utilRow = new AdaptiveUi::AdaptiveOverflowBar(card, UiLanguage::text("更多操作"));
@@ -354,8 +313,13 @@ void QuickDeck::reveal(const QPoint &anchor, bool toggle, ForegroundAction::Targ
     m_paste->setText(m_target.canPaste() ? UiLanguage::text("粘贴") : UiLanguage::text("请手动粘贴"));
     m_paste->setAccessibleName(m_paste->text());
     m_anchor = anchor;
+    // Injected backends may complete synchronously and signal receivers may
+    // delete the deck. Check the guard between both syncs and before layout.
+    QPointer<QuickDeck> self(this);
     syncVolume();
+    if (!self) return;
     syncBrightness();
+    if (!self) return;
 
     AdaptiveUi::fitButton(m_paste);
     QScreen *screen = QGuiApplication::screenAt(anchor);
@@ -419,7 +383,9 @@ void QuickDeck::applyAudioVisuals(int percent, bool muted, bool supported)
 
 void QuickDeck::syncVolume()
 {
-    if (QGuiApplication::platformName() == QStringLiteral("offscreen")) return;
+    const auto platform = QGuiApplication::platformName();
+    if ((platform == QStringLiteral("offscreen") || platform == QStringLiteral("minimal"))
+        && !DesktopActions::hasDisplayBrightnessBackendForTesting()) return;
     QPointer<QuickDeck> self(this);
     if (m_volumeDebounce->isActive()) return;
     const auto revision = ++m_volumeRevision;
@@ -428,50 +394,11 @@ void QuickDeck::syncVolume()
     });
 }
 
-void QuickDeck::syncBrightness()
-{
-    if (QGuiApplication::platformName() == QStringLiteral("offscreen")) return;
-    QPointer<QuickDeck> self(this);
-    if (m_brightnessDebounce->isActive()) return;
-    const auto revision = ++m_brightnessRevision;
-    DesktopActions::queryBrightness([self, revision](int pct, bool ok) {
-        if (self) self->acceptBrightness(revision, pct, ok);
-    });
-}
-
 void QuickDeck::acceptVolume(quint64 revision, int percent, bool muted, bool supported)
 {
     if (revision != m_volumeRevision || m_volumeDebounce->isActive()) return;
     applyAudioVisuals(percent, muted, supported);
     if (supported) emit audioStateChanged(percent, muted);
-}
-
-void QuickDeck::acceptBrightness(quint64 revision, int percent, bool supported)
-{
-    if (revision != m_brightnessRevision || m_brightnessDebounce->isActive()) return;
-    m_brightnessRow->setVisible(supported);
-    if (!supported) return;
-    percent = qBound(1, percent, 100);
-    {
-        const QSignalBlocker blocker(m_brightnessSlider);
-        m_brightnessSlider->setValue(percent);
-    }
-    m_brightnessValue->setText(QStringLiteral("%1%").arg(percent));
-    if (isVisible()) {
-        QScreen *screen = QGuiApplication::screenAt(m_anchor);
-        if (!screen) screen = QGuiApplication::primaryScreen();
-        if (screen) {
-            fitToScreen(screen);
-            // A reveal animation must not later restore the old pre-resize position.
-            for (auto *animation : findChildren<QPropertyAnimation *>(QString(), Qt::FindDirectChildrenOnly)) {
-                if (animation->propertyName() == "pos") animation->stop();
-            }
-            const QRect bounds = screen->availableGeometry().adjusted(6, 6, -6, -6);
-            move(qBound(bounds.left(), x(), qMax(bounds.left(), bounds.right() - width() + 1)),
-                 qBound(bounds.top(), y(), qMax(bounds.top(), bounds.bottom() - height() + 1)));
-        }
-    }
-    emit brightnessStateChanged(percent); // Last operation: receiver may delete us.
 }
 
 void QuickDeck::fitToScreen(QScreen *screen)
@@ -487,6 +414,29 @@ void QuickDeck::fitToScreen(QScreen *screen)
     const int h = content->hasHeightForWidth() ? content->totalHeightForWidth(qMax(1, contentWidth))
                                               : content->sizeHint().height();
     resize(w, qMin(qMax(360, h + 20), qMax(1, available.height())));
+}
+
+bool QuickDeck::eventFilter(QObject *object, QEvent *event)
+{
+    if (event->type() == QEvent::Resize || event->type() == QEvent::FontChange) {
+        auto *scroll = findChild<QScrollArea *>(QStringLiteral("adaptiveContentScroll"));
+        if (scroll && (object == scroll->viewport() || object == m_closeWindow)) {
+            const QString full = UiLanguage::text("关闭标签/窗");
+            const auto margins = scroll->widget()->layout()->contentsMargins();
+            const int available = scroll->viewport()->width() - margins.left() - margins.right();
+            // Retain the full action in the description when a translated tile
+            // cannot fit on its own row at the current screen and text size.
+            const bool compact = m_closeWindow->fontMetrics().horizontalAdvance(full) + 24 > available;
+            const QString caption = compact ? UiLanguage::text("关闭") : full;
+            if (m_closeWindow->text() != caption) {
+                m_closeWindow->setText(caption);
+                m_closeWindow->setAccessibleName(caption);
+                m_closeWindow->setAccessibleDescription(full);
+                AdaptiveUi::fitButton(m_closeWindow);
+            }
+        }
+    }
+    return QWidget::eventFilter(object, event);
 }
 
 void QuickDeck::paintEvent(QPaintEvent *)

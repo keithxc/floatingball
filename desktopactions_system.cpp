@@ -1,5 +1,6 @@
 #include "desktopactions.h"
 #include "desktopactions_helpers.h"
+#include "desktop_hardware_policy_p.h"
 #ifdef Q_OS_WIN
 #include "windowsnative.h"
 #endif
@@ -8,52 +9,29 @@
 #include <QStandardPaths>
 #include <utility>
 
-#ifdef Q_OS_LINUX
-#include <QDBusConnection>
-#include <QDBusMessage>
-#include <QDBusPendingCallWatcher>
-#include <limits>
-#endif
-
 namespace DesktopActions {
+namespace {
+struct TestAudioState {
+    int percent = 0;
+    bool muted = true;
+};
+
+TestAudioState &testAudioState()
+{
+    static TestAudioState state;
+    return state;
+}
+} // namespace
+
 #ifdef Q_OS_MACOS
 void macQueryVolume(std::function<void(int, bool, bool)> callback);
 void macSetVolume(int percent);
 void macToggleMute(std::function<void(int, bool, bool)> callback);
-void macQueryBrightness(std::function<void(int, bool)> callback);
-void macSetBrightness(int percent);
 #endif
 
 #ifdef Q_OS_LINUX
 namespace {
 using Detail::ProcessResult;
-
-QDBusMessage brightnessMessage(const QString &method)
-{
-    return QDBusMessage::createMethodCall(
-        QStringLiteral("org.kde.Solid.PowerManagement"),
-        QStringLiteral("/org/kde/Solid/PowerManagement/Actions/BrightnessControl"),
-        QStringLiteral("org.kde.Solid.PowerManagement.Actions.BrightnessControl"), method);
-}
-
-void brightnessCall(const QString &method, std::function<void(int, bool)> callback)
-{
-    if (!QCoreApplication::instance()) { callback(0, false); return; }
-    auto watcher = new QDBusPendingCallWatcher(
-        QDBusConnection::sessionBus().asyncCall(brightnessMessage(method), 300),
-        QCoreApplication::instance());
-    QObject::connect(watcher, &QDBusPendingCallWatcher::finished, watcher,
-                     [callback](QDBusPendingCallWatcher *done) {
-        const QDBusMessage reply = done->reply();
-        done->deleteLater();
-        bool valid = false;
-        qlonglong value = -1;
-        if (reply.type() == QDBusMessage::ReplyMessage && reply.arguments().size() == 1)
-            value = reply.arguments().first().toLongLong(&valid);
-        valid = valid && value >= 0 && value <= std::numeric_limits<int>::max();
-        callback(valid ? int(value) : 0, valid);
-    });
-}
 
 void linuxWriteVolume(int percent, Detail::MutationQueue::Done done)
 {
@@ -78,6 +56,11 @@ void linuxWriteVolume(int percent, Detail::MutationQueue::Done done)
 void queryVolume(std::function<void(int, bool, bool)> callback)
 {
     if (!callback) return;
+    if (Detail::isHardwareTestMode()) {
+        const auto &state = testAudioState();
+        callback(state.percent, state.muted, true);
+        return;
+    }
 #ifdef Q_OS_MACOS
     macQueryVolume(std::move(callback));
 #elif defined(Q_OS_WIN)
@@ -125,6 +108,12 @@ void queryVolume(std::function<void(int, bool, bool)> callback)
 void setVolume(int percent)
 {
     percent = qBound(0, percent, 100);
+    if (Detail::isHardwareTestMode()) {
+        auto &state = testAudioState();
+        state.percent = percent;
+        if (percent > 0) state.muted = false;
+        return;
+    }
 #ifdef Q_OS_MACOS
     macSetVolume(percent);
 #elif defined(Q_OS_WIN)
@@ -137,6 +126,12 @@ void setVolume(int percent)
 
 void toggleMute(std::function<void(int, bool, bool)> callback)
 {
+    if (Detail::isHardwareTestMode()) {
+        auto &state = testAudioState();
+        state.muted = !state.muted;
+        if (callback) callback(state.percent, state.muted, true);
+        return;
+    }
 #ifdef Q_OS_MACOS
     macToggleMute(std::move(callback));
 #elif defined(Q_OS_WIN)
@@ -164,49 +159,4 @@ void toggleMute(std::function<void(int, bool, bool)> callback)
 #endif
 }
 
-void queryBrightness(std::function<void(int, bool)> callback)
-{
-    if (!callback) return;
-#ifdef Q_OS_MACOS
-    macQueryBrightness(std::move(callback));
-#elif defined(Q_OS_LINUX)
-    brightnessCall(QStringLiteral("brightnessMax"), [callback](int max, bool valid) {
-        if (!valid || max <= 0) { callback(50, false); return; }
-        brightnessCall(QStringLiteral("brightness"), [max, callback](int current, bool ok) {
-            if (!ok || current > max) { callback(50, false); return; }
-            callback(qRound(current * 100.0 / max), true);
-        });
-    });
-#else
-    callback(50, false);
-#endif
-}
-
-void setBrightness(int percent)
-{
-    percent = qBound(0, percent, 100);
-#ifdef Q_OS_MACOS
-    macSetBrightness(percent);
-#elif defined(Q_OS_LINUX)
-    static QPointer<Detail::MutationQueue> queue;
-    if (!queue && QCoreApplication::instance()) queue = new Detail::MutationQueue(QCoreApplication::instance());
-    if (!queue) return;
-    queue->append([percent](Detail::MutationQueue::Done done) {
-        brightnessCall(QStringLiteral("brightnessMax"), [percent, done](int max, bool valid) {
-            if (!valid || max <= 0) { done(); return; }
-            auto msg = brightnessMessage(QStringLiteral("setBrightness"));
-            msg.setArguments({qRound(double(percent) * max / 100.0)});
-            auto watcher = new QDBusPendingCallWatcher(QDBusConnection::sessionBus().asyncCall(msg, 300),
-                                                      QCoreApplication::instance());
-            QObject::connect(watcher, &QDBusPendingCallWatcher::finished, watcher,
-                             [done](QDBusPendingCallWatcher *finished) {
-                finished->deleteLater();
-                done();
-            });
-        });
-    }, true);
-#else
-    Q_UNUSED(percent);
-#endif
-}
 } // namespace DesktopActions

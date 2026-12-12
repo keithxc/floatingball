@@ -1905,5 +1905,361 @@
       <source>请沿用原安装渠道：软件包管理器用户通过原软件包管理器更新；手动安装用户从发布页面下载新的 tarball。</source>
       <translation>請沿用原本的安裝管道：套件管理員使用者請透過原本的套件管理員更新；手動安裝的使用者請從版本頁面下載新的 tarball。</translation>
     </message>
+    <message>
+      <source>%1 台显示器 · 分别调节亮度</source>
+      <translation>%1 台顯示器 · 個別調整亮度</translation>
+    </message>
+    <message>
+      <source>%1 屏 ›</source>
+      <translation>%1 螢幕 ›</translation>
+    </message>
+    <message>
+      <source>%1亮度</source>
+      <translation>%1亮度</translation>
+    </message>
+    <message>
+      <source>Tailscale</source>
+      <translation>Tailscale</translation>
+    </message>
+    <message>
+      <source>Tailscale 命令失败，请在客户端检查状态、登录和出口节点权限。</source>
+      <translation>Tailscale 指令失敗，請在用戶端檢查狀態、登入情形及出口節點權限。</translation>
+    </message>
+    <message>
+      <source>Tailscale 命令超时，请检查后台服务后重试。</source>
+      <translation>Tailscale 指令逾時，請檢查背景服務後再試一次。</translation>
+    </message>
+    <message>
+      <source>Tailscale 尚未登录，请打开客户端登录后重试。</source>
+      <translation>Tailscale 尚未登入，請開啟用戶端登入後再試一次。</translation>
+    </message>
+    <message>
+      <source>Tailscale 报告错误，请检查客户端或后台服务后重试。</source>
+      <translation>Tailscale 回報錯誤，請檢查用戶端或背景服務後再試一次。</translation>
+    </message>
+    <message>
+      <source>Tailscale 权限不足，请在客户端授权当前用户后重试。</source>
+      <translation>Tailscale 權限不足，請在用戶端授權目前使用者後再試一次。</translation>
+    </message>
+    <message>
+      <source>Tailscale 状态不受支持，请检查客户端或重新登录。</source>
+      <translation>不支援此 Tailscale 狀態，請檢查用戶端或重新登入。</translation>
+    </message>
+    <message>
+      <source>Tailscale 状态格式无效，请重试或更新 Tailscale。</source>
+      <translation>Tailscale 狀態格式無效，請再試一次或更新 Tailscale。</translation>
+    </message>
+    <message>
+      <source>Tailscale 状态缺少 BackendState，请检查客户端版本。</source>
+      <translation>Tailscale 狀態缺少 BackendState，請檢查用戶端版本。</translation>
+    </message>
+    <message>
+      <source>Tailscale 状态过大，请在终端检查 tailscale status --json。</source>
+      <translation>Tailscale 狀態資料過大，請在終端機執行 tailscale status --json 檢查。</translation>
+    </message>
+    <message>
+      <source>Tailscale 输出过大，请在终端检查客户端状态。</source>
+      <translation>Tailscale 輸出資料過大，請在終端機檢查用戶端狀態。</translation>
+    </message>
+    <message>
+      <source>上下拖动或滚轮调节此显示器的亮度</source>
+      <translation>上下拖曳或使用滾輪調整此顯示器亮度</translation>
+    </message>
+    <message>
+      <source>不可用</source>
+      <translation>無法使用</translation>
+    </message>
+    <message>
+      <source>主显示器</source>
+      <translation>主要顯示器</translation>
+    </message>
+    <message>
+      <source>使用方向键调节，Home 和 End 跳到两端；按 Enter 或空格查看所有显示器</source>
+      <translation>使用方向鍵調整，Home 和 End 跳至兩端；按 Enter 或空白鍵查看所有顯示器</translation>
+    </message>
+    <message>
+      <source>内置</source>
+      <translation>內建</translation>
+    </message>
+    <message>
+      <source>出口节点地址无效，请使用有效的 IP 地址或主机名。</source>
+      <translation>出口節點位址無效，請使用有效的 IP 位址或主機名稱。</translation>
+    </message>
+    <message>
+      <source>多显示器亮度</source>
+      <translation>多螢幕亮度</translation>
+    </message>
+    <message>
+      <source>尚未发现可用的显示器信息，请刷新重试</source>
+      <translation>尚未找到可用的顯示器資訊，請重新整理後再試一次</translation>
+    </message>
+    <message>
+      <source>打开 Tailscale 出口节点</source>
+      <translation>開啟 Tailscale 出口節點</translation>
+    </message>
+    <message>
+      <source>无法启动 Tailscale，请检查程序权限和客户端安装。</source>
+      <translation>無法啟動 Tailscale，請檢查程式權限及用戶端安裝狀態。</translation>
+    </message>
+    <message>
+      <source>无法连接 Tailscale 后台服务，请启动客户端后重试。</source>
+      <translation>無法連線至 Tailscale 背景服務，請啟動用戶端後再試一次。</translation>
+    </message>
+    <message>
+      <source>显示器</source>
+      <translation>顯示器</translation>
+    </message>
+    <message>
+      <source>显示器亮度</source>
+      <translation>顯示器亮度</translation>
+    </message>
+    <message>
+      <source>未找到 Tailscale，请安装客户端并确认命令行工具可用。</source>
+      <translation>找不到 Tailscale，請安裝用戶端並確認命令列工具可用。</translation>
+    </message>
+    <message>
+      <source>查看全部 %1 台显示器</source>
+      <translation>查看全部 %1 台顯示器</translation>
+    </message>
+    <message>
+      <source>查看所有显示器，分别调节亮度</source>
+      <translation>查看所有顯示器，個別調整亮度</translation>
+    </message>
+    <message>
+      <source>此显示器暂不支持亮度调节</source>
+      <translation>此顯示器目前不支援亮度調整</translation>
+    </message>
+    <message>
+      <source>每台显示器，独立调节</source>
+      <translation>每台顯示器，獨立調整</translation>
+    </message>
+    <message>
+      <source>测试模式已禁用真实 Tailscale 命令，请注入测试运行器。</source>
+      <translation>測試模式已停用實際 Tailscale 指令，請注入測試執行器。</translation>
+    </message>
+    <message>
+      <source>调节此显示器亮度 · 轻点太阳图标查看所有显示器</source>
+      <translation>調整此顯示器亮度 · 輕點太陽圖示查看所有顯示器</translation>
+    </message>
+    <message>
+      <source> · 当前出口</source>
+      <translation> · 目前出口</translation>
+    </message>
+    <message>
+      <source> · 离线</source>
+      <translation> · 離線</translation>
+    </message>
+    <message>
+      <source>IP 暂不可用</source>
+      <translation>目前無法取得 IP</translation>
+    </message>
+    <message>
+      <source>Tailscale IP · %1</source>
+      <translation>Tailscale IP · %1</translation>
+    </message>
+    <message>
+      <source>Tailscale · %1</source>
+      <translation>Tailscale · %1</translation>
+    </message>
+    <message>
+      <source>Tailscale 出口节点</source>
+      <translation>Tailscale 出口節點</translation>
+    </message>
+    <message>
+      <source>Tailscale 已停止。请在应用中连接后刷新。</source>
+      <translation>Tailscale 已停止。請在 App 中連線後重新整理。</translation>
+    </message>
+    <message>
+      <source>Tailscale 正在启动，请稍后刷新。</source>
+      <translation>Tailscale 正在啟動，請稍後重新整理。</translation>
+    </message>
+    <message>
+      <source>不使用出口节点，保留 Tailscale 设备连接</source>
+      <translation>不使用出口節點，保留 Tailscale 裝置連線</translation>
+    </message>
+    <message>
+      <source>不支持亮度调节</source>
+      <translation>不支援亮度調整</translation>
+    </message>
+    <message>
+      <source>位置未提供</source>
+      <translation>未提供位置</translation>
+    </message>
+    <message>
+      <source>使用出口节点时，允许同时访问本地网络。</source>
+      <translation>使用出口節點時，允許同時存取區域網路。</translation>
+    </message>
+    <message>
+      <source>允许访问局域网</source>
+      <translation>允許存取區域網路</translation>
+    </message>
+    <message>
+      <source>出口 · %1</source>
+      <translation>出口 · %1</translation>
+    </message>
+    <message>
+      <source>出口离线</source>
+      <translation>出口離線</translation>
+    </message>
+    <message>
+      <source>出口节点</source>
+      <translation>出口節點</translation>
+    </message>
+    <message>
+      <source>可调节亮度</source>
+      <translation>可調整亮度</translation>
+    </message>
+    <message>
+      <source>在线</source>
+      <translation>線上</translation>
+    </message>
+    <message>
+      <source>尚未安装 Tailscale。安装并登录后，请点击刷新。</source>
+      <translation>尚未安裝 Tailscale。安裝並登入後，請點選重新整理。</translation>
+    </message>
+    <message>
+      <source>尚未连接</source>
+      <translation>尚未連線</translation>
+    </message>
+    <message>
+      <source>左右拖动调节亮度，使用方向键微调</source>
+      <translation>左右拖曳調整亮度，使用方向鍵微調</translation>
+    </message>
+    <message>
+      <source>左右拖动调节当前显示器亮度</source>
+      <translation>左右拖曳調整目前顯示器亮度</translation>
+    </message>
+    <message>
+      <source>已停止</source>
+      <translation>已停止</translation>
+    </message>
+    <message>
+      <source>已连接 · 直连</source>
+      <translation>已連線 · 直連</translation>
+    </message>
+    <message>
+      <source>当前出口 · %1</source>
+      <translation>目前出口 · %1</translation>
+    </message>
+    <message>
+      <source>当前出口 · 直连</source>
+      <translation>目前出口 · 直連</translation>
+    </message>
+    <message>
+      <source>当前出口暂时离线，可选择其他在线节点或切回直连。</source>
+      <translation>目前出口暫時離線，可選擇其他線上節點或切回直連。</translation>
+    </message>
+    <message>
+      <source>当前显示器：%1</source>
+      <translation>目前顯示器：%1</translation>
+    </message>
+    <message>
+      <source>所属网络 · %1</source>
+      <translation>所屬網路 · %1</translation>
+    </message>
+    <message>
+      <source>显示器 %1</source>
+      <translation>顯示器 %1</translation>
+    </message>
+    <message>
+      <source>暂无</source>
+      <translation>暫無</translation>
+    </message>
+    <message>
+      <source>暂无可用出口节点。请在 Tailscale 中启用节点的出口功能后刷新。</source>
+      <translation>目前沒有可用的出口節點。請在 Tailscale 中啟用節點的出口功能後重新整理。</translation>
+    </message>
+    <message>
+      <source>暂时无法读取 Tailscale 状态，请稍后刷新。</source>
+      <translation>暫時無法讀取 Tailscale 狀態，請稍後重新整理。</translation>
+    </message>
+    <message>
+      <source>暂时无法读取局域网访问偏好，请刷新后重试。</source>
+      <translation>暫時無法讀取區域網路存取偏好設定，請重新整理後再試一次。</translation>
+    </message>
+    <message>
+      <source>暂时没有连接信息，请稍后刷新。</source>
+      <translation>暫時沒有連線資訊，請稍後重新整理。</translation>
+    </message>
+    <message>
+      <source>未安装</source>
+      <translation>未安裝</translation>
+    </message>
+    <message>
+      <source>未知出口</source>
+      <translation>未知出口</translation>
+    </message>
+    <message>
+      <source>未能更新连接，请刷新后重试。</source>
+      <translation>無法更新連線，請重新整理後再試一次。</translation>
+    </message>
+    <message>
+      <source>本机 · %1</source>
+      <translation>本機 · %1</translation>
+    </message>
+    <message>
+      <source>本机信息暂不可用</source>
+      <translation>目前無法取得本機資訊</translation>
+    </message>
+    <message>
+      <source>正在启动</source>
+      <translation>正在啟動</translation>
+    </message>
+    <message>
+      <source>正在更新连接，请稍候…</source>
+      <translation>正在更新連線，請稍候…</translation>
+    </message>
+    <message>
+      <source>正在读取 Tailscale 状态…</source>
+      <translation>正在讀取 Tailscale 狀態…</translation>
+    </message>
+    <message>
+      <source>正在读取…</source>
+      <translation>正在讀取…</translation>
+    </message>
+    <message>
+      <source>此显示器不支持亮度调节</source>
+      <translation>此顯示器不支援亮度調整</translation>
+    </message>
+    <message>
+      <source>状态不可用</source>
+      <translation>無法取得狀態</translation>
+    </message>
+    <message>
+      <source>直连，不使用出口节点</source>
+      <translation>直連，不使用出口節點</translation>
+    </message>
+    <message>
+      <source>离线，仅供查看</source>
+      <translation>離線，僅供檢視</translation>
+    </message>
+    <message>
+      <source>请先在 Tailscale 中登录，再刷新此页。</source>
+      <translation>請先在 Tailscale 中登入，再重新整理此頁。</translation>
+    </message>
+    <message>
+      <source>连接 Tailscale 后，可在这里查看出口节点。</source>
+      <translation>連線至 Tailscale 後，即可在這裡查看出口節點。</translation>
+    </message>
+    <message>
+      <source>选择亮度显示器</source>
+      <translation>選擇要調整亮度的顯示器</translation>
+    </message>
+    <message>
+      <source>选择要调节的显示器，不支持亮度调节的显示器也会列出</source>
+      <translation>選擇要調整的顯示器，不支援亮度調整的顯示器也會列出</translation>
+    </message>
+    <message>
+      <source>需要登录</source>
+      <translation>需要登入</translation>
+    </message>
+    <message>
+      <source>已连接 · 出口：%1</source>
+      <translation>已連線 · 出口：%1</translation>
+    </message>
+    <message>
+      <source>直连（不使用出口节点）</source>
+      <translation>直連（不使用出口節點）</translation>
+    </message>
   </context>
 </TS>

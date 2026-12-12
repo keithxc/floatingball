@@ -1,5 +1,7 @@
 #pragma once
 
+#include "display_brightness.h"
+
 #include <QPoint>
 #include <QString>
 #include <QStringList>
@@ -61,7 +63,7 @@ void queryVolume(std::function<void(int percent, bool muted, bool supported)> ca
 void setVolume(int percent);
 void toggleMute(std::function<void(int percent, bool muted, bool supported)> callback);
 
-// Screen brightness (non-blocking query/update, supported on laptops / KDE PowerManagement)
+// Legacy brightness selects the primary controllable display, else the first.
 void queryBrightness(std::function<void(int percent, bool supported)> callback);
 void setBrightness(int percent);
 

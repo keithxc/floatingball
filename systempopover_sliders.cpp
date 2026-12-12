@@ -1,6 +1,7 @@
 #include "systempopover.h"
 #include "uilanguage.h"
 #include "systempopover_widgets.h"
+#include "systempopover_displays.h"
 #include "desktopactions.h"
 #include "systemstatus.h"
 #include <QGuiApplication>
@@ -19,13 +20,38 @@ QHBoxLayout *SystemPopover::buildHomeSliders(QWidget *page)
 
     m_brightnessSlider = new CapsuleSlider(
         FloatingIcons::Sun, QColor(232, 238, 248), QColor("#fde68a"), page);
+    m_brightnessSlider->setObjectName(QStringLiteral("homeBrightnessSlider"));
     m_brightnessSlider->setAccessibleName(UiLanguage::text("亮度"));
     m_brightnessSlider->setAccessibleDescription(UiLanguage::text("使用方向键调节，Home 和 End 跳到两端"));
     m_brightnessSlider->setToolTip(UiLanguage::text("上下拖动或滚轮调节显示器亮度"));
-    m_brightnessSlider->setRange(1, 100);
+    m_brightnessSlider->setRange(0, 100);
     m_brightnessSlider->setValue(70);
     m_brightnessSlider->setBadgeText(QStringLiteral("70%"));
-    slidersRow->addWidget(m_brightnessSlider, 1);
+    auto *brightnessHost = new QWidget(page);
+    brightnessHost->setMinimumWidth(0);
+    auto *brightnessColumn = new QVBoxLayout(brightnessHost);
+    brightnessColumn->setContentsMargins(0, 0, 0, 0);
+    brightnessColumn->setSpacing(3);
+    brightnessColumn->addWidget(m_brightnessSlider, 1);
+    auto *displayEntry = new QToolButton(brightnessHost);
+    displayEntry->setObjectName(QStringLiteral("homeDisplaysEntry"));
+    displayEntry->setIcon(FloatingIcons::make(FloatingIcons::Desktop, QColor("#d5e0ee"), 14));
+    displayEntry->setIconSize(QSize(14, 14));
+    displayEntry->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+    displayEntry->setToolTip(UiLanguage::text("查看所有显示器，分别调节亮度"));
+    displayEntry->setFocusPolicy(Qt::StrongFocus);
+    displayEntry->setProperty("panelKeyboardControl", true);
+    displayEntry->setProperty("panelKeyboardRole", QStringLiteral("button"));
+    displayEntry->setCursor(Qt::PointingHandCursor);
+    displayEntry->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Minimum);
+    displayEntry->setStyleSheet(QStringLiteral(
+        "QToolButton#homeDisplaysEntry { color:#cbd5e1; background:transparent;"
+        "border:none; border-radius:7px; padding:2px 3px; }"
+        "QToolButton#homeDisplaysEntry:hover, QToolButton#homeDisplaysEntry:focus {"
+        "color:#fde68a; background:rgba(253,230,138,20); }"));
+    displayEntry->hide();
+    brightnessColumn->addWidget(displayEntry, 0, Qt::AlignHCenter);
+    slidersRow->addWidget(brightnessHost, 1);
 
     // Fallback stacked Bento quick-tiles when no hardware brightness control exists
     // (e.g. Mac mini / external HDMI monitor) so Volume keeps its sleek slender capsule shape!
@@ -62,21 +88,18 @@ QHBoxLayout *SystemPopover::buildHomeSliders(QWidget *page)
     m_desktopQuickCol->hide();
     slidersRow->addWidget(m_desktopQuickCol, 1);
 
-    m_brightnessDebounce = new QTimer(this);
-    m_brightnessDebounce->setSingleShot(true);
-    m_brightnessDebounce->setInterval(75);
-    m_brightnessSlider->onValueChanged = [this](int val) {
-        m_brightnessSlider->setBadgeText(QStringLiteral("%1%").arg(val));
-        if (m_monitor) m_monitor->updateBrightness(val, true);
-        emit brightnessStateChanged(val);
-        m_brightnessDebounce->start();
+    m_displayBrightness = new DisplayBrightnessState(this);
+    m_displayBrightness->onOpenPage = [this] { showPage(PageDisplay); };
+    m_displayBrightness->onTelemetry = [this](int percent, bool available) {
+        QPointer<SystemPopover> self(this);
+        if (m_monitor) m_monitor->updateBrightness(percent, available);
+        if (self && available) emit self->brightnessStateChanged(percent);
     };
-    connect(m_brightnessDebounce, &QTimer::timeout, this, [this] {
-        DesktopActions::setBrightness(m_brightnessSlider->value());
-    });
+    m_displayBrightness->attachHome(m_brightnessSlider, m_desktopQuickCol, displayEntry);
 
     m_volumeSlider = new CapsuleSlider(
         FloatingIcons::Volume, QColor(124, 200, 255), QColor("#bae6fd"), page);
+    m_volumeSlider->setObjectName(QStringLiteral("homeVolumeSlider"));
     m_volumeSlider->setAccessibleName(UiLanguage::text("音量"));
     m_volumeSlider->setAccessibleDescription(UiLanguage::text("使用方向键调节音量，按 Enter 或空格切换静音"));
     m_volumeSlider->setToolTip(UiLanguage::text("上下拖动调节音量 · 轻点底部图标或右键切换静音"));
@@ -128,7 +151,9 @@ void SystemPopover::applyAudioVisuals(int percent, bool muted, bool supported)
 
 void SystemPopover::syncVolume()
 {
-    if (QGuiApplication::platformName() == QLatin1String("offscreen")) return;
+    // Injected display fixtures also opt into the offscreen in-memory audio backend.
+    if (QGuiApplication::platformName() == QLatin1String("offscreen") &&
+        !DesktopActions::hasDisplayBrightnessBackendForTesting()) return;
     QPointer<SystemPopover> self(this);
     DesktopActions::queryVolume([self](int vol, bool muted, bool ok) {
         if (!self) return;
@@ -137,19 +162,12 @@ void SystemPopover::syncVolume()
     });
 }
 
+bool SystemPopover::hasPendingBrightnessWrites() const
+{
+    return m_displayBrightness && m_displayBrightness->hasPendingBrightnessWrites();
+}
+
 void SystemPopover::syncBrightness()
 {
-    if (QGuiApplication::platformName() == QLatin1String("offscreen")) return;
-    QPointer<SystemPopover> self(this);
-    DesktopActions::queryBrightness([self](int pct, bool ok) {
-        if (!self || !self->m_brightnessSlider) return;
-        self->m_brightnessSlider->setVisible(ok);
-        if (self->m_desktopQuickCol) self->m_desktopQuickCol->setVisible(!ok);
-        if (ok) {
-            const int clamped = qBound(1, pct, 100);
-            self->m_brightnessSlider->setValue(clamped);
-            self->m_brightnessSlider->setBadgeText(QStringLiteral("%1%").arg(clamped));
-            emit self->brightnessStateChanged(clamped);
-        }
-    });
+    if (m_displayBrightness) m_displayBrightness->refresh();
 }

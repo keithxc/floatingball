@@ -39,7 +39,7 @@ QString catalogName(const QLocale &locale)
             || locale.territory() == QLocale::HongKong
             || locale.territory() == QLocale::Macau)
             return QStringLiteral("zh_TW");
-        return {}; // Simplified Chinese is the source language.
+        return QStringLiteral("zh_CN");
     case QLocale::German: return QStringLiteral("de");
     case QLocale::Japanese: return QStringLiteral("ja");
     case QLocale::Korean: return QStringLiteral("ko");
@@ -71,17 +71,15 @@ bool install(const QLocale &locale)
     const QString name = catalogName(locale);
     QLocale effectiveLocale = locale;
     if (locale.language() == QLocale::Chinese)
-        effectiveLocale = QLocale(name.isEmpty() ? QStringLiteral("zh_CN")
-                                                : QStringLiteral("zh_TW"));
+        effectiveLocale = QLocale(name);
     else if (locale.language() != QLocale::English && name == QStringLiteral("en"))
         effectiveLocale = QLocale(QLocale::English);
     QLocale::setDefault(effectiveLocale);
 
     initializeUiCatalogs();
     QCoreApplication::removeTranslator(&context->translator);
-    // Source Chinese needs no translator. A later load() replaces any previous
-    // catalog; it stays detached from the application until loading succeeds.
-    if (name.isEmpty()) return true;
+    // All six locales, including source Chinese, load an embedded catalog. A
+    // later load() replaces the previous catalog before it is reinstalled.
     if (!context->translator.load(QStringLiteral(":/i18n/floatingball_%1.qm").arg(name)))
         return false;
     return QCoreApplication::installTranslator(&context->translator);

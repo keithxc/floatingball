@@ -51,15 +51,19 @@ set(FLOATINGBALL_CORE_SOURCES
     clipboardreader.cpp
     clipboardreader_worker.cpp
     foregroundaction.cpp
+    display_brightness.cpp display_brightness.h
+    relative_slider_horizontal.cpp relative_slider_horizontal.h
     clipboardbubble.h
     quickdeck.cpp
     quickdeck.h
+    quickdeck_displays.cpp
     quickdeckmacros.cpp
     systempopover.cpp
     systempopover_accessibility.cpp
     systempopover.h
     systempopover_bluetooth.cpp
     systempopover_cellular.cpp
+    systempopover_displays.cpp
     systempopover_home.cpp
     systempopover_hotspot.cpp
     systempopover_hotspot_actions.cpp
@@ -70,10 +74,13 @@ set(FLOATINGBALL_CORE_SOURCES
     systempopover_power.cpp
     systempopover_proxy.cpp
     systempopover_sliders.cpp
+    systempopover_tailscale.cpp
     systempopover_ui.cpp
     systempopover_widgets.cpp
     systempopover_wifi.cpp
     systempopover_wifi_actions.cpp
+    tailscale_logic.cpp tailscale_logic.h
+    tailscale_service.cpp tailscale_service.h
     applauncher.cpp
     applauncher_keyboard.cpp
     applauncher.h
@@ -101,7 +108,8 @@ target_sources(floatingball-core PRIVATE
 set_source_files_properties(release_update_checker.cpp PROPERTIES
     COMPILE_DEFINITIONS "FLOATINGBALL_VERSION=\"${PROJECT_VERSION}\"")
 qt_add_lrelease(TS_FILES
-    translations/floatingball_en.ts translations/floatingball_zh_TW.ts
+    translations/floatingball_en.ts translations/floatingball_zh_CN.ts
+    translations/floatingball_zh_TW.ts
     translations/floatingball_ja.ts translations/floatingball_ko.ts
     translations/floatingball_de.ts
     QM_FILES_OUTPUT_VARIABLE ui_qm_files)
@@ -150,6 +158,7 @@ if(APPLE AND NOT IOS)
         panelbackdrop_mac.mm
         desktopactions_mac.mm
         foregroundaction_mac.mm
+        display_brightness_mac.mm
     )
     target_link_libraries(floatingball-core PUBLIC
         "-framework AppKit"
@@ -176,6 +185,7 @@ if(UNIX AND NOT APPLE)
         systemstatus_linux_metrics.cpp
         systemstatus_linux_services.cpp
         systemstatus_linux_tray.cpp
+        display_brightness_linux.cpp
     )
     find_package(Qt6 REQUIRED COMPONENTS DBus)
     target_link_libraries(floatingball-core PUBLIC Qt6::DBus)
@@ -214,8 +224,10 @@ if(WIN32)
     target_sources(floatingball-core PRIVATE
         windowsaudio.cpp windowsinput.cpp
         windowssurface.cpp windowssurface_qt.cpp
+        display_brightness_win.cpp display_brightness_win_wmi.cpp
     )
-    target_link_libraries(floatingball-core PUBLIC shell32 ole32 uuid user32 gdi32 comctl32)
+    target_link_libraries(floatingball-core PUBLIC shell32 ole32 uuid user32 gdi32 comctl32
+        dxva2 wbemuuid oleaut32)
 endif()
 target_link_libraries(FloatingBall PRIVATE floatingball-core)
 
@@ -262,6 +274,19 @@ if(FLOATINGBALL_BUILD_TESTS)
         set_tests_properties(${name} PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen" TIMEOUT 45)
     endfunction()
 
+    floatingball_add_check(tailscale tests/tailscale-test.cpp)
+    floatingball_add_check(tailscale-ui tests/tailscale-ui-test.cpp "${CMAKE_CURRENT_BINARY_DIR}")
+    floatingball_add_check(display-brightness tests/display-brightness-test.cpp)
+    floatingball_add_check(relative-slider tests/relative-slider-test.cpp)
+    floatingball_add_check(display-ui tests/display-ui-test.cpp "${CMAKE_CURRENT_BINARY_DIR}")
+    floatingball_add_check(wave16-visual tests/wave16-visual-test.cpp
+        "${CMAKE_CURRENT_BINARY_DIR}")
+    target_sources(floatingball-wave16-visual-test PRIVATE tests/adaptive-ui-audit.cpp)
+    set_tests_properties(wave16-visual PROPERTIES TIMEOUT 300)
+    find_package(Python3 REQUIRED COMPONENTS Interpreter)
+    add_test(NAME wave16-i18n COMMAND "${Python3_EXECUTABLE}" -B
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/wave16-i18n.py")
+
     add_executable(floatingball-release-update-core-test tests/release-update-core-test.cpp)
     set_target_properties(floatingball-release-update-core-test PROPERTIES AUTOMOC OFF AUTOUIC OFF AUTORCC OFF)
     target_link_libraries(floatingball-release-update-core-test PRIVATE floatingball-release)
@@ -284,6 +309,10 @@ if(FLOATINGBALL_BUILD_TESTS)
     set_tests_properties(adaptive-ui-zero-clip PROPERTIES TIMEOUT 420
         ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_SCALE_FACTOR=1")
     foreach(scale IN ITEMS 1.5 2)
+        add_test(NAME wave16-visual-dpr-${scale}
+            COMMAND floatingball-wave16-visual-test "${CMAKE_CURRENT_BINARY_DIR}")
+        set_tests_properties(wave16-visual-dpr-${scale} PROPERTIES TIMEOUT 300
+            ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_SCALE_FACTOR=${scale}")
         add_test(NAME adaptive-ui-zero-clip-dpr-${scale}
             COMMAND floatingball-adaptive-ui-zero-clip-test "${adaptive_test_dir}" --dpi ${scale})
         set_tests_properties(adaptive-ui-zero-clip-dpr-${scale} PROPERTIES TIMEOUT 420
@@ -312,7 +341,6 @@ if(FLOATINGBALL_BUILD_TESTS)
         set_tests_properties(mixed-dpi-${suite} PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen" TIMEOUT 45)
     endforeach()
     if(UNIX)
-        find_package(Python3 REQUIRED COMPONENTS Interpreter)
         add_test(NAME package-security COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_package_security.py")
         set_tests_properties(package-security PROPERTIES ENVIRONMENT "FLOATINGBALL_SECURITY_TEST_TMPDIR=${CMAKE_CURRENT_BINARY_DIR}")
     endif()
@@ -345,6 +373,7 @@ if(FLOATINGBALL_BUILD_TESTS)
     set_tests_properties(telemetry-orb-workflow PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 
     if(APPLE AND NOT IOS)
+        floatingball_add_check(display-mac-protocol tests/display-mac-protocol-test.mm)
         floatingball_add_check(native-status tests/native-status-test.mm)
         set_property(TEST native-status APPEND PROPERTY ENVIRONMENT "NATIVE_STATUS_TEST_TMP_ROOT=${CMAKE_CURRENT_BINARY_DIR}")
         add_executable(floatingball-macos-parity-test
@@ -361,4 +390,10 @@ if(FLOATINGBALL_BUILD_TESTS)
             MACOSX_BUNDLE_GUI_IDENTIFIER "dev.floatingball.BackdropCheck"
         )
     endif()
+
+    # Cover every registered CTest, including platform checks and DPR variants,
+    # without replacing their existing offscreen or scratch-path settings.
+    get_property(floatingball_all_tests DIRECTORY PROPERTY TESTS)
+    set_property(TEST ${floatingball_all_tests} APPEND PROPERTY ENVIRONMENT
+        "FLOATINGBALL_TEST_NO_HARDWARE=1")
 endif()

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "uiicons.h"
+#include "relative_slider_logic.h"
 
 #include <QColor>
 #include <QWidget>
@@ -30,6 +31,7 @@ public:
     std::function<void()> onIconTapped;
 
 protected:
+    bool event(QEvent *event) override;
     void changeEvent(QEvent *event) override;
     void paintEvent(QPaintEvent *) override;
     void mousePressEvent(QMouseEvent *e) override;
@@ -39,16 +41,15 @@ protected:
     void keyPressEvent(QKeyEvent *e) override;
 
 private:
-    void updateFromY(qreal y);
+    RelativeSliderLogic::Mapping sliderMapping() const;
     void updateBadgeMinimum();
     int m_min = 0;
     int m_max = 100;
     int m_value = 50;
     bool m_muted = false;
     bool m_dragging = false;
-    bool m_moved = false;
     bool m_pressedIconZone = false;
-    QPointF m_pressPos;
+    RelativeSliderLogic m_gesture;
     FloatingIcons::Icon m_icon;
     QColor m_fillColor;
     QColor m_emptyIconColor;

@@ -19,6 +19,7 @@
 #include <QToolButton>
 #include <QToolTip>
 #include <QTextDocument>
+#include <QTextLayout>
 #include <QVariant>
 #include <algorithm>
 #include <cmath>
@@ -73,6 +74,63 @@ class LabelDocument final : public QTextDocument
 protected:
     QVariant loadResource(int, const QUrl &) override { return {}; }
 };
+
+int labelTextHeight(QLabel *label, qreal width)
+{
+    const QFontMetricsF fm(label->font(), label);
+    const bool rich = label->textFormat() == Qt::RichText
+        || (label->textFormat() == Qt::AutoText && Qt::mightBeRichText(label->text()));
+    if (rich) {
+        LabelDocument document;
+        document.setResourceProvider([](const QUrl &) { return QVariant(); });
+        document.documentLayout()->setPaintDevice(label);
+        document.setDefaultFont(label->font());
+        document.setDocumentMargin(0);
+        QTextOption option;
+        option.setWrapMode(label->wordWrap() ? QTextOption::WordWrap : QTextOption::NoWrap);
+        option.setTextDirection(label->layoutDirection());
+        document.setDefaultTextOption(option);
+        document.setHtml(label->text());
+        document.setTextWidth(width);
+        return rounded(document.size().height(), label);
+    }
+    QString text = label->text();
+    if (label->buddy()) {
+        text.replace(QStringLiteral("&&"), QChar(0xe000));
+        text.remove(QLatin1Char('&'));
+        text.replace(QChar(0xe000), QLatin1Char('&'));
+    }
+    text.replace(QLatin1Char('\r'), QLatin1Char(' '));
+    text.replace(QLatin1Char('\t'), QLatin1Char(' '));
+    text.replace(QLatin1Char('\n'), QChar::LineSeparator);
+    QTextLayout layout(text, label->font(), label);
+    QTextOption option;
+    option.setWrapMode(label->wordWrap() ? QTextOption::WordWrap : QTextOption::NoWrap);
+    option.setTextDirection(label->layoutDirection());
+    layout.setTextOption(option);
+    qreal height = -fm.leading(), top = 0, bottom = 0;
+    layout.beginLayout();
+    while (true) {
+        QTextLine line = layout.createLine();
+        if (!line.isValid()) break;
+        line.setLineWidth(width);
+        // drawText ceils each line's top, but keeps its shaped ascent/descent
+        // fractional. A sample run or QTextLine::height() can miss half a DIP.
+        const qreal lineTop = std::ceil(height + fm.leading());
+        line.setPosition(QPointF(0, lineTop));
+        QString run = text.mid(line.textStart(), line.textLength());
+        run.remove(QChar::LineSeparator);
+        const QRectF ink = fm.tightBoundingRect(run);
+        const qreal baseline = lineTop + line.ascent();
+        top = std::min(top, baseline + std::min(-line.ascent(), ink.top()));
+        bottom = std::max(bottom, baseline + std::max(line.descent(), ink.bottom()));
+        height = baseline + line.descent();
+    }
+    layout.endLayout();
+    const int flags = label->wordWrap() ? Qt::TextWordWrap : 0;
+    const QRectF bounds = fm.boundingRect(QRectF(0, 0, width, QWIDGETSIZE_MAX), flags, text);
+    return rounded(std::max(bounds.height(), bottom - top), label);
+}
 
 qreal wrapTextWidth(QLabel *label)
 {
@@ -220,7 +278,7 @@ public:
                 || (int(combo->isEditable()) | (int(combo->hasFrame()) << 1)) != lastMode
                 || combo->modelColumn() != lastColumn || combo->rootModelIndex() != lastRoot;
         auto *label = static_cast<QLabel *>(w);
-        return label->text() != lastText || (kind == Data && w->size() != lastSize)
+        return label->text() != lastText || w->size() != lastSize
             || label->contentsMargins() != lastMargins || label->margin() != lastMargin
             || label->indent() != lastIndent
             || (kind == Wrap && (label->alignment() != lastAlignment
@@ -329,8 +387,7 @@ public:
             if (label->text() != rendered) label->setText(rendered);
             if (label->toolTip() != full) label->setToolTip(full);
             if (label->accessibleName() != full) label->setAccessibleName(full);
-            const QRectF lineBox = fm.boundingRect(QRectF(), Qt::TextSingleLine, rendered);
-            const int lineHeight = std::max(textHeight(fm, label), rounded(lineBox.height(), label));
+            const int lineHeight = std::max(textHeight(fm, label), labelTextHeight(label, width));
             applyMinimum(QSize(0, lineHeight + 2 * label->margin()
                 + label->contentsMargins().top() + label->contentsMargins().bottom()));
         }
@@ -355,10 +412,13 @@ public:
                                   std::max(1, preferredLines) * textHeight(fm, label) + verticalInset);
             if (label->property("adaptiveUiPreferredSize").toSize() != preferred)
                 label->setProperty("adaptiveUiPreferredSize", preferred);
-            // QLabel owns native painting, interaction and height-for-width. Never
-            // pin a resize-dependent wrapped height into its minimum constraints.
+            // QLabel's integer height-for-width can round down the final shaped
+            // line. Recompute at the current width (including after widening),
+            // rather than adding padding to every line or retaining a tall floor.
+            const int height = std::max(textHeight(fm, label),
+                labelTextHeight(label, std::max(1, label->width() - inset)));
             applyMinimum(QSize(std::max(1, rounded(wrapTextWidth(label), label))
-                               + inset, textHeight(fm, label) + verticalInset));
+                               + inset, height + verticalInset));
         }
         if (auto *label = qobject_cast<QLabel *>(w)) {
             lastText = label->text();

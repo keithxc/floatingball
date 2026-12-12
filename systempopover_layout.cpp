@@ -130,7 +130,7 @@ void SystemPopover::initializeLayout()
     hdrLayout->setSpacing(4);
     auto *hdrRow = new QHBoxLayout;
     hdrRow->setContentsMargins(0, 0, 0, 0);
-    hdrRow->setSpacing(4);
+    hdrRow->setSpacing(3);
     hdrLayout->addLayout(hdrRow);
 
     m_backBtn = new QToolButton(header);
@@ -206,7 +206,7 @@ void SystemPopover::initializeLayout()
 
     loadHotspotPrefs();
 
-    // ---- Stacked Pages (0 = Home, 1 = Wi-Fi, 2 = Hotspot, 3 = Bluetooth, 4 = Mihomo, 5 = 4G, 6 = Notifications) ----
+    // ---- Stacked Pages (Home through Tailscale, matching the public Page enum) ----
     m_stack = new QStackedWidget(card);
     m_stack->setMinimumSize(0, 0);
     m_stack->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Ignored);
@@ -217,5 +217,7 @@ void SystemPopover::initializeLayout()
     m_stack->addWidget(scrollablePage(buildMihomoPage(m_stack)));
     m_stack->addWidget(scrollablePage(buildCellularPage(m_stack)));
     m_stack->addWidget(scrollablePage(buildNotificationsPage(m_stack)));
+    m_stack->addWidget(scrollablePage(buildDisplayPage(m_stack)));
+    m_stack->addWidget(scrollablePage(buildTailscalePage(m_stack)));
     root->addWidget(m_stack, 1);
 }

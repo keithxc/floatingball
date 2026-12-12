@@ -87,7 +87,7 @@ QWidget *SystemPopover::buildHomePage(QWidget *parent)
     auto *upper = new BentoLayout();
     upper->setSpacing(10);
 
-    // Left Bento Card: Wi-Fi / 4G (when present) / Hotspot / Bluetooth / Mihomo
+    // Left Bento Card: connectivity shortcuts, including the Tailscale detail page.
     auto *connCard = new QWidget(page);
     connCard->setObjectName(QStringLiteral("bentoGroup"));
     auto *connCol = new QVBoxLayout(connCard);
@@ -198,6 +198,20 @@ QWidget *SystemPopover::buildHomePage(QWidget *parent)
                                        setMihomoMode(next);
                                    },
                                    [this] { showPage(PageMihomo); }));
+    auto *tsRow = makeConnRow(UiLanguage::text("Tailscale"), UiLanguage::text("检测中…"),
+                              FloatingIcons::Globe, QColor(255, 255, 255, 28),
+                              &m_homeTsBadge, &m_homeTsSub,
+                              UiLanguage::text("打开 Tailscale 出口节点"),
+                              [this] { showPage(PageTailscale); },
+                              [this] { showPage(PageTailscale); });
+    tsRow->setObjectName(QStringLiteral("tailscaleHomeRow"));
+    m_homeTsBadge->setObjectName(QStringLiteral("tailscaleHomeBadge"));
+    m_homeTsBadge->setAccessibleName(UiLanguage::text("打开 Tailscale 出口节点"));
+    m_homeTsSub->setObjectName(QStringLiteral("tailscaleHomeSummary"));
+    m_homeTsSub->setProperty("systemPopoverDataLabel", true);
+    AdaptiveUi::configureElidedDataLabel(m_homeTsSub, UiLanguage::text("检测中…"));
+    m_homeTsSub->parentWidget()->setAccessibleName(UiLanguage::text("打开 Tailscale 出口节点"));
+    connCol->addWidget(tsRow);
     upper->addWidget(connCard);
 
     // Right Bento Column: DND wide pill on top + two slender iOS-style vertical sliders below

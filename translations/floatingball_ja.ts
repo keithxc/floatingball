@@ -1905,5 +1905,361 @@
       <source>请沿用原安装渠道：软件包管理器用户通过原软件包管理器更新；手动安装用户从发布页面下载新的 tarball。</source>
       <translation>元のインストール方法で更新してください。パッケージマネージャーは元のものを使い、手動でインストールした場合はリリースページから新しい tarball をダウンロードしてください。</translation>
     </message>
+    <message>
+      <source>%1 台显示器 · 分别调节亮度</source>
+      <translation>ディスプレイ %1 台 · 明るさを個別に調整</translation>
+    </message>
+    <message>
+      <source>%1 屏 ›</source>
+      <translation>%1 画面 ›</translation>
+    </message>
+    <message>
+      <source>%1亮度</source>
+      <translation>%1の明るさ</translation>
+    </message>
+    <message>
+      <source>Tailscale</source>
+      <translation>Tailscale</translation>
+    </message>
+    <message>
+      <source>Tailscale 命令失败，请在客户端检查状态、登录和出口节点权限。</source>
+      <translation>Tailscale コマンドに失敗しました。クライアントで状態、ログイン、出口ノードの権限を確認してください。</translation>
+    </message>
+    <message>
+      <source>Tailscale 命令超时，请检查后台服务后重试。</source>
+      <translation>Tailscale コマンドがタイムアウトしました。バックグラウンドサービスを確認して、もう一度お試しください。</translation>
+    </message>
+    <message>
+      <source>Tailscale 尚未登录，请打开客户端登录后重试。</source>
+      <translation>Tailscale にログインしていません。クライアントを開いてログインし、もう一度お試しください。</translation>
+    </message>
+    <message>
+      <source>Tailscale 报告错误，请检查客户端或后台服务后重试。</source>
+      <translation>Tailscale がエラーを報告しました。クライアントまたはバックグラウンドサービスを確認して、もう一度お試しください。</translation>
+    </message>
+    <message>
+      <source>Tailscale 权限不足，请在客户端授权当前用户后重试。</source>
+      <translation>Tailscale の権限がありません。クライアントで現在のユーザーを承認して、もう一度お試しください。</translation>
+    </message>
+    <message>
+      <source>Tailscale 状态不受支持，请检查客户端或重新登录。</source>
+      <translation>未対応の Tailscale 状態です。クライアントを確認するか、再度ログインしてください。</translation>
+    </message>
+    <message>
+      <source>Tailscale 状态格式无效，请重试或更新 Tailscale。</source>
+      <translation>Tailscale の状態データの形式が無効です。再試行するか、Tailscale を更新してください。</translation>
+    </message>
+    <message>
+      <source>Tailscale 状态缺少 BackendState，请检查客户端版本。</source>
+      <translation>Tailscale の状態データに BackendState がありません。クライアントのバージョンを確認してください。</translation>
+    </message>
+    <message>
+      <source>Tailscale 状态过大，请在终端检查 tailscale status --json。</source>
+      <translation>Tailscale の状態データが大きすぎます。ターミナルで tailscale status --json を実行して確認してください。</translation>
+    </message>
+    <message>
+      <source>Tailscale 输出过大，请在终端检查客户端状态。</source>
+      <translation>Tailscale の出力が大きすぎます。ターミナルでクライアントの状態を確認してください。</translation>
+    </message>
+    <message>
+      <source>上下拖动或滚轮调节此显示器的亮度</source>
+      <translation>上下にドラッグするか、ホイールでこのディスプレイの明るさを調整</translation>
+    </message>
+    <message>
+      <source>不可用</source>
+      <translation>利用不可</translation>
+    </message>
+    <message>
+      <source>主显示器</source>
+      <translation>メインディスプレイ</translation>
+    </message>
+    <message>
+      <source>使用方向键调节，Home 和 End 跳到两端；按 Enter 或空格查看所有显示器</source>
+      <translation>矢印キーで調整、Home と End で最小・最大値へ移動。Enter またはスペースですべてのディスプレイを表示</translation>
+    </message>
+    <message>
+      <source>内置</source>
+      <translation>内蔵</translation>
+    </message>
+    <message>
+      <source>出口节点地址无效，请使用有效的 IP 地址或主机名。</source>
+      <translation>出口ノードのアドレスが無効です。有効な IP アドレスまたはホスト名を入力してください。</translation>
+    </message>
+    <message>
+      <source>多显示器亮度</source>
+      <translation>複数ディスプレイの明るさ</translation>
+    </message>
+    <message>
+      <source>尚未发现可用的显示器信息，请刷新重试</source>
+      <translation>ディスプレイの情報が見つかりません。更新して再試行してください</translation>
+    </message>
+    <message>
+      <source>打开 Tailscale 出口节点</source>
+      <translation>Tailscale の出口ノードを開く</translation>
+    </message>
+    <message>
+      <source>无法启动 Tailscale，请检查程序权限和客户端安装。</source>
+      <translation>Tailscale を起動できません。プログラムの権限とクライアントのインストール状態を確認してください。</translation>
+    </message>
+    <message>
+      <source>无法连接 Tailscale 后台服务，请启动客户端后重试。</source>
+      <translation>Tailscale のバックグラウンドサービスに接続できません。クライアントを起動して、もう一度お試しください。</translation>
+    </message>
+    <message>
+      <source>显示器</source>
+      <translation>ディスプレイ</translation>
+    </message>
+    <message>
+      <source>显示器亮度</source>
+      <translation>ディスプレイの明るさ</translation>
+    </message>
+    <message>
+      <source>未找到 Tailscale，请安装客户端并确认命令行工具可用。</source>
+      <translation>Tailscale が見つかりません。クライアントをインストールし、コマンドラインツールが利用可能か確認してください。</translation>
+    </message>
+    <message>
+      <source>查看全部 %1 台显示器</source>
+      <translation>すべてのディスプレイ（%1 台）を表示</translation>
+    </message>
+    <message>
+      <source>查看所有显示器，分别调节亮度</source>
+      <translation>すべてのディスプレイを表示して明るさを個別に調整</translation>
+    </message>
+    <message>
+      <source>此显示器暂不支持亮度调节</source>
+      <translation>このディスプレイの明るさ調整は現在利用できません</translation>
+    </message>
+    <message>
+      <source>每台显示器，独立调节</source>
+      <translation>ディスプレイごとに個別に調整</translation>
+    </message>
+    <message>
+      <source>测试模式已禁用真实 Tailscale 命令，请注入测试运行器。</source>
+      <translation>テストモードでは実際の Tailscale コマンドは無効です。テストランナーを注入してください。</translation>
+    </message>
+    <message>
+      <source>调节此显示器亮度 · 轻点太阳图标查看所有显示器</source>
+      <translation>このディスプレイの明るさを調整 · 太陽アイコンをタップしてすべてのディスプレイを表示</translation>
+    </message>
+    <message>
+      <source> · 当前出口</source>
+      <translation> · 現在の出口</translation>
+    </message>
+    <message>
+      <source> · 离线</source>
+      <translation> · オフライン</translation>
+    </message>
+    <message>
+      <source>IP 暂不可用</source>
+      <translation>IP は現在利用できません</translation>
+    </message>
+    <message>
+      <source>Tailscale IP · %1</source>
+      <translation>Tailscale IP · %1</translation>
+    </message>
+    <message>
+      <source>Tailscale · %1</source>
+      <translation>Tailscale · %1</translation>
+    </message>
+    <message>
+      <source>Tailscale 出口节点</source>
+      <translation>Tailscale の出口ノード</translation>
+    </message>
+    <message>
+      <source>Tailscale 已停止。请在应用中连接后刷新。</source>
+      <translation>Tailscale は停止しています。アプリで接続してから更新してください。</translation>
+    </message>
+    <message>
+      <source>Tailscale 正在启动，请稍后刷新。</source>
+      <translation>Tailscale を起動中です。しばらくしてから更新してください。</translation>
+    </message>
+    <message>
+      <source>不使用出口节点，保留 Tailscale 设备连接</source>
+      <translation>出口ノードを使わずに Tailscale デバイスへの接続を維持</translation>
+    </message>
+    <message>
+      <source>不支持亮度调节</source>
+      <translation>明るさ調整非対応</translation>
+    </message>
+    <message>
+      <source>位置未提供</source>
+      <translation>位置情報なし</translation>
+    </message>
+    <message>
+      <source>使用出口节点时，允许同时访问本地网络。</source>
+      <translation>出口ノードの使用中もローカルネットワークへのアクセスを許可します。</translation>
+    </message>
+    <message>
+      <source>允许访问局域网</source>
+      <translation>LAN アクセスを許可</translation>
+    </message>
+    <message>
+      <source>出口 · %1</source>
+      <translation>出口 · %1</translation>
+    </message>
+    <message>
+      <source>出口离线</source>
+      <translation>出口ノードはオフライン</translation>
+    </message>
+    <message>
+      <source>出口节点</source>
+      <translation>出口ノード</translation>
+    </message>
+    <message>
+      <source>可调节亮度</source>
+      <translation>明るさ調整対応</translation>
+    </message>
+    <message>
+      <source>在线</source>
+      <translation>オンライン</translation>
+    </message>
+    <message>
+      <source>尚未安装 Tailscale。安装并登录后，请点击刷新。</source>
+      <translation>Tailscale がインストールされていません。インストールしてログインした後、更新を押してください。</translation>
+    </message>
+    <message>
+      <source>尚未连接</source>
+      <translation>未接続</translation>
+    </message>
+    <message>
+      <source>左右拖动调节亮度，使用方向键微调</source>
+      <translation>左右にドラッグして明るさを調整、矢印キーで微調整</translation>
+    </message>
+    <message>
+      <source>左右拖动调节当前显示器亮度</source>
+      <translation>左右にドラッグして現在のディスプレイの明るさを調整</translation>
+    </message>
+    <message>
+      <source>已停止</source>
+      <translation>停止中</translation>
+    </message>
+    <message>
+      <source>已连接 · 直连</source>
+      <translation>接続済み · 直接接続</translation>
+    </message>
+    <message>
+      <source>当前出口 · %1</source>
+      <translation>現在の出口 · %1</translation>
+    </message>
+    <message>
+      <source>当前出口 · 直连</source>
+      <translation>現在の出口 · 直接接続</translation>
+    </message>
+    <message>
+      <source>当前出口暂时离线，可选择其他在线节点或切回直连。</source>
+      <translation>現在の出口ノードはオフラインです。別のオンラインノードを選ぶか、直接接続に戻してください。</translation>
+    </message>
+    <message>
+      <source>当前显示器：%1</source>
+      <translation>現在のディスプレイ：%1</translation>
+    </message>
+    <message>
+      <source>所属网络 · %1</source>
+      <translation>所属ネットワーク · %1</translation>
+    </message>
+    <message>
+      <source>显示器 %1</source>
+      <translation>ディスプレイ %1</translation>
+    </message>
+    <message>
+      <source>暂无</source>
+      <translation>まだありません</translation>
+    </message>
+    <message>
+      <source>暂无可用出口节点。请在 Tailscale 中启用节点的出口功能后刷新。</source>
+      <translation>利用可能な出口ノードがありません。Tailscale でノードの出口機能を有効にしてから更新してください。</translation>
+    </message>
+    <message>
+      <source>暂时无法读取 Tailscale 状态，请稍后刷新。</source>
+      <translation>Tailscale の状態を現在読み取れません。しばらくしてから更新してください。</translation>
+    </message>
+    <message>
+      <source>暂时无法读取局域网访问偏好，请刷新后重试。</source>
+      <translation>LAN アクセス設定を現在読み取れません。更新して再試行してください。</translation>
+    </message>
+    <message>
+      <source>暂时没有连接信息，请稍后刷新。</source>
+      <translation>接続情報がまだありません。しばらくしてから更新してください。</translation>
+    </message>
+    <message>
+      <source>未安装</source>
+      <translation>未インストール</translation>
+    </message>
+    <message>
+      <source>未知出口</source>
+      <translation>不明な出口ノード</translation>
+    </message>
+    <message>
+      <source>未能更新连接，请刷新后重试。</source>
+      <translation>接続を更新できませんでした。画面を更新して再試行してください。</translation>
+    </message>
+    <message>
+      <source>本机 · %1</source>
+      <translation>このデバイス · %1</translation>
+    </message>
+    <message>
+      <source>本机信息暂不可用</source>
+      <translation>このデバイスの情報は現在利用できません</translation>
+    </message>
+    <message>
+      <source>正在启动</source>
+      <translation>起動中</translation>
+    </message>
+    <message>
+      <source>正在更新连接，请稍候…</source>
+      <translation>接続を更新中です。しばらくお待ちください…</translation>
+    </message>
+    <message>
+      <source>正在读取 Tailscale 状态…</source>
+      <translation>Tailscale の状態を読み取り中…</translation>
+    </message>
+    <message>
+      <source>正在读取…</source>
+      <translation>読み取り中…</translation>
+    </message>
+    <message>
+      <source>此显示器不支持亮度调节</source>
+      <translation>このディスプレイは明るさ調整に対応していません</translation>
+    </message>
+    <message>
+      <source>状态不可用</source>
+      <translation>状態を取得できません</translation>
+    </message>
+    <message>
+      <source>直连，不使用出口节点</source>
+      <translation>出口ノードを使わずに直接接続</translation>
+    </message>
+    <message>
+      <source>离线，仅供查看</source>
+      <translation>オフライン、表示のみ</translation>
+    </message>
+    <message>
+      <source>请先在 Tailscale 中登录，再刷新此页。</source>
+      <translation>Tailscale にログインしてから、このページを更新してください。</translation>
+    </message>
+    <message>
+      <source>连接 Tailscale 后，可在这里查看出口节点。</source>
+      <translation>Tailscale に接続すると、ここに出口ノードが表示されます。</translation>
+    </message>
+    <message>
+      <source>选择亮度显示器</source>
+      <translation>明るさを調整するディスプレイを選択</translation>
+    </message>
+    <message>
+      <source>选择要调节的显示器，不支持亮度调节的显示器也会列出</source>
+      <translation>調整するディスプレイを選択。明るさ調整に非対応のディスプレイも表示されます</translation>
+    </message>
+    <message>
+      <source>需要登录</source>
+      <translation>ログインが必要</translation>
+    </message>
+    <message>
+      <source>已连接 · 出口：%1</source>
+      <translation>接続中 · 出口：%1</translation>
+    </message>
+    <message>
+      <source>直连（不使用出口节点）</source>
+      <translation>直接接続（出口ノードなし）</translation>
+    </message>
   </context>
 </TS>

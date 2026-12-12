@@ -1905,5 +1905,361 @@ Gesamt  ↓ %3 · ↑ %4</translation>
       <source>请沿用原安装渠道：软件包管理器用户通过原软件包管理器更新；手动安装用户从发布页面下载新的 tarball。</source>
       <translation>Bleiben Sie beim ursprünglichen Installationsweg: Paketmanager-Installationen über denselben Paketmanager aktualisieren; bei manueller Installation ein neues Tar-Archiv von der Release-Seite laden.</translation>
     </message>
+    <message>
+      <source>%1 台显示器 · 分别调节亮度</source>
+      <translation>%1 Bildschirme · Helligkeit einzeln anpassen</translation>
+    </message>
+    <message>
+      <source>%1 屏 ›</source>
+      <translation>%1 Bildschirme ›</translation>
+    </message>
+    <message>
+      <source>%1亮度</source>
+      <translation>Helligkeit von %1</translation>
+    </message>
+    <message>
+      <source>Tailscale</source>
+      <translation>Tailscale</translation>
+    </message>
+    <message>
+      <source>Tailscale 命令失败，请在客户端检查状态、登录和出口节点权限。</source>
+      <translation>Der Tailscale-Befehl ist fehlgeschlagen. Prüfen Sie Status, Anmeldung und Berechtigungen für Exit-Nodes im Client.</translation>
+    </message>
+    <message>
+      <source>Tailscale 命令超时，请检查后台服务后重试。</source>
+      <translation>Zeitüberschreitung beim Tailscale-Befehl. Prüfen Sie den Hintergrunddienst und versuchen Sie es erneut.</translation>
+    </message>
+    <message>
+      <source>Tailscale 尚未登录，请打开客户端登录后重试。</source>
+      <translation>Sie sind bei Tailscale nicht angemeldet. Öffnen Sie den Client, melden Sie sich an und versuchen Sie es erneut.</translation>
+    </message>
+    <message>
+      <source>Tailscale 报告错误，请检查客户端或后台服务后重试。</source>
+      <translation>Tailscale hat einen Fehler gemeldet. Prüfen Sie den Client oder Hintergrunddienst und versuchen Sie es erneut.</translation>
+    </message>
+    <message>
+      <source>Tailscale 权限不足，请在客户端授权当前用户后重试。</source>
+      <translation>Keine ausreichenden Tailscale-Berechtigungen. Autorisieren Sie den aktuellen Benutzer im Client und versuchen Sie es erneut.</translation>
+    </message>
+    <message>
+      <source>Tailscale 状态不受支持，请检查客户端或重新登录。</source>
+      <translation>Nicht unterstützter Tailscale-Status. Prüfen Sie den Client oder melden Sie sich erneut an.</translation>
+    </message>
+    <message>
+      <source>Tailscale 状态格式无效，请重试或更新 Tailscale。</source>
+      <translation>Ungültiges Tailscale-Statusformat. Versuchen Sie es erneut oder aktualisieren Sie Tailscale.</translation>
+    </message>
+    <message>
+      <source>Tailscale 状态缺少 BackendState，请检查客户端版本。</source>
+      <translation>Im Tailscale-Status fehlt BackendState. Prüfen Sie die Client-Version.</translation>
+    </message>
+    <message>
+      <source>Tailscale 状态过大，请在终端检查 tailscale status --json。</source>
+      <translation>Die Tailscale-Statusausgabe ist zu groß. Prüfen Sie sie im Terminal mit tailscale status --json.</translation>
+    </message>
+    <message>
+      <source>Tailscale 输出过大，请在终端检查客户端状态。</source>
+      <translation>Die Tailscale-Ausgabe ist zu groß. Prüfen Sie den Client-Status im Terminal.</translation>
+    </message>
+    <message>
+      <source>上下拖动或滚轮调节此显示器的亮度</source>
+      <translation>Nach oben oder unten ziehen oder scrollen, um die Helligkeit dieses Bildschirms anzupassen</translation>
+    </message>
+    <message>
+      <source>不可用</source>
+      <translation>Nicht verfügbar</translation>
+    </message>
+    <message>
+      <source>主显示器</source>
+      <translation>Hauptbildschirm</translation>
+    </message>
+    <message>
+      <source>使用方向键调节，Home 和 End 跳到两端；按 Enter 或空格查看所有显示器</source>
+      <translation>Mit Pfeiltasten anpassen, mit Home und End zu den Grenzwerten springen; Enter oder Leertaste zeigt alle Bildschirme</translation>
+    </message>
+    <message>
+      <source>内置</source>
+      <translation>Integriert</translation>
+    </message>
+    <message>
+      <source>出口节点地址无效，请使用有效的 IP 地址或主机名。</source>
+      <translation>Ungültige Exit-Node-Adresse. Geben Sie eine gültige IP-Adresse oder einen Hostnamen ein.</translation>
+    </message>
+    <message>
+      <source>多显示器亮度</source>
+      <translation>Helligkeit mehrerer Bildschirme</translation>
+    </message>
+    <message>
+      <source>尚未发现可用的显示器信息，请刷新重试</source>
+      <translation>Noch keine Bildschirminformationen verfügbar. Aktualisieren Sie die Ansicht und versuchen Sie es erneut</translation>
+    </message>
+    <message>
+      <source>打开 Tailscale 出口节点</source>
+      <translation>Tailscale-Exit-Nodes öffnen</translation>
+    </message>
+    <message>
+      <source>无法启动 Tailscale，请检查程序权限和客户端安装。</source>
+      <translation>Tailscale kann nicht gestartet werden. Prüfen Sie die Programmberechtigungen und die Client-Installation.</translation>
+    </message>
+    <message>
+      <source>无法连接 Tailscale 后台服务，请启动客户端后重试。</source>
+      <translation>Keine Verbindung zum Tailscale-Hintergrunddienst. Starten Sie den Client und versuchen Sie es erneut.</translation>
+    </message>
+    <message>
+      <source>显示器</source>
+      <translation>Bildschirm</translation>
+    </message>
+    <message>
+      <source>显示器亮度</source>
+      <translation>Bildschirmhelligkeit</translation>
+    </message>
+    <message>
+      <source>未找到 Tailscale，请安装客户端并确认命令行工具可用。</source>
+      <translation>Tailscale wurde nicht gefunden. Installieren Sie den Client und stellen Sie sicher, dass das Kommandozeilenprogramm verfügbar ist.</translation>
+    </message>
+    <message>
+      <source>查看全部 %1 台显示器</source>
+      <translation>Alle %1 Bildschirme anzeigen</translation>
+    </message>
+    <message>
+      <source>查看所有显示器，分别调节亮度</source>
+      <translation>Alle Bildschirme anzeigen und ihre Helligkeit einzeln anpassen</translation>
+    </message>
+    <message>
+      <source>此显示器暂不支持亮度调节</source>
+      <translation>Die Helligkeit dieses Bildschirms kann derzeit nicht angepasst werden</translation>
+    </message>
+    <message>
+      <source>每台显示器，独立调节</source>
+      <translation>Jeden Bildschirm einzeln anpassen</translation>
+    </message>
+    <message>
+      <source>测试模式已禁用真实 Tailscale 命令，请注入测试运行器。</source>
+      <translation>Echte Tailscale-Befehle sind im Testmodus deaktiviert. Binden Sie einen Test-Runner ein.</translation>
+    </message>
+    <message>
+      <source>调节此显示器亮度 · 轻点太阳图标查看所有显示器</source>
+      <translation>Helligkeit dieses Bildschirms anpassen · Auf das Sonnensymbol tippen, um alle Bildschirme anzuzeigen</translation>
+    </message>
+    <message>
+      <source> · 当前出口</source>
+      <translation> · Aktueller Exit-Node</translation>
+    </message>
+    <message>
+      <source> · 离线</source>
+      <translation> · Offline</translation>
+    </message>
+    <message>
+      <source>IP 暂不可用</source>
+      <translation>IP derzeit nicht verfügbar</translation>
+    </message>
+    <message>
+      <source>Tailscale IP · %1</source>
+      <translation>Tailscale-IP · %1</translation>
+    </message>
+    <message>
+      <source>Tailscale · %1</source>
+      <translation>Tailscale · %1</translation>
+    </message>
+    <message>
+      <source>Tailscale 出口节点</source>
+      <translation>Tailscale-Exit-Nodes</translation>
+    </message>
+    <message>
+      <source>Tailscale 已停止。请在应用中连接后刷新。</source>
+      <translation>Tailscale ist angehalten. Stellen Sie in der App eine Verbindung her und aktualisieren Sie die Ansicht.</translation>
+    </message>
+    <message>
+      <source>Tailscale 正在启动，请稍后刷新。</source>
+      <translation>Tailscale wird gestartet. Aktualisieren Sie die Ansicht in Kürze.</translation>
+    </message>
+    <message>
+      <source>不使用出口节点，保留 Tailscale 设备连接</source>
+      <translation>Tailscale-Geräteverbindungen ohne Exit-Node beibehalten</translation>
+    </message>
+    <message>
+      <source>不支持亮度调节</source>
+      <translation>Helligkeitsregelung nicht unterstützt</translation>
+    </message>
+    <message>
+      <source>位置未提供</source>
+      <translation>Standort nicht angegeben</translation>
+    </message>
+    <message>
+      <source>使用出口节点时，允许同时访问本地网络。</source>
+      <translation>Beim Verwenden eines Exit-Nodes den Zugriff auf das lokale Netzwerk erlauben.</translation>
+    </message>
+    <message>
+      <source>允许访问局域网</source>
+      <translation>LAN-Zugriff erlauben</translation>
+    </message>
+    <message>
+      <source>出口 · %1</source>
+      <translation>Exit-Node · %1</translation>
+    </message>
+    <message>
+      <source>出口离线</source>
+      <translation>Exit-Node offline</translation>
+    </message>
+    <message>
+      <source>出口节点</source>
+      <translation>Exit-Nodes</translation>
+    </message>
+    <message>
+      <source>可调节亮度</source>
+      <translation>Helligkeit anpassbar</translation>
+    </message>
+    <message>
+      <source>在线</source>
+      <translation>Online</translation>
+    </message>
+    <message>
+      <source>尚未安装 Tailscale。安装并登录后，请点击刷新。</source>
+      <translation>Tailscale ist nicht installiert. Installieren Sie es, melden Sie sich an und klicken Sie dann auf Aktualisieren.</translation>
+    </message>
+    <message>
+      <source>尚未连接</source>
+      <translation>Noch nicht verbunden</translation>
+    </message>
+    <message>
+      <source>左右拖动调节亮度，使用方向键微调</source>
+      <translation>Nach links oder rechts ziehen, um die Helligkeit anzupassen; mit Pfeiltasten fein einstellen</translation>
+    </message>
+    <message>
+      <source>左右拖动调节当前显示器亮度</source>
+      <translation>Nach links oder rechts ziehen, um die Helligkeit des aktuellen Bildschirms anzupassen</translation>
+    </message>
+    <message>
+      <source>已停止</source>
+      <translation>Angehalten</translation>
+    </message>
+    <message>
+      <source>已连接 · 直连</source>
+      <translation>Verbunden · Direkt</translation>
+    </message>
+    <message>
+      <source>当前出口 · %1</source>
+      <translation>Aktueller Exit-Node · %1</translation>
+    </message>
+    <message>
+      <source>当前出口 · 直连</source>
+      <translation>Aktueller Exit-Node · Direkt</translation>
+    </message>
+    <message>
+      <source>当前出口暂时离线，可选择其他在线节点或切回直连。</source>
+      <translation>Der aktuelle Exit-Node ist offline. Wählen Sie einen anderen verfügbaren Node oder wechseln Sie zurück zur direkten Verbindung.</translation>
+    </message>
+    <message>
+      <source>当前显示器：%1</source>
+      <translation>Aktueller Bildschirm: %1</translation>
+    </message>
+    <message>
+      <source>所属网络 · %1</source>
+      <translation>Tailnet · %1</translation>
+    </message>
+    <message>
+      <source>显示器 %1</source>
+      <translation>Bildschirm %1</translation>
+    </message>
+    <message>
+      <source>暂无</source>
+      <translation>Noch keine</translation>
+    </message>
+    <message>
+      <source>暂无可用出口节点。请在 Tailscale 中启用节点的出口功能后刷新。</source>
+      <translation>Keine Exit-Nodes verfügbar. Aktivieren Sie die Exit-Node-Funktion eines Nodes in Tailscale und aktualisieren Sie die Ansicht.</translation>
+    </message>
+    <message>
+      <source>暂时无法读取 Tailscale 状态，请稍后刷新。</source>
+      <translation>Der Tailscale-Status kann derzeit nicht gelesen werden. Aktualisieren Sie die Ansicht in Kürze.</translation>
+    </message>
+    <message>
+      <source>暂时无法读取局域网访问偏好，请刷新后重试。</source>
+      <translation>Die Einstellung für den LAN-Zugriff kann derzeit nicht gelesen werden. Aktualisieren Sie die Ansicht und versuchen Sie es erneut.</translation>
+    </message>
+    <message>
+      <source>暂时没有连接信息，请稍后刷新。</source>
+      <translation>Derzeit sind keine Verbindungsinformationen verfügbar. Aktualisieren Sie die Ansicht in Kürze.</translation>
+    </message>
+    <message>
+      <source>未安装</source>
+      <translation>Nicht installiert</translation>
+    </message>
+    <message>
+      <source>未知出口</source>
+      <translation>Unbekannter Exit-Node</translation>
+    </message>
+    <message>
+      <source>未能更新连接，请刷新后重试。</source>
+      <translation>Die Verbindung konnte nicht aktualisiert werden. Aktualisieren Sie die Ansicht und versuchen Sie es erneut.</translation>
+    </message>
+    <message>
+      <source>本机 · %1</source>
+      <translation>Dieses Gerät · %1</translation>
+    </message>
+    <message>
+      <source>本机信息暂不可用</source>
+      <translation>Geräteinformationen derzeit nicht verfügbar</translation>
+    </message>
+    <message>
+      <source>正在启动</source>
+      <translation>Wird gestartet</translation>
+    </message>
+    <message>
+      <source>正在更新连接，请稍候…</source>
+      <translation>Verbindung wird aktualisiert, bitte warten…</translation>
+    </message>
+    <message>
+      <source>正在读取 Tailscale 状态…</source>
+      <translation>Tailscale-Status wird gelesen…</translation>
+    </message>
+    <message>
+      <source>正在读取…</source>
+      <translation>Wird gelesen…</translation>
+    </message>
+    <message>
+      <source>此显示器不支持亮度调节</source>
+      <translation>Dieser Bildschirm unterstützt keine Helligkeitsregelung</translation>
+    </message>
+    <message>
+      <source>状态不可用</source>
+      <translation>Status nicht verfügbar</translation>
+    </message>
+    <message>
+      <source>直连，不使用出口节点</source>
+      <translation>Direkte Verbindung ohne Exit-Node</translation>
+    </message>
+    <message>
+      <source>离线，仅供查看</source>
+      <translation>Offline, nur zur Ansicht</translation>
+    </message>
+    <message>
+      <source>请先在 Tailscale 中登录，再刷新此页。</source>
+      <translation>Melden Sie sich bei Tailscale an und aktualisieren Sie dann diese Seite.</translation>
+    </message>
+    <message>
+      <source>连接 Tailscale 后，可在这里查看出口节点。</source>
+      <translation>Verbinden Sie sich mit Tailscale, um hier Exit-Nodes anzuzeigen.</translation>
+    </message>
+    <message>
+      <source>选择亮度显示器</source>
+      <translation>Bildschirm für die Helligkeitsregelung auswählen</translation>
+    </message>
+    <message>
+      <source>选择要调节的显示器，不支持亮度调节的显示器也会列出</source>
+      <translation>Wählen Sie einen Bildschirm aus. Bildschirme ohne Helligkeitsregelung werden ebenfalls aufgeführt</translation>
+    </message>
+    <message>
+      <source>需要登录</source>
+      <translation>Anmeldung erforderlich</translation>
+    </message>
+    <message>
+      <source>已连接 · 出口：%1</source>
+      <translation>Verbunden · Ausgang: %1</translation>
+    </message>
+    <message>
+      <source>直连（不使用出口节点）</source>
+      <translation>Direkt (ohne Exit-Node)</translation>
+    </message>
   </context>
 </TS>

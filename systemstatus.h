@@ -4,6 +4,7 @@
 
 #include <QDateTime>
 #include <QByteArray>
+#include <QElapsedTimer>
 #include <QHash>
 #include <QIcon>
 #include <QList>
@@ -248,6 +249,9 @@ private:
     void startPlatformWatchers();
     void stopPlatformWatchers();
     void pollSlowMetrics();
+    void refreshBrightness();
+    void queryBrightness();
+    static constexpr int kBrightnessDebounceMs = 350;
     void emitIfChanged(const SystemStatusSnapshot &next);
     void syncNotificationSnapshot();
 
@@ -277,6 +281,12 @@ private:
     QByteArray m_notifBuffer;
     QTimer *m_pollTimer = nullptr;
     QTimer *m_telemetryTimer = nullptr;
+    QTimer *m_brightnessRefreshTimer = nullptr;
+    QElapsedTimer m_brightnessLastQuery;
+    quint64 m_brightnessQueryGeneration = 0;
+    quint64 m_brightnessActiveQuery = 0;
+    quint64 m_brightnessEditVersion = 0;
+    bool m_brightnessRefreshPending = false;
     QTimer *m_imeFastTimer = nullptr;
     QTimer *m_imeKeySyncTimer = nullptr;
     QProcess *m_notifMonitor = nullptr;
@@ -287,7 +297,6 @@ private:
     QTimer *m_kbdRescanTimer = nullptr;
 #endif
     std::unique_ptr<SystemTelemetry::Sampler> m_telemetrySampler;
-    int m_brightnessMax = 100;
 #ifdef Q_OS_MACOS
     void *m_macLiveWatchers = nullptr;
 #endif

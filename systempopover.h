@@ -6,6 +6,7 @@
 #include <QPoint>
 #include <QPointer>
 #include "systemstatus.h"
+#include "tailscale_service.h"
 #include <QString>
 #include <QStringList>
 #include <QWidget>
@@ -25,6 +26,8 @@ class SystemStatusMonitor;
 struct SystemStatusSnapshot;
 class CapsuleSlider;
 class IosToggleSwitch;
+class TailscalePage;
+class DisplayBrightnessState;
 
 // Unified iPadOS / macOS-style floating Control Center (LayerShellQt overlay
 // with native Wayland Gaussian blur + borderless feathered frosted glass).
@@ -44,7 +47,9 @@ public:
         PageBluetooth = 3,
         PageMihomo = 4,
         PageCellular = 5,
-        PageNotifications = 6
+        PageNotifications = 6,
+        PageDisplay = 7,
+        PageTailscale = 8
     };
     // Compatibility aliases for direct tab callers
     enum Tab {
@@ -54,7 +59,9 @@ public:
         TabBluetooth = PageBluetooth,
         TabMihomo = PageMihomo,
         TabCellular = PageCellular,
-        TabNotifications = PageNotifications
+        TabNotifications = PageNotifications,
+        TabDisplay = PageDisplay,
+        TabTailscale = PageTailscale
     };
 
     explicit SystemPopover(SystemStatusMonitor *monitor, QWidget *parent = nullptr);
@@ -68,6 +75,7 @@ public:
 
     // Optional hooks for automated tests / preview rendering
     void setMprisPreviewForTest(const QString &title, const QString &artist, bool playing);
+    void setTailscaleRunnerForTest(Tailscale::Runner runner);
     void setAutoDismissEnabled(bool enabled) { m_autoDismissEnabled = enabled; }
     void showStatusBanner(const QString &msg, bool isError = false);
     QString defaultHotspotSsid() const;
@@ -90,6 +98,7 @@ protected:
 private:
     friend class UxSecurityTest;
     friend class AdaptiveUiGuardTest;
+    friend class Wave16VisualTest;
     struct WifiEntry {
         QString ssid;
         int signal = 0;
@@ -137,6 +146,9 @@ private:
     QWidget *buildBluetoothPage(QWidget *parent);
     QWidget *buildMihomoPage(QWidget *parent);
     QWidget *buildNotificationsPage(QWidget *parent);
+    QWidget *buildDisplayPage(QWidget *parent);
+    QWidget *buildTailscalePage(QWidget *parent);
+    void refreshTailscale();
     void rebuildNotificationsView();
 
     void positionNear(const QPoint &anchorGlobal);
@@ -154,6 +166,7 @@ private:
     // Audio & Brightness sliders
     void syncVolume();
     void syncBrightness();
+    bool hasPendingBrightnessWrites() const;
     void applyAudioVisuals(int percent, bool muted, bool supported);
 
     // MPRIS Now Playing (Linux session DBus, fully async)
@@ -239,6 +252,10 @@ private:
     QLabel *m_homeBtSub = nullptr;
     QToolButton *m_homeMhBadge = nullptr;
     QLabel *m_homeMhSub = nullptr;
+    QToolButton *m_homeTsBadge = nullptr;
+    QLabel *m_homeTsSub = nullptr;
+    TailscalePage *m_tailscalePage = nullptr;
+    DisplayBrightnessState *m_displayBrightness = nullptr;
 
     // Home Bento right column (DND + two slender iOS vertical sliders)
     QPushButton *m_dndTile = nullptr;
@@ -246,7 +263,6 @@ private:
     QLabel *m_dndSub = nullptr;
     CapsuleSlider *m_brightnessSlider = nullptr;
     QWidget *m_desktopQuickCol = nullptr;
-    QTimer *m_brightnessDebounce = nullptr;
     CapsuleSlider *m_volumeSlider = nullptr;
     QTimer *m_volumeDebounce = nullptr;
     bool m_muted = false;

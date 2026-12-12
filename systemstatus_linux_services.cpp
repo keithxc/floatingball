@@ -23,7 +23,7 @@ void SystemStatusMonitor::initLinuxDBus()
     auto session = QDBusConnection::sessionBus();
     auto system = QDBusConnection::systemBus();
 
-    // 1. KDE Solid BrightnessControl signal
+    // 1. KDE brightness changes debounce the shared cross-platform summary.
     session.connect(
         QStringLiteral("org.kde.Solid.PowerManagement"),
         QStringLiteral("/org/kde/Solid/PowerManagement/Actions/BrightnessControl"),

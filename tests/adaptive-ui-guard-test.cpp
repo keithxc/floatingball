@@ -255,7 +255,7 @@ class AdaptiveUiGuardTest {
             noBackends(&pop);
             audit.require(audioChanges == 0 && brightnessChanges == 0,
                           "SystemPopover fixture/paint emitted no hardware control changes");
-            audit.require(!pop.m_volumeDebounce->isActive() && !pop.m_brightnessDebounce->isActive(),
+            audit.require(!pop.m_volumeDebounce->isActive() && !pop.hasPendingBrightnessWrites(),
                           "SystemPopover fixtures scheduled no audio/brightness writes");
             if (i == SystemPopover::PageHome) {
                 AdaptiveGuard::auditUpdateHome(audit, &pop, AdaptiveGuard::UpdateState::Idle);

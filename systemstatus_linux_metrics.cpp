@@ -10,12 +10,11 @@
 #include <QDBusPendingCallWatcher>
 #include <QDBusPendingReply>
 #include <QDBusVariant>
-#include <QDir>
-#include <QFile>
 #include <QPointer>
 #include <QProcess>
 #include <QRegularExpression>
 #include <QStandardPaths>
+#include <QTimer>
 #include <memory>
 
 namespace {
@@ -56,56 +55,13 @@ QList<VirtualDesktopInfo> parseKWinDesktopsVariant(const QVariant &v, const QStr
 
 void SystemStatusMonitor::refreshLinuxBrightness()
 {
-    auto session = QDBusConnection::sessionBus();
-    auto maxMsg = QDBusMessage::createMethodCall(
-        QStringLiteral("org.kde.Solid.PowerManagement"),
-        QStringLiteral("/org/kde/Solid/PowerManagement/Actions/BrightnessControl"),
-        QStringLiteral("org.kde.Solid.PowerManagement.Actions.BrightnessControl"),
-        QStringLiteral("brightnessMax"));
-    auto *wMax = new QDBusPendingCallWatcher(session.asyncCall(maxMsg, 600), this);
-    QPointer<SystemStatusMonitor> self(this);
-    connect(wMax, &QDBusPendingCallWatcher::finished, this, [self, wMax] {
-        const QDBusMessage maxReply = wMax->reply();
-        wMax->deleteLater();
-        if (!self) return;
-        if (maxReply.type() == QDBusMessage::ReplyMessage && !maxReply.arguments().isEmpty()) {
-            const int maxVal = maxReply.arguments().first().toInt();
-            if (maxVal > 0) {
-                self->m_brightnessMax = maxVal;
-                auto curMsg = QDBusMessage::createMethodCall(
-                    QStringLiteral("org.kde.Solid.PowerManagement"),
-                    QStringLiteral("/org/kde/Solid/PowerManagement/Actions/BrightnessControl"),
-                    QStringLiteral("org.kde.Solid.PowerManagement.Actions.BrightnessControl"),
-                    QStringLiteral("brightness"));
-                auto *wCur = new QDBusPendingCallWatcher(QDBusConnection::sessionBus().asyncCall(curMsg, 600), self);
-                connect(wCur, &QDBusPendingCallWatcher::finished, self, [self, wCur, maxVal] {
-                    const QDBusMessage curReply = wCur->reply();
-                    wCur->deleteLater();
-                    if (!self) return;
-                    if (curReply.type() == QDBusMessage::ReplyMessage && !curReply.arguments().isEmpty()) {
-                        const int cur = curReply.arguments().first().toInt();
-                        self->updateBrightness(qBound(0, qRound(cur * 100.0 / maxVal), 100), true);
-                    }
-                });
-                return;
-            }
-        }
-        // Fallback: /sys/class/backlight/*
-        QDir bl(QStringLiteral("/sys/class/backlight"));
-        for (const QString &dev : bl.entryList(QDir::Dirs | QDir::NoDotAndDotDot)) {
-            QFile fCur(bl.filePath(dev + QStringLiteral("/brightness")));
-            QFile fMax(bl.filePath(dev + QStringLiteral("/max_brightness")));
-            if (fCur.open(QIODevice::ReadOnly) && fMax.open(QIODevice::ReadOnly)) {
-                const int cur = fCur.readAll().trimmed().toInt();
-                const int mx = fMax.readAll().trimmed().toInt();
-                if (mx > 0) {
-                    self->updateBrightness(qBound(0, qRound(cur * 100.0 / mx), 100), true);
-                    return;
-                }
-            }
-        }
-        self->updateBrightness(0, false);
-    });
+    if (!m_enabled) return;
+    // KDE can emit a burst while a slider is dragged. Invalidate any older
+    // observation and debounce a shared summary query rather than reading KDE
+    // or sysfs directly (which could disagree with the selected display).
+    ++m_brightnessQueryGeneration;
+    m_brightnessRefreshPending = true;
+    m_brightnessRefreshTimer->start(kBrightnessDebounceMs);
 }
 
 void SystemStatusMonitor::refreshLinuxBattery()

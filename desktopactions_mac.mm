@@ -2,15 +2,12 @@
 #include "desktopactions.h"
 #include "desktopactions_helpers.h"
 
-#include <QCoreApplication>
-#include <QProcess>
 #include <QRegularExpression>
 #import <AppKit/AppKit.h>
 #import <ApplicationServices/ApplicationServices.h>
 #import <AudioToolbox/AudioToolbox.h>
 #import <Carbon/Carbon.h>
 #import <CoreAudio/CoreAudio.h>
-#include <dlfcn.h>
 #import <dispatch/dispatch.h>
 
 namespace DesktopActions {
@@ -250,22 +247,6 @@ WriteResult toggleCoreAudioMute(int *outPercent, bool *outMuted, bool *readable)
     return WriteResult::Applied;
 }
 
-using DisplayServicesGetBrightnessFn = int (*)(CGDirectDisplayID, float *);
-using DisplayServicesSetBrightnessFn = int (*)(CGDirectDisplayID, float);
-
-void resolveDisplayServices(DisplayServicesGetBrightnessFn *getFn, DisplayServicesSetBrightnessFn *setFn)
-{
-    static void *handle = dlopen("/System/Library/PrivateFrameworks/DisplayServices.framework/DisplayServices", RTLD_LAZY);
-    static DisplayServicesGetBrightnessFn sGet = handle
-        ? reinterpret_cast<DisplayServicesGetBrightnessFn>(dlsym(handle, "DisplayServicesGetBrightness"))
-        : nullptr;
-    static DisplayServicesSetBrightnessFn sSet = handle
-        ? reinterpret_cast<DisplayServicesSetBrightnessFn>(dlsym(handle, "DisplayServicesSetBrightness"))
-        : nullptr;
-    if (getFn) *getFn = sGet;
-    if (setFn) *setFn = sSet;
-}
-
 } // namespace
 
 void macQueryVolume(std::function<void(int, bool, bool)> callback)
@@ -331,31 +312,6 @@ void macToggleMute(std::function<void(int, bool, bool)> callback)
             });
         });
     });
-}
-
-void macQueryBrightness(std::function<void(int, bool)> callback)
-{
-    if (!callback) return;
-    DisplayServicesGetBrightnessFn getFn = nullptr;
-    resolveDisplayServices(&getFn, nullptr);
-    if (getFn) {
-        float val = 0.0f;
-        if (getFn(CGMainDisplayID(), &val) == 0 && val >= 0.0f && val <= 1.01f) {
-            callback(qBound(1, qRound(val * 100.0f), 100), true);
-            return;
-        }
-    }
-    callback(50, false);
-}
-
-void macSetBrightness(int percent)
-{
-    DisplayServicesSetBrightnessFn setFn = nullptr;
-    resolveDisplayServices(nullptr, &setFn);
-    if (setFn) {
-        const float target = static_cast<float>(qBound(1, percent, 100)) / 100.0f;
-        setFn(CGMainDisplayID(), target);
-    }
 }
 
 namespace {

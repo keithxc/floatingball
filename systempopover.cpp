@@ -259,7 +259,7 @@ void SystemPopover::revealHome(const QPoint &anchorGlobal, bool toggle)
 void SystemPopover::revealTab(Tab tab, const QPoint &anchorGlobal, bool toggle)
 {
     if (!m_monitor) return;
-    const Page target = static_cast<Page>(qBound(0, static_cast<int>(tab), static_cast<int>(PageNotifications)));
+    const Page target = static_cast<Page>(qBound(0, static_cast<int>(tab), static_cast<int>(PageTailscale)));
     if (isVisible() && toggle && m_currentPage == target) {
         hide();
         return;
@@ -318,6 +318,8 @@ void SystemPopover::syncHeaderForPage()
     else if (m_currentPage == PageBluetooth) m_titleLbl->setText(UiLanguage::text("蓝牙"));
     else if (m_currentPage == PageMihomo) m_titleLbl->setText(QStringLiteral("Mihomo"));
     else if (m_currentPage == PageNotifications) m_titleLbl->setText(UiLanguage::text("通知中心"));
+    else if (m_currentPage == PageDisplay) m_titleLbl->setText(UiLanguage::text("多显示器亮度"));
+    else if (m_currentPage == PageTailscale) m_titleLbl->setText(QStringLiteral("Tailscale"));
 }
 
 void SystemPopover::refreshCurrentPage()
@@ -332,6 +334,7 @@ void SystemPopover::refreshCurrentPage()
         refreshHotspot();
         refreshBluetooth();
         refreshMihomo();
+        refreshTailscale();
     } else if (m_currentPage == PageWifi) {
         refreshWifi(false);
     } else if (m_currentPage == PageCellular) {
@@ -342,7 +345,11 @@ void SystemPopover::refreshCurrentPage()
         refreshBluetooth();
     } else if (m_currentPage == PageNotifications) {
         rebuildNotificationsView();
-    } else {
+    } else if (m_currentPage == PageDisplay) {
+        syncBrightness();
+    } else if (m_currentPage == PageTailscale) {
+        refreshTailscale();
+    } else if (m_currentPage == PageMihomo) {
         refreshMihomo();
     }
     pollLiveNetStats();

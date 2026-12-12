@@ -7,6 +7,9 @@
 
 namespace {
 
+constexpr int kBrightnessPollIntervalMs = 30000;
+constexpr int kBrightnessQueryThrottleMs = 1000;
+
 bool snapshotsEqual(const SystemStatusSnapshot &a, const SystemStatusSnapshot &b)
 {
     return a.brightnessAvailable == b.brightnessAvailable && a.brightnessPercent == b.brightnessPercent &&
@@ -37,6 +40,10 @@ SystemStatusMonitor::SystemStatusMonitor(QObject *parent) : QObject(parent)
     m_telemetryTimer = new QTimer(this);
     m_telemetryTimer->setInterval(2500);
     connect(m_telemetryTimer, &QTimer::timeout, this, &SystemStatusMonitor::refreshTelemetry);
+    m_brightnessRefreshTimer = new QTimer(this);
+    m_brightnessRefreshTimer->setSingleShot(true);
+    m_brightnessRefreshTimer->setInterval(kBrightnessDebounceMs);
+    connect(m_brightnessRefreshTimer, &QTimer::timeout, this, &SystemStatusMonitor::queryBrightness);
 #ifdef Q_OS_LINUX
     m_imeFastTimer = new QTimer(this);
     m_imeFastTimer->setInterval(550);
@@ -88,6 +95,10 @@ void SystemStatusMonitor::startPlatformWatchers()
 
 void SystemStatusMonitor::stopPlatformWatchers()
 {
+    m_brightnessRefreshTimer->stop();
+    m_brightnessRefreshPending = false;
+    // Invalidate results without releasing the outstanding query's in-flight slot.
+    ++m_brightnessQueryGeneration;
     if (m_pollTimer) m_pollTimer->stop();
     if (m_telemetryTimer) m_telemetryTimer->stop();
     if (m_imeFastTimer) m_imeFastTimer->stop();
@@ -114,6 +125,11 @@ void SystemStatusMonitor::updateAudio(int percent, bool muted, bool available)
 
 void SystemStatusMonitor::updateBrightness(int percent, bool available)
 {
+    // UI edits count even if the value is unchanged. Query results must never
+    // advance this version, or a pre-edit reply could overwrite the UI.
+    ++m_brightnessEditVersion;
+    if (m_brightnessRefreshPending)
+        m_brightnessRefreshTimer->start(kBrightnessDebounceMs);
     SystemStatusSnapshot next = m_snapshot;
     next.brightnessAvailable = available;
     next.brightnessPercent = qBound(0, percent, 100);
@@ -153,8 +169,8 @@ void SystemStatusMonitor::pollSlowMetrics()
 {
     if (QGuiApplication::platformName() == QStringLiteral("offscreen")) return;
     refreshTelemetry();
+    refreshBrightness();
 #ifdef Q_OS_LINUX
-    refreshLinuxBrightness();
     refreshLinuxBattery();
     refreshLinuxNetwork();
     refreshLinuxInputMethod();
@@ -182,8 +198,57 @@ void SystemStatusMonitor::pollSlowMetrics()
     DesktopActions::queryVolume([self](int pct, bool muted, bool ok) {
         if (self) self->updateAudio(pct, muted, ok);
     });
-    DesktopActions::queryBrightness([self](int pct, bool ok) {
-        if (self) self->updateBrightness(pct, ok);
-    });
 #endif
+}
+
+void SystemStatusMonitor::refreshBrightness()
+{
+#if defined(Q_OS_MACOS) || defined(Q_OS_LINUX) || defined(Q_OS_WIN)
+    // The shared summary may enumerate DDC displays. The five-second status
+    // poll (and explicit refreshes) must not repeatedly sweep those displays.
+    if (m_brightnessActiveQuery || m_brightnessRefreshPending ||
+        m_brightnessRefreshTimer->isActive()) return;
+    if (m_brightnessLastQuery.isValid() &&
+        m_brightnessLastQuery.elapsed() < kBrightnessPollIntervalMs) return;
+    queryBrightness();
+#endif
+}
+
+void SystemStatusMonitor::queryBrightness()
+{
+    if (QGuiApplication::platformName() == QStringLiteral("offscreen")) return;
+    if (m_brightnessActiveQuery) {
+        // A debounced signal arrived during a query; drain it after completion.
+        m_brightnessRefreshPending = true;
+        return;
+    }
+    const qint64 delay = m_brightnessLastQuery.isValid()
+        ? kBrightnessQueryThrottleMs - m_brightnessLastQuery.elapsed() : 0;
+    if (delay > 0) {
+        m_brightnessRefreshPending = true;
+        m_brightnessRefreshTimer->start(int(delay));
+        return;
+    }
+
+    m_brightnessRefreshTimer->stop();
+    m_brightnessRefreshPending = false;
+    const quint64 generation = ++m_brightnessQueryGeneration;
+    const quint64 editVersion = m_brightnessEditVersion;
+    m_brightnessActiveQuery = generation;
+    m_brightnessLastQuery.start();
+    QPointer<SystemStatusMonitor> self(this);
+    // DesktopActions owns primary/first-controllable display selection on all
+    // platforms; telemetry must use the same summary as the controls.
+    DesktopActions::queryBrightness([self, generation, editVersion](int pct, bool ok) {
+        if (!self || self->m_brightnessActiveQuery != generation) return;
+        self->m_brightnessActiveQuery = 0;
+        if (self->m_brightnessRefreshPending && !self->m_brightnessRefreshTimer->isActive())
+            self->m_brightnessRefreshTimer->start(kBrightnessDebounceMs);
+        if (generation != self->m_brightnessQueryGeneration ||
+            editVersion != self->m_brightnessEditVersion) return;
+        SystemStatusSnapshot next = self->m_snapshot;
+        next.brightnessAvailable = ok;
+        next.brightnessPercent = qBound(0, pct, 100);
+        self->emitIfChanged(next);
+    });
 }

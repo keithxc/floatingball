@@ -375,7 +375,9 @@ int main(int argc, char **argv)
     // sockaddr_un on Darwin only allows 103 pathname bytes. Keep the socket/lock
     // in a short-lived private IPC directory even when the build path is longer.
 #ifdef Q_OS_UNIX
-    QTemporaryDir dir(QStringLiteral("/tmp/floatingball-ipc-test-XXXXXX"));
+    const QString ipcRoot = qEnvironmentVariable("FLOATINGBALL_IPC_TEST_ROOT");
+    QTemporaryDir dir(QDir(ipcRoot.isEmpty() ? QStringLiteral("/tmp") : ipcRoot)
+                          .filePath(QStringLiteral("floatingball-ipc-test-XXXXXX")));
 #else
     QTemporaryDir dir;
 #endif

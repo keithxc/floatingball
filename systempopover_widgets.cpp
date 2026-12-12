@@ -201,18 +201,15 @@ void CapsuleSlider::mousePressEvent(QMouseEvent *e)
 {
     if (!isEnabled()) return;
     if (e->button() == Qt::RightButton && onIconTapped) {
-        onIconTapped();
         e->accept();
+        activateIcon();
         return;
     }
     if (e->button() == Qt::LeftButton) {
-        m_dragging = true;
-        m_moved = false;
-        m_pressPos = e->position();
+        setFocus(Qt::MouseFocusReason);
+        m_dragging = true; // Press highlight also covers the pre-threshold phase.
+        m_gesture.press(e->position().y(), m_value);
         m_pressedIconZone = (onIconTapped && e->position().y() >= height() - 44.0);
-        if (!m_pressedIconZone) {
-            updateFromY(e->position().y());
-        }
         update();
         e->accept();
     }
@@ -221,29 +218,27 @@ void CapsuleSlider::mousePressEvent(QMouseEvent *e)
 void CapsuleSlider::mouseMoveEvent(QMouseEvent *e)
 {
     if (!isEnabled()) return;
-    if (m_dragging && (e->buttons() & Qt::LeftButton)) {
-        if (!m_moved && qAbs(e->position().y() - m_pressPos.y()) >= 5.0) {
-            m_moved = true;
-        }
-        if (!m_pressedIconZone || m_moved) {
-            updateFromY(e->position().y());
-        }
+    if (m_gesture.pressed() && (e->buttons() & Qt::LeftButton)) {
+        const auto result = m_gesture.move(e->position().y(), sliderMapping());
         e->accept();
+        if (result.hasValue) setUserValue(result.value);
     }
 }
 
 void CapsuleSlider::mouseReleaseEvent(QMouseEvent *e)
 {
-    if (e->button() == Qt::LeftButton) {
-        const bool shouldToggleIcon = m_dragging && m_pressedIconZone && !m_moved && onIconTapped;
+    if (e->button() == Qt::LeftButton && m_gesture.pressed()) {
+        const auto result = m_gesture.release(e->position().y(), sliderMapping());
+        const bool shouldToggleIcon = result.tapped && m_pressedIconZone && onIconTapped;
         m_dragging = false;
-        m_moved = false;
         m_pressedIconZone = false;
         update();
-        if (shouldToggleIcon) {
-            onIconTapped();
-        }
         e->accept();
+        if (shouldToggleIcon) {
+            activateIcon();
+        } else if (result.hasValue) {
+            setUserValue(result.value);
+        }
     }
 }
 
@@ -260,13 +255,21 @@ void CapsuleSlider::wheelEvent(QWheelEvent *e)
     e->accept();
 }
 
-void CapsuleSlider::updateFromY(qreal y)
+RelativeSliderLogic::Mapping CapsuleSlider::sliderMapping() const
 {
-    const qreal pad = 10.0;
-    const qreal span = qMax(1.0, height() - pad * 2.0);
-    const qreal frac = qBound(0.0, (height() - pad - y) / span, 1.0);
-    const int next = qRound(m_min + frac * (m_max - m_min));
-    setUserValue(next);
+    return {m_min, m_max, 10.0, double(qMax(0, height() - 20)), true};
+}
+
+bool CapsuleSlider::event(QEvent *event)
+{
+    if (event->type() == QEvent::UngrabMouse || event->type() == QEvent::Hide ||
+        (event->type() == QEvent::EnabledChange && !isEnabled())) {
+        m_gesture.cancel();
+        m_dragging = false;
+        m_pressedIconZone = false;
+        update();
+    }
+    return QWidget::event(event);
 }
 
 IosToggleSwitch::IosToggleSwitch(QWidget *parent)
