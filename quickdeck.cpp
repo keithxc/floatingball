@@ -95,7 +95,7 @@ QuickDeck::QuickDeck(QWidget *parent) : QWidget(parent)
         "QSlider[muted=\"true\"]::handle:horizontal { background:#94a3b8; }");
 
     auto *layout = new QVBoxLayout(card);
-    layout->setContentsMargins(14, 12, 14, 14);
+    layout->setContentsMargins(12, 12, 12, 14);
     layout->setSpacing(10);
 
     // Header

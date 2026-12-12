@@ -279,9 +279,13 @@ Track track(QSlider &slider)
     QStyleOptionSlider option;
     option.initFrom(&slider);
     option.orientation = Qt::Horizontal;
+    // Match QSlider::initStyleOption: :horizontal rules use the state flag,
+    // and RTL is represented by upsideDown rather than the style direction.
+    option.state |= QStyle::State_Horizontal;
     option.minimum = slider.minimum(); option.maximum = slider.maximum();
     option.sliderPosition = slider.sliderPosition(); option.sliderValue = slider.value();
     option.upsideDown = slider.invertedAppearance() != (slider.layoutDirection() == Qt::RightToLeft);
+    option.direction = Qt::LeftToRight;
     const auto groove = slider.style()->subControlRect(QStyle::CC_Slider, &option, QStyle::SC_SliderGroove, &slider);
     const auto handle = slider.style()->subControlRect(QStyle::CC_Slider, &option, QStyle::SC_SliderHandle, &slider);
     return {double(groove.x() + handle.width() / 2), double(groove.width() - handle.width()), option.upsideDown};

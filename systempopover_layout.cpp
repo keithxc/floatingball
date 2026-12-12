@@ -62,7 +62,7 @@ void SystemPopover::initializeLayout()
         "QMenu::item { padding:6px 12px; }"
         "QMenu::item:selected { background:rgba(56,152,255,125); }"
         "QToolButton#powerPill { background:rgba(255,255,255,11); color:#e2e8f0; border:1px solid rgba(255,255,255,24);"
-        "                        border-radius:14px; padding:0 10px; font-weight:600; }"
+        "                        border-radius:14px; padding:0 6px; font-weight:600; }"
         "QToolButton#powerPill:hover { background:rgba(255,255,255,22); }"
         "QToolButton#powerPill[accent=\"green\"] { background:rgba(110,219,160,24); border:1px solid rgba(110,219,160,92); color:#d1fae5; }"
         "QToolButton#powerPill[accent=\"blue\"]  { background:rgba(124,200,255,24); border:1px solid rgba(124,200,255,92); color:#dbeafe; }"
@@ -120,7 +120,7 @@ void SystemPopover::initializeLayout()
         "QLineEdit#hsInput:focus { border:1px solid rgba(124,200,255,195); }");
 
     auto *root = new QVBoxLayout(card);
-    root->setContentsMargins(12, 11, 12, 11);
+    root->setContentsMargins(8, 11, 8, 11);
     root->setSpacing(8);
 
     auto *header = new PopoverDragHeader(card);
