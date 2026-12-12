@@ -22,11 +22,11 @@ Updated 2026-12-12. [Version history](CHANGELOG.md)
 - [x] Adapt Qt controls to translated text and larger fonts. The offscreen suite covers six app languages, three font scales, two widths and three device pixel ratios. [Adaptive layout guide](docs/ADAPTIVE_UI_FRAMEWORK.md)
 - [x] Harden single-instance IPC, system helpers, clipboard reads, window actions and package staging. [Security and local IPC](README.md#security--local-ipc)
 - [x] Implement Win32 non-activation, navigation and window shortcuts, and volume and mute on the default audio endpoint.
-- [x] Run the macOS arm64 Release suite, including the profile, motion, keyboard and Win32 policy checks.
-- [x] Cross-compile a clean Windows x86_64 Release bundle with LLVM-MinGW. Verify imports for all 35 AMD64 PE files.
-- [x] Run the Linux x86_64 Release suite on pk4. Exercise the offscreen accessibility and layout checks at 1×, 1.5× and 2×.
-- [x] Verify the staged Linux desktop entry, eight icons and GPL license. Run the extracted portable tarball on pk4 and in an isolated filesystem with host glibc 2.44. The bundle requires glibc 2.43 or newer.
-- [x] Run the full Linux suite under AddressSanitizer and UndefinedBehaviorSanitizer with leak detection enabled. The suite passed after fixing scroll-area teardown. It exercises malformed IPC frames, capture argv round trips and extreme layout sizes.
+- [x] Run the macOS arm64 Release suite on mm4 for `8372344`. All 29 CTests passed, including profile, motion, keyboard and Win32 policy checks. The layout matrix passed 1,353,678 checks.
+- [x] Cross-compile Windows x86_64 Release on wmn with LLVM-MinGW. All 204 build steps passed. The import audit resolved every DLL across the 35 bundled AMD64 PE files and 23 test executables. CTest registered 26 Windows tests for native execution.
+- [x] Run Linux x86_64 Release on wmn. All 28 CTests passed. The offscreen matrix at 1×, 1.5× and 2× covered 108 configurations and 1,404 panel visits, with 1,353,755 checks and zero clipping failures.
+- [x] Verify the staged Linux desktop entry, eight icons and GPLv3 license against the extracted tarball. All 117 ELF objects resolved their dependencies. The extracted app started and acknowledged a second instance on a filesystem with host glibc 2.44 and no Nix store. Its conventional Linux entry point requires glibc 2.43 or newer.
+- [x] Run the full Linux suite with ASan, UBSan and leak detection on wmn, including scroll-area teardown, malformed IPC frames, capture arguments and extreme layout sizes. All 153 C++ compilation entries were instrumented. All 28 CTests passed with zero sanitizer reports.
 - [x] Add a manual candidate workflow that runs native CTest on each platform and records archive checksums and build provenance. [Release workflow](.github/workflows/release.yml)
 - [ ] Check non-activation, shortcut delivery, endpoint changes and custom recording commands on a physical Windows 11 system.
 - [ ] Exercise mixed-DPI drag handoff, edge docking and unplug/reconnect with physical touchscreens on macOS, KDE Wayland and Windows.
