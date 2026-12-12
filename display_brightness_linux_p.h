@@ -83,22 +83,22 @@ inline int raw(int value, int minimum, int maximum)
 {
     return int(minimum + qRound64(qBound(0, value, 100) * (qint64(maximum) - minimum) / 100.0));
 }
-struct Display {
+struct BrightnessDevice {
     DisplayBrightnessInfo info;
     QString connector, path, controlPath;
     QByteArray identity;
     int bus = -1, minimum = 0, maximum = 0;
     bool solidEligible = false;
-    enum Control { None, Sysfs, Ddc, Solid } control = None;
+    enum Control { UnavailableControl, Sysfs, Ddc, Solid } control = UnavailableControl;
 };
-struct Screen { QString name; bool primary; };
+struct ScreenMetadata { QString name; bool primary; };
 inline bool builtInPort(const QString &port)
 {
     return port.startsWith("eDP-") || port.startsWith("LVDS-") || port.startsWith("DSI-");
 }
-inline QList<Display> inventory(const QList<Screen> &screens)
+inline QList<BrightnessDevice> inventory(const QList<ScreenMetadata> &screens)
 {
-    QList<Display> displays;
+    QList<BrightnessDevice> displays;
     QHash<QString, int> hashes;
     bool complete = true;
     const QDir drmDirectory("/sys/class/drm");
@@ -113,7 +113,7 @@ inline QList<Display> inventory(const QList<Screen> &screens)
         const QByteArray status = read(path + "/status", 32).trimmed();
         if (status != "connected" && status != "disconnected") solidComplete = false;
         if (status != "connected") continue;
-        Display d;
+        BrightnessDevice d;
         d.connector = entry;
         d.path = path;
         d.identity = edid(path);
@@ -130,13 +130,13 @@ inline QList<Display> inventory(const QList<Screen> &screens)
         if (d.info.name.isEmpty()) d.info.name = port;
         displays.append(d);
     }
-    for (Display &d : displays) {
+    for (BrightnessDevice &d : displays) {
         if (hashes.value(d.info.id) > 1) d.info.id += ":connector:" + d.connector;
         const QString port = d.connector.mid(d.connector.indexOf('-') + 1);
         int portOwners = 0, screenMatches = 0;
-        for (const Display &other : displays)
+        for (const BrightnessDevice &other : displays)
             if (other.connector.mid(other.connector.indexOf('-') + 1) == port) ++portOwners;
-        for (const Screen &screen : screens) {
+        for (const ScreenMetadata &screen : screens) {
             // Bare connector names are ambiguous across GPUs.
             if (screen.name != d.connector && (portOwners != 1 || screen.name != port)) continue;
             d.info.isPrimary = screen.primary;
@@ -183,7 +183,7 @@ inline QList<Display> inventory(const QList<Screen> &screens)
         for (int strength : {3, 2}) {
             int matches = 0;
             for (int i = 0; i < displays.size(); ++i) {
-                const Display &d = displays[i];
+                const BrightnessDevice &d = displays[i];
                 if (d.path.isEmpty()) continue;
                 const bool match = strength == 3 ? b.path.startsWith(d.path + '/')
                     : d.info.isBuiltIn && sysPath(b.device)
@@ -204,7 +204,7 @@ inline QList<Display> inventory(const QList<Screen> &screens)
     // fallback can duplicate it. Multiple Qt-only screens remain read-only.
     if (complete && internalCount == 0 && controls.size() == 1 && controls[0].match < 0
         && (!displays.isEmpty() || screens.size() <= 1)) {
-        Display d;
+        BrightnessDevice d;
         d.info.id = "backlight:" + QFileInfo(controls[0].path).fileName();
         d.info.name = QFileInfo(controls[0].path).fileName();
         d.info.isBuiltIn = true;
@@ -227,11 +227,11 @@ inline QList<Display> inventory(const QList<Screen> &screens)
         }
         if (matches != 1) continue; // Never choose an arbitrary writable control.
         const Backlight &b = *selected;
-        Display &d = displays[i];
+        BrightnessDevice &d = displays[i];
         d.controlPath = b.path;
         d.minimum = b.minimum;
         d.maximum = b.maximum;
-        d.control = Display::Sysfs;
+        d.control = BrightnessDevice::Sysfs;
         d.solidEligible = solidComplete && displays.size() == 1 && backlights.size() == 1
             && controls.size() == 1 && screens.size() <= 1 && d.info.isBuiltIn && b.readable
             && !d.path.isEmpty();
@@ -248,10 +248,10 @@ inline QList<Display> inventory(const QList<Screen> &screens)
     // aliases; duplicate names get explicit IDs and remain read-only.
     if (displays.isEmpty()) {
         QHash<QString, int> names, counts;
-        for (const Screen &screen : screens) ++counts[screen.name];
-        for (const Screen &screen : screens) {
+        for (const ScreenMetadata &screen : screens) ++counts[screen.name];
+        for (const ScreenMetadata &screen : screens) {
             if (displays.size() >= 64) break;
-            Display d;
+            BrightnessDevice d;
             d.info.id = "screen:" + digest(screen.name.toUtf8());
             if (counts.value(screen.name) > 1) d.info.id += ":instance:" + QString::number(++names[screen.name]);
             d.info.name = screen.name;
@@ -265,7 +265,7 @@ inline QList<Display> inventory(const QList<Screen> &screens)
     }
     return displays;
 }
-inline bool sameDdc(const Display &d)
+inline bool sameDdc(const BrightnessDevice &d)
 {
     if (d.bus < 0 || d.identity.isEmpty() || !sysPath(d.path)
         || QFileInfo("/sys/class/drm/" + d.connector).canonicalFilePath() != d.path
@@ -282,12 +282,12 @@ inline bool sameDdc(const Display &d)
     }
     return owners == 1;
 }
-inline bool sameSysfs(const Display &d, const QList<Screen> &screens)
+inline bool sameSysfs(const BrightnessDevice &d, const QList<ScreenMetadata> &screens)
 {
     // Re-evaluate uniqueness after hotplug, including newly appeared controls.
-    for (const Display &fresh : inventory(screens)) {
+    for (const BrightnessDevice &fresh : inventory(screens)) {
         if (fresh.info.id == d.info.id && fresh.info.controllable
-            && fresh.control == Display::Sysfs && fresh.path == d.path
+            && fresh.control == BrightnessDevice::Sysfs && fresh.path == d.path
             && fresh.identity == d.identity && fresh.controlPath == d.controlPath
             && fresh.minimum == d.minimum && fresh.maximum == d.maximum) return true;
     }

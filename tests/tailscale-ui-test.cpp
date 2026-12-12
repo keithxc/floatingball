@@ -6,11 +6,13 @@
 #include "systemstatus.h"
 #include "tailscale_logic.h"
 #include "uilanguage.h"
+#include "adaptive_ui.h"
 #include <QApplication>
 #include <QDir>
 #include <QElapsedTimer>
 #include <QEventLoop>
 #include <QFile>
+#include <QFontMetricsF>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -23,6 +25,8 @@
 #include <QSettings>
 #include <QTemporaryDir>
 #include <QToolButton>
+#include <QtMath>
+#include <algorithm>
 #include <cstdio>
 #include <functional>
 #include <stdexcept>
@@ -194,12 +198,57 @@ void exercise()
     auto *summary = named<QWidget>(pop, "tailscaleStatus");
     auto *tailnet = named<QLabel>(pop, "tailscaleTailnet");
     auto *currentExit = named<QLabel>(pop, "tailscaleCurrentExit");
-    check(summary->isAncestorOf(tailnet) && tailnet->isVisible()
-          && tailnet->text().simplified() == UiLanguage::text("所属网络 · %1").arg(QStringLiteral("fixture.ts.net"))
-          && tailnet->accessibleName() == UiLanguage::text("所属网络 · %1").arg(QStringLiteral("fixture.ts.net")),
-          "top summary visibly renders fixture tailnet");
-    check(currentExit->isVisible() && currentExit->accessibleName() == UiLanguage::text("当前出口 · 直连"),
-          "running direct route is visible in top summary");
+    const auto contentWidth = [](const QLabel *label) {
+        return std::max(0, label->contentsRect().width() - 2 * label->margin()
+                           - std::max(0, label->indent()));
+    };
+    const auto checkSummary = [&](QLabel *label, const QString &full, const char *message,
+                                  bool fullVisible = false, int popoverWidth = 0,
+                                  int requiredContentWidth = -1) {
+        // Status completion precedes the deferred layout and adaptive label refresh.
+        const bool settled = eventually([&] {
+            const int width = contentWidth(label);
+            const QString expected = AdaptiveUi::elidedDataText(QFontMetricsF(label->font(), label), full, width);
+            return (!popoverWidth || pop.width() == popoverWidth)
+                && (requiredContentWidth < 0 || (fullVisible ? width >= requiredContentWidth
+                                                            : width == requiredContentWidth))
+                && summary->isAncestorOf(label) && label->isVisible()
+                && !label->contentsRect().isEmpty() && width > 0 && !label->text().isEmpty()
+                && label->textFormat() == Qt::PlainText
+                && label->accessibleName() == full && label->toolTip() == full
+                && label->text() == expected && (!fullVisible || label->text() == full);
+        });
+        if (!settled) {
+            const QString expected = AdaptiveUi::elidedDataText(
+                QFontMetricsF(label->font(), label), full, contentWidth(label));
+            std::fprintf(stderr, "%s: expected(full)='%s' actual='%s' displayed(expected)='%s' accessibility='%s' tooltip='%s' width=%d requiredContentWidth=%d labelWidth=%d popoverWidth=%d targetWidth=%d\n",
+                         message, full.toUtf8().constData(), label->text().toUtf8().constData(),
+                         expected.toUtf8().constData(), label->accessibleName().toUtf8().constData(),
+                         label->toolTip().toUtf8().constData(), contentWidth(label), requiredContentWidth,
+                         label->width(), pop.width(), popoverWidth);
+        }
+        check(settled, message);
+    };
+    const QString fullTailnet = UiLanguage::text("所属网络 · %1").arg(QStringLiteral("fixture.ts.net"));
+    const QString directExit = UiLanguage::text("当前出口 · 直连");
+    checkSummary(tailnet, fullTailnet, "top summary visibly renders fixture tailnet");
+    checkSummary(currentExit, directExit, "running direct route is visible in top summary");
+
+    // Independently prove the full identity is rendered when the real popover has room.
+    const int initialWidth = pop.width();
+    const int initialContentWidth = contentWidth(tailnet);
+    const QFontMetricsF tailnetMetrics(tailnet->font(), tailnet);
+    const int fullTextWidth = qCeil(std::max({tailnetMetrics.horizontalAdvance(fullTailnet),
+        tailnetMetrics.boundingRect(QRectF(), Qt::TextSingleLine, fullTailnet).width(),
+        tailnetMetrics.tightBoundingRect(fullTailnet).width()})) + 1;
+    const int wideWidth = initialWidth + std::max(1, fullTextWidth - initialContentWidth);
+    pop.resize(wideWidth, pop.height());
+    checkSummary(tailnet, fullTailnet, "wide top summary renders full fixture tailnet", true, wideWidth,
+                 std::max(fullTextWidth, initialContentWidth + 1));
+    pop.resize(initialWidth, pop.height());
+    checkSummary(tailnet, fullTailnet, "restored top summary renders correctly elided tailnet", false, initialWidth,
+                 initialContentWidth);
+    checkSummary(currentExit, directExit, "restored direct route matches summary geometry", false, initialWidth);
     auto *online = node(pop, QStringLiteral("100.64.0.2"));
     check(online->toolTip().contains("Taipei") && online->accessibleName().contains("TW"), "row exposes location and full accessible identity");
     click(online);
@@ -208,11 +257,8 @@ void exercise()
     check(fake.writes() == 1 && fake.lastWrite().contains(QStringLiteral("--exit-node=100.64.0.2"))
           && !fake.lastWrite().join(u' ').contains("opaque-online-id"), "real click selects IP, never opaque ID");
     check(!direct->property("connected").toBool() && lan->isChecked(), "selection and known true LAN preference reflected");
-    check(summary->isAncestorOf(currentExit) && currentExit->isVisible()
-          && currentExit->accessibleName() == UiLanguage::text("当前出口 · %1").arg(fake.exitHost)
-          && currentExit->text().simplified().startsWith(UiLanguage::text("当前出口 · %1").arg(QStringLiteral("Fixture")))
-          && !currentExit->text().isEmpty() && currentExit->textFormat() == Qt::PlainText,
-          "top summary visibly renders active exit even when its node is listed");
+    checkSummary(currentExit, UiLanguage::text("当前出口 · %1").arg(fake.exitHost),
+                 "top summary visibly renders active exit even when its node is listed");
     click(lan);
     check(eventually([&] { return lan->isEnabled() && !lan->isChecked(); }), "LAN click changes and reconciles preference");
     check(fake.writes() == 2 && fake.lastWrite().contains(QStringLiteral("--exit-node-allow-lan-access=false")), "LAN click issued exactly one observed write");

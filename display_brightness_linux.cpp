@@ -45,14 +45,14 @@ public:
         QMetaObject::invokeMethod(this, [this, id, value] {
             if (!hardwareAllowed() || id.size() > 256) return;
             const auto it = std::find_if(m_displays.cbegin(), m_displays.cend(),
-                [&](const Display &d) { return d.info.id == id && d.info.controllable; });
+                [&](const BrightnessDevice &d) { return d.info.id == id && d.info.controllable; });
             if (it == m_displays.cend()) return;
             m_pending[id] = qBound(0, value, 100);
             schedule();
         }, Qt::QueuedConnection);
     }
 private:
-    QList<Display> m_displays, m_work;
+    QList<BrightnessDevice> m_displays, m_work;
     QList<Result> m_callbacks;
     QMap<QString, int> m_pending;
     QString m_ddc;
@@ -79,16 +79,16 @@ private:
                 }, Qt::QueuedConnection);
             }));
     }
-    QList<Screen> screenMetadata() const
+    QList<ScreenMetadata> screenMetadata() const
     {
-        QList<Screen> screens;
+        QList<ScreenMetadata> screens;
         for (QScreen *screen : QGuiApplication::screens()) {
             if (screens.size() >= 64) break;
             screens.append({screen->name(), screen == QGuiApplication::primaryScreen()});
         }
         return screens;
     }
-    void scan(std::function<void(QList<Display>)> callback)
+    void scan(std::function<void(QList<BrightnessDevice>)> callback)
     {
         // QScreen belongs to the GUI thread; sysfs (notably EDID) may block.
         const auto screens = screenMetadata();
@@ -98,7 +98,7 @@ private:
     QList<DisplayBrightnessInfo> snapshot() const
     {
         QList<DisplayBrightnessInfo> result;
-        for (const Display &d : m_displays) result.append(d.info);
+        for (const BrightnessDevice &d : m_displays) result.append(d.info);
         return result;
     }
     void schedule()
@@ -114,7 +114,7 @@ private:
             const QString id = m_pending.firstKey();
             const int value = m_pending.take(id);
             const auto it = std::find_if(m_displays.cbegin(), m_displays.cend(),
-                [&](const Display &d) { return d.info.id == id && d.info.controllable; });
+                [&](const BrightnessDevice &d) { return d.info.id == id && d.info.controllable; });
             if (it == m_displays.cend()) { schedule(); return; }
             m_busy = true;
             m_writesSinceQuery = qMin(4, m_writesSinceQuery + 1);
@@ -125,14 +125,14 @@ private:
         m_queryWanted = false;
         m_writesSinceQuery = 0;
         m_busy = true;
-        scan([this](QList<Display> displays) {
+        scan([this](QList<BrightnessDevice> displays) {
             m_work = std::move(displays);
             m_ddc = QStandardPaths::findExecutable("ddcutil");
             m_detected.clear();
             m_probe = 0;
             m_detectionTime.start();
             bool candidate = false;
-            for (const Display &d : m_work)
+            for (const BrightnessDevice &d : m_work)
                 candidate |= !d.info.isBuiltIn && d.bus >= 0 && !d.identity.isEmpty();
             if (m_ddc.isEmpty() || !candidate) { solidFallback(); return; }
             process({"detect", "--verbose"}, 7000, [this](bool ok, const QByteArray &bytes) {
@@ -193,7 +193,7 @@ private:
         if (m_detectionTime.elapsed() >= 22000) { solidFallback(); return; }
         while (m_probe < m_work.size() && m_probe < 64) {
             const int index = m_probe++;
-            const Display d = m_work[index];
+            const BrightnessDevice d = m_work[index];
             if (index >= 32 || d.info.isBuiltIn || !m_detected.contains(d.bus)
                 || (!m_detected.value(d.bus).isEmpty() && m_detected.value(d.bus) != d.connector)) continue;
             background([d] { return sameDdc(d); }, [this, index, d](bool matches) {
@@ -202,10 +202,10 @@ private:
                 process({"getvcp", "10", "--terse", "--bus", QString::number(d.bus)}, timeout,
                     [this, index, d](bool ok, const QByteArray &bytes) {
                         background([d, ok, bytes] {
-                            Display target = d;
+                            BrightnessDevice target = d;
                             int current = 0, maximum = 0;
                             if (ok && vcp(bytes, current, maximum) && sameDdc(d)) {
-                                target.control = Display::Ddc;
+                                target.control = BrightnessDevice::Ddc;
                                 target.minimum = 0; // MCCS continuous luminance has a zero minimum.
                                 target.maximum = maximum;
                                 target.info.percent = percent(current, 0, maximum);
@@ -214,7 +214,7 @@ private:
                                 target.info.backend = target.info.controllable ? "ddcutil" : "ddcutil-read-only";
                             }
                             return target;
-                        }, [this, index](Display target) {
+                        }, [this, index](BrightnessDevice target) {
                             m_work[index] = std::move(target);
                             probeNext();
                         });
@@ -257,8 +257,8 @@ private:
                 bool valid = false;
                 const qlonglong current = v.toLongLong(&valid);
                 if (success && valid && current >= 0 && current <= maximum) {
-                    Display &d = m_work.first();
-                    d.control = Display::Solid;
+                    BrightnessDevice &d = m_work.first();
+                    d.control = BrightnessDevice::Solid;
                     d.minimum = 0;
                     d.maximum = int(maximum);
                     d.info.percent = percent(int(current), d.minimum, d.maximum);
@@ -282,9 +282,9 @@ private:
         for (const auto &callback : callbacks) callback(result);
         schedule();
     }
-    void finishWrite(const Display &display, int value, bool ok)
+    void finishWrite(const BrightnessDevice &display, int value, bool ok)
     {
-        for (Display &d : m_displays) {
+        for (BrightnessDevice &d : m_displays) {
             if (d.info.id != display.info.id) continue;
             if (ok) d.info.percent = percent(raw(value, d.minimum, d.maximum), d.minimum, d.maximum);
             else {
@@ -296,9 +296,9 @@ private:
         m_busy = false;
         schedule();
     }
-    void write(const Display &d, int value)
+    void write(const BrightnessDevice &d, int value)
     {
-        if (d.control == Display::Sysfs) {
+        if (d.control == BrightnessDevice::Sysfs) {
             const auto screens = screenMetadata();
             background([d, value, screens] {
                 if (!sameSysfs(d, screens) || !QFileInfo(d.controlPath + "/brightness").isWritable()) return false;
@@ -307,7 +307,7 @@ private:
                 return file.open(QIODevice::WriteOnly | QIODevice::Unbuffered)
                     && file.write(bytes) == bytes.size();
             }, [this, d, value](bool ok) { finishWrite(d, value, ok); });
-        } else if (d.control == Display::Ddc) {
+        } else if (d.control == BrightnessDevice::Ddc) {
             if (m_ddc.isEmpty()) { finishWrite(d, value, false); return; }
             // Refresh capability before each write; never reuse another display's
             // range after a hotplug, and serialize/coalesce slider updates.
@@ -328,8 +328,8 @@ private:
                         });
                     });
             });
-        } else if (d.control == Display::Solid) {
-            scan([this, d, value](const QList<Display> &current) {
+        } else if (d.control == BrightnessDevice::Solid) {
+            scan([this, d, value](const QList<BrightnessDevice> &current) {
                 if (current.size() != 1 || current.first().info.id != d.info.id
                     || !current.first().solidEligible || current.first().info.controllable
                     || current.first().connector != d.connector || current.first().path != d.path
