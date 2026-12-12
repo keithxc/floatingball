@@ -1,4 +1,6 @@
 #include "applauncher.h"
+#include "panelkeyboard.h"
+#include "motionpreferences.h"
 #include "applauncher_tile_p.h"
 #include "uilanguage.h"
 #include "adaptive_ui.h"
@@ -167,6 +169,7 @@ AppLauncherPopover::AppLauncherPopover(AppDockModel *dockModel, QWidget *parent)
     m_searchEdit->setMinimumWidth(0);
     // Include QSS vertical padding and the line edit's internal text margins.
     m_searchEdit->setMinimumHeight(AdaptiveUi::minControlHeight(m_searchEdit->font(), 12));
+    m_searchEdit->setAccessibleName(UiLanguage::text("搜索应用"));
     m_searchEdit->setPlaceholderText(UiLanguage::text("搜索应用"));
     m_searchEdit->setToolTip(UiLanguage::text("搜索应用（中英文 / 关键词），回车即开…"));
     m_searchEdit->setAccessibleDescription(m_searchEdit->toolTip());
@@ -261,6 +264,9 @@ AppLauncherPopover::AppLauncherPopover(AppDockModel *dockModel, QWidget *parent)
     }
 
     FloatingWindow::prepare(this, true);
+    PanelKeyboard::install(this, [this] {
+        if (!m_searchEdit->text().isEmpty()) m_searchEdit->clear(); else hide();
+    });
 }
 
 AppLauncherPopover::~AppLauncherPopover()
@@ -340,72 +346,6 @@ void AppLauncherPopover::paintEvent(QPaintEvent *)
     FloatingWindow::paintLiquidGlass(p, rect(), 10.0, 26.0);
 }
 
-void AppLauncherPopover::keyPressEvent(QKeyEvent *event)
-{
-    if (event->key() == Qt::Key_Escape) {
-        if (!m_searchEdit->text().isEmpty()) {
-            m_searchEdit->clear();
-        } else {
-            hide();
-        }
-        return;
-    }
-
-    if (event->key() == Qt::Key_Return || event->key() == Qt::Key_Enter) {
-        if (!m_filteredApps.isEmpty()) {
-            activateApp(m_filteredApps.first(), (event->modifiers() & Qt::ShiftModifier) != 0);
-            return;
-        }
-    }
-
-    if (m_searchEdit->text().isEmpty() &&
-        (event->key() == Qt::Key_Left || event->key() == Qt::Key_Right ||
-         event->key() == Qt::Key_Tab || event->key() == Qt::Key_Backtab)) {
-        const int delta = (event->key() == Qt::Key_Left || event->key() == Qt::Key_Backtab) ? -1 : 1;
-        stepCategory(delta);
-        return;
-    }
-
-    // Instant physical-keyboard search without requiring an explicit tap on the input box
-    const QString txt = event->text();
-    if (!txt.isEmpty() && txt.at(0).isPrint() &&
-        !(event->modifiers() & (Qt::ControlModifier | Qt::AltModifier | Qt::MetaModifier))) {
-        m_searchEdit->setFocus(Qt::ActiveWindowFocusReason);
-        m_searchEdit->insert(txt);
-        return;
-    }
-
-    QWidget::keyPressEvent(event);
-}
-
-bool AppLauncherPopover::eventFilter(QObject *watched, QEvent *event)
-{
-    if (m_gridScroll && watched == m_gridScroll->viewport() && event->type() == QEvent::Resize) {
-        if (auto *empty = m_gridScroll->widget()->findChild<QLabel *>(QStringLiteral("launcherEmpty")))
-            empty->setMaximumWidth(qMax(1, m_gridScroll->viewport()->width() - 12));
-    }
-
-    if (watched == m_searchEdit && event->type() == QEvent::KeyPress) {
-        auto *ke = static_cast<QKeyEvent *>(event);
-        if (ke->key() == Qt::Key_Return || ke->key() == Qt::Key_Enter) {
-            if (!m_filteredApps.isEmpty()) {
-                activateApp(m_filteredApps.first(), (ke->modifiers() & Qt::ShiftModifier) != 0);
-                return true;
-            }
-        } else if (ke->key() == Qt::Key_Escape) {
-            if (!m_searchEdit->text().isEmpty()) m_searchEdit->clear();
-            else hide();
-            return true;
-        } else if (m_searchEdit->text().isEmpty() &&
-                   (ke->key() == Qt::Key_Tab || ke->key() == Qt::Key_Backtab)) {
-            stepCategory(ke->key() == Qt::Key_Backtab ? -1 : 1);
-            return true;
-        }
-    }
-
-    return QWidget::eventFilter(watched, event);
-}
-
 void AppLauncherPopover::changeEvent(QEvent *event)
 {
     if (event->type() == QEvent::ActivationChange && !isActiveWindow()) {
@@ -421,6 +361,9 @@ void AppLauncherPopover::changeEvent(QEvent *event)
 
 void AppLauncherPopover::rebuildCategoryBar()
 {
+    const bool restoreFocus = QApplication::focusWidget() &&
+        QApplication::focusWidget()->objectName() == QLatin1String("catPill") &&
+        QApplication::focusWidget()->window() == this;
     clearLayout(m_catLayout);
     m_visibleCategories.clear();
 
@@ -463,6 +406,7 @@ void AppLauncherPopover::rebuildCategoryBar()
             applyFilter();
         });
         m_catLayout->addWidget(pill);
+        if (restoreFocus && key == m_activeCategory) pill->setFocus(Qt::TabFocusReason);
     }
 }
 
@@ -483,7 +427,7 @@ void AppLauncherPopover::stepCategory(int delta)
     rebuildCategoryBar();
     applyFilter();
 
-    if (m_gridScroll && m_gridScroll->widget()) {
+    if (!MotionPreferences::reduced() && m_gridScroll && m_gridScroll->widget()) {
         QWidget *content = m_gridScroll->widget();
         const QPoint targetPos = content->pos();
         const QPoint startPos(targetPos.x() + (delta > 0 ? 28 : -28), targetPos.y());
@@ -498,6 +442,9 @@ void AppLauncherPopover::stepCategory(int delta)
 
 void AppLauncherPopover::rebuildGrid()
 {
+    QString focusedApp;
+    if (auto *focus = QApplication::focusWidget(); focus && focus->window() == this)
+        focusedApp = focus->property("launcherAppId").toString();
     clearLayout(m_gridLayout);
 
     if (m_filteredApps.isEmpty()) {
@@ -517,6 +464,7 @@ void AppLauncherPopover::rebuildGrid()
     for (int i = 0; i < m_filteredApps.size(); ++i) {
         const DockAppEntry entry = m_filteredApps[i];
         auto *tile = new AppLauncherPrivate::AppGridTile(entry, this);
+        tile->setProperty("launcherAppId", entry.id);
         if (touchScroll) touchScroll->attachWidget(tile);
         if (highlightFirst && i == 0) {
             tile->setProperty("firstMatch", true);
@@ -528,6 +476,7 @@ void AppLauncherPopover::rebuildGrid()
             showTileContextMenu(entry, tile->mapToGlobal(pt));
         });
         m_gridLayout->addWidget(tile);
+        if (!focusedApp.isEmpty() && focusedApp == entry.id) tile->setFocus(Qt::TabFocusReason);
     }
 
     const QString hint = highlightFirst

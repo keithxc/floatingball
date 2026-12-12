@@ -1,4 +1,5 @@
 #include "systempopover.h"
+#include "panelkeyboard.h"
 #include "uilanguage.h"
 #include "adaptive_ui.h"
 #include "floatingwindow.h"
@@ -85,6 +86,10 @@ SystemPopover::SystemPopover(SystemStatusMonitor *monitor, QWidget *parent)
     FloatingWindow::prepare(this, true);
     setAutoFillBackground(false);
     syncHomeFromSnapshot();
+    PanelKeyboard::install(this, [this] {
+        QKeyEvent escape(QEvent::KeyPress, Qt::Key_Escape, Qt::NoModifier);
+        keyPressEvent(&escape);
+    });
 }
 
 SystemPopover::~SystemPopover()
@@ -264,7 +269,7 @@ void SystemPopover::revealTab(Tab tab, const QPoint &anchorGlobal, bool toggle)
     positionNear(anchorGlobal);
     show();
     raise();
-    activateWindow();
+    PanelKeyboard::begin(this);
     installOutsideDismissMonitor();
     syncNetStatsTimer();
 }
@@ -289,6 +294,14 @@ void SystemPopover::showPage(Page page)
     syncNetStatsTimer();
     refreshCurrentPage();
     updatePopoverHeight();
+    PanelKeyboard::refresh(this);
+    if (PanelKeyboard::active(this)) {
+        QTimer::singleShot(0, this, [this] {
+            if (!isVisible()) return;
+            const auto order = PanelKeyboard::focusOrder(this);
+            if (!order.isEmpty()) order.first()->setFocus(Qt::TabFocusReason);
+        });
+    }
 }
 
 void SystemPopover::syncHeaderForPage()

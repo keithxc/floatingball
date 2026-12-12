@@ -1,5 +1,7 @@
 #pragma once
 
+#include "motionpreferences.h"
+
 #include <QAbstractButton>
 #include <QAbstractScrollArea>
 #include <QEasingCurve>
@@ -261,6 +263,7 @@ private:
 
     void startMomentum(qreal pxPerMs)
     {
+        if (MotionPreferences::reduced()) return;
         auto *area = scrollArea();
         if (!area || !std::isfinite(pxPerMs)) return;
         QScrollBar *sb = area->verticalScrollBar();

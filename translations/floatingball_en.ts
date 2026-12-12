@@ -1381,5 +1381,413 @@ Total  ↓ %3 · ↑ %4</translation>
       <source>＋速记</source>
       <translation>＋Quick Note</translation>
     </message>
+    <message>
+      <source>JSON 配置 (*.json)</source>
+      <translation>JSON profiles (*.json)</translation>
+    </message>
+    <message>
+      <source>亮度</source>
+      <translation>Brightness</translation>
+    </message>
+    <message>
+      <source>使用方向键调节，Home 和 End 跳到两端</source>
+      <translation>Adjust with arrow keys; Home and End jump to either end</translation>
+    </message>
+    <message>
+      <source>使用方向键选择选项</source>
+      <translation>Select an option with arrow keys</translation>
+    </message>
+    <message>
+      <source>使用方向键选择，按 Enter 或空格激活</source>
+      <translation>Select with arrow keys; press Enter or Space to activate</translation>
+    </message>
+    <message>
+      <source>保存动作</source>
+      <translation>Save action</translation>
+    </message>
+    <message>
+      <source>保存后，回到快捷甲板选择动作运行；动作作用于运行时的当前窗口。</source>
+      <translation>After saving, return to QuickDeck to run the action; it affects the current window when run.</translation>
+    </message>
+    <message>
+      <source>关闭</source>
+      <translation>Close</translation>
+    </message>
+    <message>
+      <source>减少动态效果</source>
+      <translation>Reduce motion</translation>
+    </message>
+    <message>
+      <source>切换标签页</source>
+      <translation>Switch tab</translation>
+    </message>
+    <message>
+      <source>删除所选动作</source>
+      <translation>Delete action</translation>
+    </message>
+    <message>
+      <source>剪贴板历史</source>
+      <translation>Clipboard history</translation>
+    </message>
+    <message>
+      <source>动作名称</source>
+      <translation>Action name</translation>
+    </message>
+    <message>
+      <source>动态效果</source>
+      <translation>Motion</translation>
+    </message>
+    <message>
+      <source>动画效果</source>
+      <translation>Animation</translation>
+    </message>
+    <message>
+      <source>完整动态效果</source>
+      <translation>Full motion</translation>
+    </message>
+    <message>
+      <source>导入 JSON 配置</source>
+      <translation>Import JSON</translation>
+    </message>
+    <message>
+      <source>导出 JSON 配置</source>
+      <translation>Export JSON</translation>
+    </message>
+    <message>
+      <source>已保存的动作</source>
+      <translation>Saved actions</translation>
+    </message>
+    <message>
+      <source>已置顶</source>
+      <translation>Pinned</translation>
+    </message>
+    <message>
+      <source>快捷动作</source>
+      <translation>Quick actions</translation>
+    </message>
+    <message>
+      <source>快捷动作不可用。</source>
+      <translation>Quick action unavailable.</translation>
+    </message>
+    <message>
+      <source>快捷动作已在其他位置更改，请关闭后重新打开。</source>
+      <translation>Quick actions changed elsewhere. Close and reopen this window.</translation>
+    </message>
+    <message>
+      <source>快捷动作已执行。</source>
+      <translation>Quick action executed.</translation>
+    </message>
+    <message>
+      <source>快捷动作已更改，请重新选择。</source>
+      <translation>Quick actions changed. Select again.</translation>
+    </message>
+    <message>
+      <source>快捷动作数据无效。</source>
+      <translation>Invalid quick action data.</translation>
+    </message>
+    <message>
+      <source>快捷动作数据无效或无法读取。</source>
+      <translation>Quick action data is invalid or unreadable.</translation>
+    </message>
+    <message>
+      <source>我已检查此导入命令的完整路径和参数，允许保存</source>
+      <translation>I checked the full path and arguments of this imported command; allow saving</translation>
+    </message>
+    <message>
+      <source>按 Enter 或空格激活</source>
+      <translation>Press Enter or Space to activate</translation>
+    </message>
+    <message>
+      <source>按 Tab 或 Shift+Tab 移动焦点，按 Esc 返回或关闭</source>
+      <translation>Press Tab or Shift+Tab to move focus; Esc to go back or close</translation>
+    </message>
+    <message>
+      <source>新建</source>
+      <translation>New</translation>
+    </message>
+    <message>
+      <source>无法保存快捷动作。</source>
+      <translation>Could not save quick actions.</translation>
+    </message>
+    <message>
+      <source>无法保存配置：%1</source>
+      <translation>Could not save profile: %1</translation>
+    </message>
+    <message>
+      <source>无法写入配置文件：%1</source>
+      <translation>Could not write profile: %1</translation>
+    </message>
+    <message>
+      <source>无法读取配置文件：%1</source>
+      <translation>Could not read profile: %1</translation>
+    </message>
+    <message>
+      <source>未置顶</source>
+      <translation>Not pinned</translation>
+    </message>
+    <message>
+      <source>步骤顺序</source>
+      <translation>Step order</translation>
+    </message>
+    <message>
+      <source>添加步骤</source>
+      <translation>Add step</translation>
+    </message>
+    <message>
+      <source>移除所选步骤</source>
+      <translation>Remove step</translation>
+    </message>
+    <message>
+      <source>管理快捷动作</source>
+      <translation>Manage quick actions</translation>
+    </message>
+    <message>
+      <source>管理快捷动作…</source>
+      <translation>Manage quick actions…</translation>
+    </message>
+    <message>
+      <source>请先切换到目标窗口，再打开快捷甲板运行。</source>
+      <translation>Switch to the target window, then open QuickDeck to run.</translation>
+    </message>
+    <message>
+      <source>请先检查路径和参数，并明确确认此导入命令。</source>
+      <translation>Check the path and arguments, then explicitly confirm this imported command.</translation>
+    </message>
+    <message>
+      <source>请填写不重复的名称并添加 1 至 8 个步骤，最多保存 16 个动作。</source>
+      <translation>Enter a unique name and add 1–8 steps. You can save up to 16 actions.</translation>
+    </message>
+    <message>
+      <source>请检查截图与录屏命令。</source>
+      <translation>Check the screenshot and screen recording commands.</translation>
+    </message>
+    <message>
+      <source>跟随系统</source>
+      <translation>Follow system</translation>
+    </message>
+    <message>
+      <source>运行：%1</source>
+      <translation>Run: %1</translation>
+    </message>
+    <message>
+      <source>选择步骤</source>
+      <translation>Choose step</translation>
+    </message>
+    <message>
+      <source>选择跟随系统、减少动态效果或完整动态效果。减少动态效果会关闭装饰动画，但保留长按与停留计时。</source>
+      <translation>Choose system, reduced or full motion. Reduced motion disables decorative animations but retains long-press and dwell timers.</translation>
+    </message>
+    <message>
+      <source>配置已导入草稿。请检查预览和命令；保存后生效，取消将还原。</source>
+      <translation>Profile imported as a draft. Check the preview and commands; save to apply or cancel to restore.</translation>
+    </message>
+    <message>
+      <source>配置已导出。</source>
+      <translation>Profile exported.</translation>
+    </message>
+    <message>
+      <source>配置文件无效：%1</source>
+      <translation>Invalid profile: %1</translation>
+    </message>
+    <message>
+      <source>配置文件过大。</source>
+      <translation>Profile is too large.</translation>
+    </message>
+    <message>
+      <source>键盘操作</source>
+      <translation>Keyboard controls</translation>
+    </message>
+    <message>
+      <source>键盘模式下不可用，请使用触控操作目标窗口</source>
+      <translation>Unavailable in keyboard mode; use touch to interact with the target window</translation>
+    </message>
+    <message>
+      <source>使用方向键调节音量，按 Enter 或空格切换静音</source>
+      <translation>Use arrow keys to adjust volume; press Enter or Space to toggle mute</translation>
+    </message>
+    <message>
+      <source>上一首</source>
+      <translation>Previous</translation>
+    </message>
+    <message>
+      <source>下一首</source>
+      <translation>Next</translation>
+    </message>
+    <message>
+      <source>播放或暂停</source>
+      <translation>Play or pause</translation>
+    </message>
+    <message>
+      <source>悬浮球设置缺少字段或包含未知字段。</source>
+      <translation>Ball settings have missing or unknown fields.</translation>
+    </message>
+    <message>
+      <source>悬浮球设置 %1 必须是布尔值。</source>
+      <translation>Ball setting %1 must be a boolean.</translation>
+    </message>
+    <message>
+      <source>悬浮球的大小、位置、环数或不透明度超出范围。</source>
+      <translation>Ball size, placement, ring count or opacity is out of range.</translation>
+    </message>
+    <message>
+      <source>快捷扇形菜单的操作必须是数组。</source>
+      <translation>Quick fan actions must be an array.</translation>
+    </message>
+    <message>
+      <source>快捷扇形菜单的操作槽数量不正确。</source>
+      <translation>Quick fan actions have the wrong slot count.</translation>
+    </message>
+    <message>
+      <source>快捷扇形菜单包含未知或重复的操作。</source>
+      <translation>Quick fan actions contain an unknown or repeated action.</translation>
+    </message>
+    <message>
+      <source>球面设置缺少字段或包含未知字段。</source>
+      <translation>Orb face settings have missing or unknown fields.</translation>
+    </message>
+    <message>
+      <source>球面指标 %1 无效。</source>
+      <translation>Orb metric %1 is invalid.</translation>
+    </message>
+    <message>
+      <source>球心、强调色或隐私指示器设置无效。</source>
+      <translation>Orb center, accent or privacy indicator settings are invalid.</translation>
+    </message>
+    <message>
+      <source>外观设置要求面板色调不透明度为 0.10 至 0.88，模糊选项为布尔值。</source>
+      <translation>Appearance requires panel tint opacity from 0.10 to 0.88 and a blur boolean.</translation>
+    </message>
+    <message>
+      <source>一个配置最多可包含 128 个屏幕。</source>
+      <translation>A profile may contain at most 128 screens.</translation>
+    </message>
+    <message>
+      <source>屏幕 ID %1 已保留、无效或与其他屏幕冲突。</source>
+      <translation>Screen ID %1 is reserved, invalid or conflicts with another screen.</translation>
+    </message>
+    <message>
+      <source>屏幕 %1 必须包含一个对象。</source>
+      <translation>Screen %1 must contain an object.</translation>
+    </message>
+    <message>
+      <source>屏幕 %1 的位置、大小或可见性设置无效。</source>
+      <translation>Screen %1 has invalid placement, size or visibility settings.</translation>
+    </message>
+    <message>
+      <source>捕获设置需要截图和录屏命令。</source>
+      <translation>Capture settings require screenshot and recording commands.</translation>
+    </message>
+    <message>
+      <source>捕获命令 %1 的可执行文件或参数列表无效。</source>
+      <translation>Capture command %1 has an invalid executable or argument list.</translation>
+    </message>
+    <message>
+      <source>导入的配置不允许包含捕获命令 %1。</source>
+      <translation>Capture command %1 is not allowed in imported profiles.</translation>
+    </message>
+    <message>
+      <source>快捷面板宏的名称、操作或限制无效。</source>
+      <translation>Quick deck macros have invalid names, actions or limits.</translation>
+    </message>
+    <message>
+      <source>快捷面板宏包含无效字段或名称字符。</source>
+      <translation>A quick deck macro has invalid fields or name characters.</translation>
+    </message>
+    <message>
+      <source>快捷面板宏包含不支持的操作。</source>
+      <translation>A quick deck macro contains an unsupported action.</translation>
+    </message>
+    <message>
+      <source>配置缺少字段或包含未知字段。</source>
+      <translation>The profile has missing or unknown fields.</translation>
+    </message>
+    <message>
+      <source>仅支持配置架构版本 1。</source>
+      <translation>Only profile schema version 1 is supported.</translation>
+    </message>
+    <message>
+      <source>配置字段 %1 必须是对象。</source>
+      <translation>Profile field %1 must be an object.</translation>
+    </message>
+    <message>
+      <source>动画效果必须为 system、reduced 或 full。</source>
+      <translation>Motion must be system, reduced or full.</translation>
+    </message>
+    <message>
+      <source>快捷面板宏必须是数组。</source>
+      <translation>Quick deck macros must be an array.</translation>
+    </message>
+    <message>
+      <source>配置超过 256 KiB 大小限制。</source>
+      <translation>The profile exceeds the 256 KiB size limit.</translation>
+    </message>
+    <message>
+      <source>保存的设置包含超过 128 个屏幕。</source>
+      <translation>Stored settings contain more than 128 screens.</translation>
+    </message>
+    <message>
+      <source>捕获命令 %1 需要在本机批准其具体可执行文件和参数。</source>
+      <translation>Capture command %1 requires local approval of its exact executable and arguments.</translation>
+    </message>
+    <message>
+      <source>设置 %1 包含其他设置，无法安全替换。</source>
+      <translation>Setting %1 contains other settings and cannot be replaced safely.</translation>
+    </message>
+    <message>
+      <source>无法读取此更改所需的设置。</source>
+      <translation>Cannot read the settings needed for this change.</translation>
+    </message>
+    <message>
+      <source>无法保存设置。先前的配置值已在内存中恢复；已尝试回滚磁盘上的更改。</source>
+      <translation>Settings could not be saved. Previous profile values were restored in memory; disk rollback was attempted.</translation>
+    </message>
+    <message>
+      <source>未提供配置输出。</source>
+      <translation>No profile output was provided.</translation>
+    </message>
+    <message>
+      <source>配置为空或超过 256 KiB 大小限制。</source>
+      <translation>The profile is empty or exceeds the 256 KiB size limit.</translation>
+    </message>
+    <message>
+      <source>配置必须是有效的 JSON 对象。</source>
+      <translation>The profile must be a valid JSON object.</translation>
+    </message>
+    <message>
+      <source>配置包含重复的 JSON 字段名。</source>
+      <translation>The profile contains duplicate JSON field names.</translation>
+    </message>
+    <message>
+      <source>无法读取设置。</source>
+      <translation>Cannot read settings.</translation>
+    </message>
+    <message>
+      <source>保存的捕获命令无效。请在设置中修复。</source>
+      <translation>Stored capture commands are invalid. Repair them in Settings.</translation>
+    </message>
+    <message>
+      <source>保存的快捷面板宏超过大小限制。</source>
+      <translation>Stored quick deck macros exceed the size limit.</translation>
+    </message>
+    <message>
+      <source>保存的快捷面板宏包含无效或重复的 JSON 字段。</source>
+      <translation>Stored quick deck macros contain invalid or duplicate JSON fields.</translation>
+    </message>
+    <message>
+      <source>无法写入设置。</source>
+      <translation>Cannot write settings.</translation>
+    </message>
+    <message>
+      <source>无法读取配置文件。</source>
+      <translation>Cannot read the profile file.</translation>
+    </message>
+    <message>
+      <source>请选择普通 JSON 配置文件。</source>
+      <translation>Please select a regular JSON profile file.</translation>
+    </message>
+    <message>
+      <source>键盘模式：选择记录后按 Enter 复制并收起</source>
+      <translation>Keyboard mode: select an entry and press Enter to copy and collapse</translation>
+    </message>
   </context>
 </TS>

@@ -79,6 +79,8 @@ QWidget *SystemPopover::buildMihomoPage(QWidget *parent)
     tunRow->addWidget(m_mhDelayBtn);
 
     m_mhTunToggle = new IosToggleSwitch(tunCard);
+    m_mhTunToggle->setAccessibleName(UiLanguage::text("TUN 透明代理"));
+    m_mhSummaryLbl->setBuddy(m_mhTunToggle);
     m_mhTunToggle->setOnColor(QColor("#10b981"));
     m_mhTunToggle->onToggled = [this] { toggleMihomoTun(); };
     tunRow->addWidget(m_mhTunToggle);

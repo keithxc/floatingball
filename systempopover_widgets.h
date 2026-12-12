@@ -16,6 +16,10 @@ public:
     void setRange(int minVal, int maxVal);
     void setValue(int val);
     int value() const;
+    int minimum() const { return m_min; }
+    int maximum() const { return m_max; }
+    void setUserValue(int value);
+    void activateIcon();
     void setIcon(FloatingIcons::Icon icon);
     void setBadgeText(const QString &text);
     QString badgeText() const { return m_badgeText; }
@@ -32,6 +36,7 @@ protected:
     void mouseMoveEvent(QMouseEvent *e) override;
     void mouseReleaseEvent(QMouseEvent *e) override;
     void wheelEvent(QWheelEvent *e) override;
+    void keyPressEvent(QKeyEvent *e) override;
 
 private:
     void updateFromY(qreal y);
@@ -56,6 +61,7 @@ public:
     explicit IosToggleSwitch(QWidget *parent = nullptr);
     void setChecked(bool checked);
     bool isChecked() const;
+    void toggle();
     void setOnColor(const QColor &color);
     std::function<void()> onToggled;
 
@@ -63,8 +69,12 @@ protected:
     void changeEvent(QEvent *event) override;
     void paintEvent(QPaintEvent *) override;
     void mouseReleaseEvent(QMouseEvent *e) override;
+    void keyPressEvent(QKeyEvent *e) override;
 
 private:
     bool m_checked = false;
     QColor m_onColor{QStringLiteral("#34c759")};
 };
+
+// Registers value/action interfaces for the two custom-painted controls.
+void installSystemPopoverAccessibility();

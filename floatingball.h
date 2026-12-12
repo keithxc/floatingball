@@ -29,6 +29,7 @@ class QuickDeck;
 class SystemPopover;
 class QScreen;
 class QTimer;
+class FloatingBallProfileSession;
 class FloatingBall;
 
 QT_BEGIN_NAMESPACE
@@ -168,6 +169,7 @@ private:
     // Unified pointer/touch state machine (Xiaomi Mi 5 + fooView fusion)
     friend class RadialFanOverlay;
     friend class MultiScreenTestPeer;
+    friend class FloatingBallProfileSession;
     QPointF pointerGlobalPos(const QPointF &localPos, const QPointF &eventGlobalPos) const;
     void beginPointerInteraction(const QPointF &globalPos, Qt::KeyboardModifiers modifiers);
     void updatePointerInteraction(const QPointF &globalPos);
@@ -282,6 +284,7 @@ private:
     bool m_pointerInside = false;
     bool m_menuOpen = false;
     bool m_settingsOpen = false;
+    QPointer<FloatingBallProfileSession> m_profileSession;
     bool m_screenAdaptationPending = false;
     bool m_adaptingScreen = false;
     bool m_waylandSurfaceClosed = false;

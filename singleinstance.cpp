@@ -1,4 +1,5 @@
 #include "singleinstance.h"
+#include "keyboardpanelcommand.h"
 
 #include <QCryptographicHash>
 #include <QDeadlineTimer>
@@ -26,7 +27,8 @@ constexpr int requestTimeoutMs = 2500;
 bool validCommand(const QByteArray &command)
 {
     return command == "record" || command == "capture" || command == "show-clipboard"
-        || command == "show-deck" || command == "show";
+        || command == "show-deck" || command == "show"
+        || KeyboardPanelCommand::panelForCommand(command) != KeyboardPanelCommand::Panel::None;
 }
 
 #ifdef Q_OS_UNIX

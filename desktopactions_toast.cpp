@@ -1,5 +1,6 @@
 #include "desktopactions.h"
 #include "floatingwindow.h"
+#include "motionpreferences.h"
 
 #include <QApplication>
 #include <QGuiApplication>
@@ -31,7 +32,7 @@ public:
         m_anim = new QVariantAnimation(this);
         connect(m_anim, &QVariantAnimation::valueChanged, this, [this](const QVariant &v) {
             m_progress = v.toReal();
-            move(m_targetPos + QPoint(0, qRound((1.0 - m_progress) * -8.0)));
+            updatePosition();
             update();
         });
         connect(m_anim, &QVariantAnimation::finished, this, [this] {
@@ -70,14 +71,14 @@ public:
             m_targetPos = QPoint(bounds.center().x() - w / 2, bounds.top() + 18);
             if (!isVisible()) {
                 m_progress = 0.0;
-                move(m_targetPos + QPoint(0, -8));
+                updatePosition();
             } else {
                 move(m_targetPos);
             }
             setProperty("floatingballAssignedScreen", QVariant::fromValue(screen));
         } else if (!isVisible()) {
             m_progress = 0.0;
-            move(m_targetPos + QPoint(0, -8));
+            updatePosition();
         }
         FloatingWindow::prepare(this, false);
         m_visibleWanted = true;
@@ -106,6 +107,13 @@ protected:
     }
 
 private:
+    void updatePosition()
+    {
+        const int offset = MotionPreferences::reduced()
+            ? 0 : qRound((1.0 - m_progress) * -8.0);
+        move(m_targetPos + QPoint(0, offset));
+    }
+
     void animateTo(qreal end, int duration)
     {
         m_anim->stop();

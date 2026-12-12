@@ -1,5 +1,6 @@
 #include "floatingball.h"
 #include "panelbackdrop.h"
+#include "motionpreferences.h"
 #include <QEasingCurve>
 #include <QSignalBlocker>
 #include <QTimer>
@@ -17,6 +18,19 @@ QList<QRectF> FloatingBall::allOrbitSlotGlobalRects() const
 void FloatingBall::animateFanTo(bool open)
 {
     m_orbitVisible = open;
+    if (MotionPreferences::reduced()) {
+        if (m_orbitAnimation) m_orbitAnimation->stop();
+        m_orbitProgress = open ? 1.0 : 0.0;
+        if (m_fanOverlay) {
+            m_fanOverlay->syncProgress(m_orbitProgress);
+            if (!open && (m_fanOverlay->overlayMode() == RadialFanOverlay::TapFanMode ||
+                          m_fanOverlay->overlayMode() == RadialFanOverlay::FlickFanMode))
+                m_fanOverlay->dismissOverlay(true);
+        }
+        refreshBallOpacity();
+        update();
+        return;
+    }
     if (!m_orbitAnimation) {
         m_orbitAnimation = new QVariantAnimation(this);
         connect(m_orbitAnimation, &QVariantAnimation::valueChanged, this, [this](const QVariant &v) {
@@ -115,6 +129,11 @@ void FloatingBall::stopCrosshairDwell()
 void FloatingBall::animateBallOpacity(qreal target, int duration)
 {
     m_opacityAnimation->stop();
+    if (MotionPreferences::reduced()) {
+        m_ballOpacity = target;
+        update();
+        return;
+    }
     if (qAbs(m_ballOpacity - target) < 0.001) return;
     const QSignalBlocker blocker(m_opacityAnimation);
     m_opacityAnimation->setStartValue(m_ballOpacity);

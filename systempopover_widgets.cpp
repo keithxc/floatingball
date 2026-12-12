@@ -1,6 +1,8 @@
 #include "systempopover_widgets.h"
 #include "adaptive_ui.h"
 #include <QEvent>
+#include <QAccessible>
+#include <QKeyEvent>
 #include <QFontMetrics>
 #include <QMouseEvent>
 #include <QPainter>
@@ -14,6 +16,10 @@ CapsuleSlider::CapsuleSlider(FloatingIcons::Icon icon, const QColor &fillColor,
     , m_fillColor(fillColor)
     , m_emptyIconColor(emptyIconColor)
 {
+    installSystemPopoverAccessibility();
+    setFocusPolicy(Qt::StrongFocus);
+    setProperty("panelKeyboardControl", true);
+    setProperty("panelKeyboardRole", "slider");
     updateBadgeMinimum();
     setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
     setCursor(Qt::PointingHandCursor);
@@ -42,6 +48,8 @@ void CapsuleSlider::setValue(int val)
     const int clamped = qBound(m_min, val, m_max);
     if (clamped == m_value) return;
     m_value = clamped;
+    QAccessibleValueChangeEvent changed(this, m_value);
+    QAccessible::updateAccessibility(&changed);
     update();
 }
 
@@ -182,6 +190,11 @@ void CapsuleSlider::paintEvent(QPaintEvent *)
         ? QColor("#fb7185")
         : (frac > 0.02 ? m_emptyIconColor : QColor(168, 178, 194, 175));
     FloatingIcons::draw(p, m_icon, iconRect, iconColor);
+    if (hasFocus()) {
+        p.setPen(QPen(QColor("#7cc8ff"), 2, Qt::DashLine));
+        p.setBrush(Qt::NoBrush);
+        p.drawRoundedRect(rect().adjusted(2, 2, -3, -3), 14, 14);
+    }
 }
 
 void CapsuleSlider::mousePressEvent(QMouseEvent *e)
@@ -243,11 +256,7 @@ void CapsuleSlider::wheelEvent(QWheelEvent *e)
     }
     const int step = (e->angleDelta().y() > 0) ? 4 : -4;
     const int next = qBound(m_min, m_value + step, m_max);
-    if (next != m_value) {
-        m_value = next;
-        update();
-        if (onValueChanged) onValueChanged(m_value);
-    }
+    setUserValue(next);
     e->accept();
 }
 
@@ -257,16 +266,16 @@ void CapsuleSlider::updateFromY(qreal y)
     const qreal span = qMax(1.0, height() - pad * 2.0);
     const qreal frac = qBound(0.0, (height() - pad - y) / span, 1.0);
     const int next = qRound(m_min + frac * (m_max - m_min));
-    if (next != m_value) {
-        m_value = next;
-        update();
-        if (onValueChanged) onValueChanged(m_value);
-    }
+    setUserValue(next);
 }
 
 IosToggleSwitch::IosToggleSwitch(QWidget *parent)
     : QWidget(parent)
 {
+    installSystemPopoverAccessibility();
+    setFocusPolicy(Qt::StrongFocus);
+    setProperty("panelKeyboardControl", true);
+    setProperty("panelKeyboardRole", "toggle");
     const int h = qMax(26, AdaptiveUi::minControlHeight(font()));
     setFixedSize(qRound(h * 44.0 / 26.0), h);
     setCursor(Qt::PointingHandCursor);
@@ -285,6 +294,10 @@ void IosToggleSwitch::setChecked(bool checked)
 {
     if (m_checked == checked) return;
     m_checked = checked;
+    QAccessible::State state;
+    state.checked = true;
+    QAccessibleStateChangeEvent changed(this, state);
+    QAccessible::updateAccessibility(&changed);
     update();
 }
 
@@ -319,6 +332,11 @@ void IosToggleSwitch::paintEvent(QPaintEvent *)
     p.drawEllipse(knob.translated(0.0, 1.0));
     p.setBrush(isEnabled() ? QColor("#ffffff") : QColor(226, 232, 240, 180));
     p.drawEllipse(knob);
+    if (hasFocus()) {
+        p.setPen(QPen(QColor("#7cc8ff"), 2, Qt::DashLine));
+        p.setBrush(Qt::NoBrush);
+        p.drawRoundedRect(rect().adjusted(2, 2, -3, -3), rad, rad);
+    }
 }
 
 void IosToggleSwitch::mouseReleaseEvent(QMouseEvent *e)
@@ -329,4 +347,55 @@ void IosToggleSwitch::mouseReleaseEvent(QMouseEvent *e)
         return;
     }
     QWidget::mouseReleaseEvent(e);
+}
+
+void CapsuleSlider::setUserValue(int value)
+{
+    if (!isEnabled()) return;
+    const int before = m_value;
+    setValue(value);
+    if (before != m_value && onValueChanged) onValueChanged(m_value);
+}
+
+void CapsuleSlider::activateIcon()
+{
+    if (isEnabled() && onIconTapped) onIconTapped();
+}
+
+void CapsuleSlider::keyPressEvent(QKeyEvent *e)
+{
+    if (!isEnabled() || (e->modifiers() & (Qt::ControlModifier | Qt::AltModifier | Qt::MetaModifier))) {
+        QWidget::keyPressEvent(e);
+        return;
+    }
+    switch (e->key()) {
+    case Qt::Key_Up: case Qt::Key_Right: setUserValue(m_value + 1); break;
+    case Qt::Key_Down: case Qt::Key_Left: setUserValue(m_value - 1); break;
+    case Qt::Key_PageUp: setUserValue(m_value + 10); break;
+    case Qt::Key_PageDown: setUserValue(m_value - 10); break;
+    case Qt::Key_Home: setUserValue(m_min); break;
+    case Qt::Key_End: setUserValue(m_max); break;
+    case Qt::Key_Space: case Qt::Key_Return: case Qt::Key_Enter:
+        if (!onIconTapped) { e->ignore(); return; }
+        if (!e->isAutoRepeat()) activateIcon();
+        break;
+    default: QWidget::keyPressEvent(e); return;
+    }
+    e->accept();
+}
+
+void IosToggleSwitch::toggle()
+{
+    if (isEnabled() && onToggled) onToggled();
+}
+
+void IosToggleSwitch::keyPressEvent(QKeyEvent *e)
+{
+    if (isEnabled() && !(e->modifiers() & (Qt::ControlModifier | Qt::AltModifier | Qt::MetaModifier)) &&
+        (e->key() == Qt::Key_Space || e->key() == Qt::Key_Return || e->key() == Qt::Key_Enter)) {
+        if (!e->isAutoRepeat()) toggle();
+        e->accept();
+        return;
+    }
+    QWidget::keyPressEvent(e);
 }

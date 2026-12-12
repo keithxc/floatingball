@@ -1,4 +1,7 @@
 #include "quickdeck.h"
+#include "quickdeckmacros.h"
+#include "panelkeyboard.h"
+#include "motionpreferences.h"
 #include "uilanguage.h"
 #include "adaptive_ui.h"
 #include "adaptive_flow_layout.h"
@@ -118,6 +121,15 @@ QuickDeck::QuickDeck(QWidget *parent) : QWidget(parent)
     AdaptiveUi::fitButton(closeBtn);
     closeBtn->setCursor(Qt::PointingHandCursor);
     connect(closeBtn, &QToolButton::clicked, this, &QWidget::hide);
+    auto *keyboardBtn = new QToolButton(header);
+    keyboardBtn->setObjectName(QStringLiteral("deckKeyboard"));
+    keyboardBtn->setAccessibleName(UiLanguage::text("键盘操作"));
+    keyboardBtn->setToolTip(keyboardBtn->accessibleName());
+    keyboardBtn->setIcon(FloatingIcons::make(FloatingIcons::Keyboard, QColor("#dce3ed"), 18));
+    keyboardBtn->setToolButtonStyle(Qt::ToolButtonIconOnly);
+    AdaptiveUi::fitButton(keyboardBtn);
+    connect(keyboardBtn, &QToolButton::clicked, this, [this] { PanelKeyboard::begin(this); });
+    hRow->addWidget(keyboardBtn);
     hRow->addWidget(closeBtn);
     layout->addWidget(header);
 
@@ -165,6 +177,10 @@ QuickDeck::QuickDeck(QWidget *parent) : QWidget(parent)
     auto *copyBtn = makeTile(UiLanguage::text("复制"), FloatingIcons::Copy, "deckCopy");
     m_paste = makeTile(UiLanguage::text("粘贴"), FloatingIcons::Paste, "deckPaste");
 
+    // These backends require the original application to remain foreground.
+    // Keyboard mode must never send their shortcuts to FloatingBall itself.
+    for (QToolButton *b : {m_closeWindow, minWin, fullWin, nextTab, backBtn, fwdBtn, copyBtn, m_paste})
+        b->setProperty("panelRequiresForeground", true);
     grid->addWidget(m_closeWindow);
     grid->addWidget(minWin);
     grid->addWidget(fullWin);
@@ -203,6 +219,7 @@ QuickDeck::QuickDeck(QWidget *parent) : QWidget(parent)
 
     m_volumeSlider = new QSlider(Qt::Horizontal, card);
     m_volumeSlider->setObjectName(QStringLiteral("deckVolumeSlider"));
+    m_volumeSlider->setAccessibleName(UiLanguage::text("音量"));
     m_volumeSlider->setRange(0, 100);
     m_volumeSlider->setValue(60);
     m_volumeSlider->setMinimumHeight(36);
@@ -261,6 +278,7 @@ QuickDeck::QuickDeck(QWidget *parent) : QWidget(parent)
 
     m_brightnessSlider = new QSlider(Qt::Horizontal, m_brightnessRow);
     m_brightnessSlider->setObjectName(QStringLiteral("deckBrightnessSlider"));
+    m_brightnessSlider->setAccessibleName(UiLanguage::text("亮度"));
     m_brightnessSlider->setRange(1, 100);
     m_brightnessSlider->setValue(70);
     m_brightnessSlider->setMinimumHeight(36);
@@ -316,7 +334,9 @@ QuickDeck::QuickDeck(QWidget *parent) : QWidget(parent)
     connect(setBtn, &QToolButton::clicked, this, [this] { hide(); emit settingsRequested(); });
 #endif
 
+    layout->addWidget(QuickDeckMacros::createWidget(card));
     FloatingWindow::prepare(this, false);
+    PanelKeyboard::install(this, [this] { hide(); });
 }
 
 void QuickDeck::reveal(const QPoint &anchor, bool toggle, ForegroundAction::Target foreground)
@@ -356,9 +376,10 @@ void QuickDeck::reveal(const QPoint &anchor, bool toggle, ForegroundAction::Targ
         target.setX(qBound(bounds.left() + 6, target.x(), qMax(bounds.left() + 6, bounds.right() - width() - 5)));
         target.setY(qBound(bounds.top() + 6, anchor.y() - height() / 2, qMax(bounds.top() + 6, bounds.bottom() - height() - 5)));
     }
-    move(target + QPoint(0, 10));
+    move(MotionPreferences::reduced() ? target : target + QPoint(0, 10));
     show();
     raise();
+    if (MotionPreferences::reduced()) return;
     auto *anim = new QPropertyAnimation(this, "pos", this);
     anim->setDuration(180);
     anim->setStartValue(pos());

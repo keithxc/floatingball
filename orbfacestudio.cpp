@@ -437,7 +437,7 @@ OrbFaceStudio::OrbFaceStudio(SystemStatusMonitor *monitor,
     }
 
     if (m_monitor) {
-        connect(m_monitor, &SystemStatusMonitor::statusChanged, this, [this](const SystemStatusSnapshot &st) {
+        m_monitorConnection = connect(m_monitor, &SystemStatusMonitor::statusChanged, this, [this](const SystemStatusSnapshot &st) {
             m_canvas->setSnapshot(st);
             updatePreviewAndTooltip();
         });
@@ -468,6 +468,13 @@ FaceConfig OrbFaceStudio::config() const
     cfg.showPrivacyDots = m_privacyCheck->isChecked();
     cfg.showRadarDots = m_radarCheck->isChecked();
     return cfg;
+}
+
+void OrbFaceStudio::stopLivePreview()
+{
+    if (m_liveTimer) m_liveTimer->stop();
+    disconnect(m_monitorConnection);
+    m_monitorConnection = {};
 }
 
 void OrbFaceStudio::setConfig(const FaceConfig &cfg)

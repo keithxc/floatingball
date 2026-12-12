@@ -105,6 +105,7 @@ public:
     void setStatusOrbEnabled(bool enabled);
     void setSimulateAlerts(bool simulate);
     OrbPreviewCanvas *previewCanvas() const { return m_canvas; }
+    void stopLivePreview();
 
 signals:
     void configChanged(const StatusOrbRenderer::FaceConfig &cfg);
@@ -128,6 +129,7 @@ private:
     QLabel *m_tooltipPreview = nullptr;
     QLabel *m_previewCaption = nullptr;
     QTimer *m_liveTimer = nullptr;
+    QMetaObject::Connection m_monitorConnection;
     bool m_updatingUi = false;
 };
 

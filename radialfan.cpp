@@ -1,5 +1,6 @@
 #include "floatingball.h"
 #include "floatingwindow.h"
+#include "motionpreferences.h"
 #include <QGuiApplication>
 #include <QLineF>
 #include <QTimer>
@@ -19,6 +20,10 @@ RadialFanOverlay::RadialFanOverlay(FloatingBall *owner)
     setAttribute(Qt::WA_AcceptTouchEvents);
     setMouseTracking(true);
     FloatingWindow::prepare(this, false);
+    connect(MotionPreferences::instance(), &MotionPreferences::changed, this, [this] {
+        refreshLiveLayout();
+        update();
+    });
 
     // Deliberate 850ms hold opens Level-3 DBusMenu on touchscreen without
     // hijacking normal swipe-release / left-click Activate!

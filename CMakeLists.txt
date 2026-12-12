@@ -20,6 +20,11 @@ set(FLOATINGBALL_CORE_SOURCES
     adaptive_ui.cpp adaptive_ui.h
     adaptive_overflow_bar.cpp
     adaptive_flow_layout.cpp adaptive_flow_layout.h
+    motionpreferences.cpp
+    panelkeyboard.cpp
+    profile.cpp
+    profile_validation.cpp
+    floatingball_profile.cpp
     floatingball.cpp
     floatingball.h
     floatingball.ui
@@ -42,13 +47,16 @@ set(FLOATINGBALL_CORE_SOURCES
     radialfan_paint.cpp
     radialfan_slots.cpp
     clipboardbubble.cpp
+    clipboardbubble_keyboard.cpp
     clipboardreader.cpp
     clipboardreader_worker.cpp
     foregroundaction.cpp
     clipboardbubble.h
     quickdeck.cpp
     quickdeck.h
+    quickdeckmacros.cpp
     systempopover.cpp
+    systempopover_accessibility.cpp
     systempopover.h
     systempopover_bluetooth.cpp
     systempopover_cellular.cpp
@@ -67,6 +75,7 @@ set(FLOATINGBALL_CORE_SOURCES
     systempopover_wifi.cpp
     systempopover_wifi_actions.cpp
     applauncher.cpp
+    applauncher_keyboard.cpp
     applauncher.h
     applauncher_catalog.cpp
     floatingwindow.cpp
@@ -120,6 +129,7 @@ target_sources(floatingball-core PRIVATE
 
 if(APPLE AND NOT IOS)
     target_sources(floatingball-core PRIVATE
+        motionpreferences_mac.mm
         appdock_mac.mm
         appdock_ax_mac.mm
         appdock_windows_mac.mm
@@ -245,6 +255,12 @@ if(FLOATINGBALL_BUILD_TESTS)
     endfunction()
 
     floatingball_add_check(adaptive-primitives tests/adaptive-primitives-test.cpp)
+    floatingball_add_check(profile tests/profile-test.cpp)
+    floatingball_add_check(profile-json tests/profile-json-test.cpp)
+    floatingball_add_check(profile-settings tests/profile-settings-test.cpp)
+    floatingball_add_check(quickdeck-macros tests/quickdeckmacros-test.cpp)
+    floatingball_add_check(motion tests/motion-test.cpp "${CMAKE_CURRENT_BINARY_DIR}")
+    floatingball_add_check(panel-keyboard tests/panelkeyboard-test.cpp "${CMAKE_CURRENT_BINARY_DIR}")
     set(adaptive_test_dir "${CMAKE_CURRENT_BINARY_DIR}/adaptive-ui-data")
     floatingball_add_check(adaptive-ui-zero-clip tests/adaptive-ui-guard-test.cpp "${adaptive_test_dir}" --dpi 1)
     target_sources(floatingball-adaptive-ui-zero-clip-test PRIVATE tests/adaptive-ui-audit.cpp)
@@ -268,6 +284,9 @@ if(FLOATINGBALL_BUILD_TESTS)
     floatingball_add_check(capture-settings tests/capturesettings-test.cpp)
     # Use Qt's private QPA API only in the synthetic display fixture.
     find_package(Qt6 REQUIRED COMPONENTS GuiPrivate)
+    floatingball_add_check(profile-screens tests/profile-screens-test.cpp)
+    target_sources(floatingball-profile-screens-test PRIVATE tests/multiscreen-fixture.cpp)
+    target_link_libraries(floatingball-profile-screens-test PRIVATE Qt6::GuiPrivate)
     add_executable(floatingball-mixed-dpi-test tests/multiscreen-test.cpp tests/multiscreen-fixture.cpp)
     target_link_libraries(floatingball-mixed-dpi-test PRIVATE floatingball-core Qt6::GuiPrivate)
     foreach(suite IN ITEMS layout topology)

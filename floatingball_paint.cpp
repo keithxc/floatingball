@@ -1,5 +1,6 @@
 #include "floatingball.h"
 #include "uiicons.h"
+#include "motionpreferences.h"
 #include <QDateTime>
 #include <QPainter>
 #include <cmath>
@@ -115,7 +116,7 @@ void FloatingBall::paintEvent(QPaintEvent *)
 
     // Obsidian glass sphere body
     QLinearGradient surface(sphereRect.topLeft(), sphereRect.bottomRight());
-    if (m_gestureMode == GestureMoveBall || m_pickupPulse > 0.05) {
+    if (m_gestureMode == GestureMoveBall || (!MotionPreferences::reduced() && m_pickupPulse > 0.05)) {
         surface.setColorAt(0.0, QColor(46, 92, 168, 240));
         surface.setColorAt(1.0, QColor(24, 48, 96, 245));
     } else {

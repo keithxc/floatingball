@@ -71,6 +71,8 @@ QWidget *makeIosSwitchCard(QWidget *parent, const QString &label, IosToggleSwitc
     hl->addWidget(lbl, 1);
     auto *sw = new IosToggleSwitch(card);
     sw->setOnColor(onColor);
+    sw->setAccessibleName(label);
+    lbl->setBuddy(sw);
     hl->addWidget(sw);
     if (outToggle) *outToggle = sw;
     return card;

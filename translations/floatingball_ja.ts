@@ -1381,5 +1381,413 @@
       <source>＋速记</source>
       <translation>＋クイックメモ</translation>
     </message>
+    <message>
+      <source>JSON 配置 (*.json)</source>
+      <translation>JSON設定 (*.json)</translation>
+    </message>
+    <message>
+      <source>亮度</source>
+      <translation>明るさ</translation>
+    </message>
+    <message>
+      <source>使用方向键调节，Home 和 End 跳到两端</source>
+      <translation>矢印キーで調整、HomeとEndで両端へ移動</translation>
+    </message>
+    <message>
+      <source>使用方向键选择选项</source>
+      <translation>矢印キーで項目を選択</translation>
+    </message>
+    <message>
+      <source>使用方向键选择，按 Enter 或空格激活</source>
+      <translation>矢印キーで選択し、Enterまたはスペースで実行</translation>
+    </message>
+    <message>
+      <source>保存动作</source>
+      <translation>アクションを保存</translation>
+    </message>
+    <message>
+      <source>保存后，回到快捷甲板选择动作运行；动作作用于运行时的当前窗口。</source>
+      <translation>保存後、クイックデッキに戻って実行するアクションを選択します。実行時の現在のウィンドウに作用します。</translation>
+    </message>
+    <message>
+      <source>关闭</source>
+      <translation>閉じる</translation>
+    </message>
+    <message>
+      <source>减少动态效果</source>
+      <translation>視差効果を減らす</translation>
+    </message>
+    <message>
+      <source>切换标签页</source>
+      <translation>タブを切り替え</translation>
+    </message>
+    <message>
+      <source>删除所选动作</source>
+      <translation>選択したアクションを削除</translation>
+    </message>
+    <message>
+      <source>剪贴板历史</source>
+      <translation>クリップボード履歴</translation>
+    </message>
+    <message>
+      <source>动作名称</source>
+      <translation>アクション名</translation>
+    </message>
+    <message>
+      <source>动态效果</source>
+      <translation>動きの効果</translation>
+    </message>
+    <message>
+      <source>动画效果</source>
+      <translation>アニメーション</translation>
+    </message>
+    <message>
+      <source>完整动态效果</source>
+      <translation>すべての動きの効果</translation>
+    </message>
+    <message>
+      <source>导入 JSON 配置</source>
+      <translation>JSON設定を読み込む</translation>
+    </message>
+    <message>
+      <source>导出 JSON 配置</source>
+      <translation>JSON設定を書き出す</translation>
+    </message>
+    <message>
+      <source>已保存的动作</source>
+      <translation>保存済みアクション</translation>
+    </message>
+    <message>
+      <source>已置顶</source>
+      <translation>固定済み</translation>
+    </message>
+    <message>
+      <source>快捷动作</source>
+      <translation>クイックアクション</translation>
+    </message>
+    <message>
+      <source>快捷动作不可用。</source>
+      <translation>クイックアクションを利用できません。</translation>
+    </message>
+    <message>
+      <source>快捷动作已在其他位置更改，请关闭后重新打开。</source>
+      <translation>クイックアクションが別の場所で変更されました。閉じてから開き直してください。</translation>
+    </message>
+    <message>
+      <source>快捷动作已执行。</source>
+      <translation>クイックアクションを実行しました。</translation>
+    </message>
+    <message>
+      <source>快捷动作已更改，请重新选择。</source>
+      <translation>クイックアクションが変更されました。選び直してください。</translation>
+    </message>
+    <message>
+      <source>快捷动作数据无效。</source>
+      <translation>クイックアクションのデータが無効です。</translation>
+    </message>
+    <message>
+      <source>快捷动作数据无效或无法读取。</source>
+      <translation>クイックアクションのデータが無効か、読み取れません。</translation>
+    </message>
+    <message>
+      <source>我已检查此导入命令的完整路径和参数，允许保存</source>
+      <translation>読み込んだコマンドのフルパスと引数を確認し、保存を許可します</translation>
+    </message>
+    <message>
+      <source>按 Enter 或空格激活</source>
+      <translation>Enterまたはスペースで実行</translation>
+    </message>
+    <message>
+      <source>按 Tab 或 Shift+Tab 移动焦点，按 Esc 返回或关闭</source>
+      <translation>TabまたはShift+Tabでフォーカスを移動し、Escで戻るか閉じます</translation>
+    </message>
+    <message>
+      <source>新建</source>
+      <translation>新規</translation>
+    </message>
+    <message>
+      <source>无法保存快捷动作。</source>
+      <translation>クイックアクションを保存できません。</translation>
+    </message>
+    <message>
+      <source>无法保存配置：%1</source>
+      <translation>設定を保存できません：%1</translation>
+    </message>
+    <message>
+      <source>无法写入配置文件：%1</source>
+      <translation>設定ファイルに書き込めません：%1</translation>
+    </message>
+    <message>
+      <source>无法读取配置文件：%1</source>
+      <translation>設定ファイルを読み取れません：%1</translation>
+    </message>
+    <message>
+      <source>未置顶</source>
+      <translation>固定なし</translation>
+    </message>
+    <message>
+      <source>步骤顺序</source>
+      <translation>ステップの順序</translation>
+    </message>
+    <message>
+      <source>添加步骤</source>
+      <translation>ステップを追加</translation>
+    </message>
+    <message>
+      <source>移除所选步骤</source>
+      <translation>選択したステップを削除</translation>
+    </message>
+    <message>
+      <source>管理快捷动作</source>
+      <translation>クイックアクションを管理</translation>
+    </message>
+    <message>
+      <source>管理快捷动作…</source>
+      <translation>クイックアクションを管理…</translation>
+    </message>
+    <message>
+      <source>请先切换到目标窗口，再打开快捷甲板运行。</source>
+      <translation>対象ウィンドウに切り替えてから、クイックデッキを開いて実行してください。</translation>
+    </message>
+    <message>
+      <source>请先检查路径和参数，并明确确认此导入命令。</source>
+      <translation>パスと引数を確認し、読み込んだコマンドを明示的に承認してください。</translation>
+    </message>
+    <message>
+      <source>请填写不重复的名称并添加 1 至 8 个步骤，最多保存 16 个动作。</source>
+      <translation>重複しない名前を入力し、1〜8個のステップを追加してください。保存できるアクションは最大16個です。</translation>
+    </message>
+    <message>
+      <source>请检查截图与录屏命令。</source>
+      <translation>スクリーンショットと画面収録のコマンドを確認してください。</translation>
+    </message>
+    <message>
+      <source>跟随系统</source>
+      <translation>システムに従う</translation>
+    </message>
+    <message>
+      <source>运行：%1</source>
+      <translation>実行：%1</translation>
+    </message>
+    <message>
+      <source>选择步骤</source>
+      <translation>ステップを選択</translation>
+    </message>
+    <message>
+      <source>选择跟随系统、减少动态效果或完整动态效果。减少动态效果会关闭装饰动画，但保留长按与停留计时。</source>
+      <translation>システム設定、動きの軽減、すべての動きから選択します。動きを軽減すると装飾アニメーションは無効になりますが、長押しと滞留のタイマーは維持されます。</translation>
+    </message>
+    <message>
+      <source>配置已导入草稿。请检查预览和命令；保存后生效，取消将还原。</source>
+      <translation>設定を下書きに読み込みました。プレビューとコマンドを確認してください。保存すると適用され、キャンセルすると元に戻ります。</translation>
+    </message>
+    <message>
+      <source>配置已导出。</source>
+      <translation>設定を書き出しました。</translation>
+    </message>
+    <message>
+      <source>配置文件无效：%1</source>
+      <translation>設定ファイルが無効です：%1</translation>
+    </message>
+    <message>
+      <source>配置文件过大。</source>
+      <translation>設定ファイルが大きすぎます。</translation>
+    </message>
+    <message>
+      <source>键盘操作</source>
+      <translation>キーボード操作</translation>
+    </message>
+    <message>
+      <source>键盘模式下不可用，请使用触控操作目标窗口</source>
+      <translation>キーボードモードでは使用できません。対象ウィンドウはタッチで操作してください</translation>
+    </message>
+    <message>
+      <source>使用方向键调节音量，按 Enter 或空格切换静音</source>
+      <translation>矢印キーで音量を調整し、Enterまたはスペースで消音を切り替え</translation>
+    </message>
+    <message>
+      <source>上一首</source>
+      <translation>前の曲</translation>
+    </message>
+    <message>
+      <source>下一首</source>
+      <translation>次の曲</translation>
+    </message>
+    <message>
+      <source>播放或暂停</source>
+      <translation>再生または一時停止</translation>
+    </message>
+    <message>
+      <source>悬浮球设置缺少字段或包含未知字段。</source>
+      <translation>フローティングボール設定に不足または不明なフィールドがあります。</translation>
+    </message>
+    <message>
+      <source>悬浮球设置 %1 必须是布尔值。</source>
+      <translation>フローティングボール設定 %1 は真偽値である必要があります。</translation>
+    </message>
+    <message>
+      <source>悬浮球的大小、位置、环数或不透明度超出范围。</source>
+      <translation>ボールのサイズ、位置、リング数または不透明度が範囲外です。</translation>
+    </message>
+    <message>
+      <source>快捷扇形菜单的操作必须是数组。</source>
+      <translation>クイックファンのアクションは配列である必要があります。</translation>
+    </message>
+    <message>
+      <source>快捷扇形菜单的操作槽数量不正确。</source>
+      <translation>クイックファンのアクションスロット数が正しくありません。</translation>
+    </message>
+    <message>
+      <source>快捷扇形菜单包含未知或重复的操作。</source>
+      <translation>クイックファンに不明または重複したアクションがあります。</translation>
+    </message>
+    <message>
+      <source>球面设置缺少字段或包含未知字段。</source>
+      <translation>オーブの表示設定に不足または不明なフィールドがあります。</translation>
+    </message>
+    <message>
+      <source>球面指标 %1 无效。</source>
+      <translation>オーブの指標 %1 が無効です。</translation>
+    </message>
+    <message>
+      <source>球心、强调色或隐私指示器设置无效。</source>
+      <translation>オーブの中央、アクセントまたはプライバシー表示の設定が無効です。</translation>
+    </message>
+    <message>
+      <source>外观设置要求面板色调不透明度为 0.10 至 0.88，模糊选项为布尔值。</source>
+      <translation>外観には 0.10～0.88 のパネル色の不透明度と真偽値のぼかし設定が必要です。</translation>
+    </message>
+    <message>
+      <source>一个配置最多可包含 128 个屏幕。</source>
+      <translation>プロファイルに含められる画面は最大 128 個です。</translation>
+    </message>
+    <message>
+      <source>屏幕 ID %1 已保留、无效或与其他屏幕冲突。</source>
+      <translation>画面 ID %1 は予約済み、無効、または別の画面と重複しています。</translation>
+    </message>
+    <message>
+      <source>屏幕 %1 必须包含一个对象。</source>
+      <translation>画面 %1 にはオブジェクトが必要です。</translation>
+    </message>
+    <message>
+      <source>屏幕 %1 的位置、大小或可见性设置无效。</source>
+      <translation>画面 %1 の位置、サイズまたは表示設定が無効です。</translation>
+    </message>
+    <message>
+      <source>捕获设置需要截图和录屏命令。</source>
+      <translation>キャプチャ設定にはスクリーンショットと画面録画のコマンドが必要です。</translation>
+    </message>
+    <message>
+      <source>捕获命令 %1 的可执行文件或参数列表无效。</source>
+      <translation>キャプチャコマンド %1 の実行ファイルまたは引数リストが無効です。</translation>
+    </message>
+    <message>
+      <source>导入的配置不允许包含捕获命令 %1。</source>
+      <translation>インポートしたプロファイルではキャプチャコマンド %1 は許可されません。</translation>
+    </message>
+    <message>
+      <source>快捷面板宏的名称、操作或限制无效。</source>
+      <translation>クイックデッキのマクロ名、アクションまたは制限が無効です。</translation>
+    </message>
+    <message>
+      <source>快捷面板宏包含无效字段或名称字符。</source>
+      <translation>クイックデッキのマクロに無効なフィールドまたは名前の文字があります。</translation>
+    </message>
+    <message>
+      <source>快捷面板宏包含不支持的操作。</source>
+      <translation>クイックデッキのマクロに未対応のアクションがあります。</translation>
+    </message>
+    <message>
+      <source>配置缺少字段或包含未知字段。</source>
+      <translation>プロファイルに不足または不明なフィールドがあります。</translation>
+    </message>
+    <message>
+      <source>仅支持配置架构版本 1。</source>
+      <translation>プロファイルスキーマのバージョン 1 のみサポートされています。</translation>
+    </message>
+    <message>
+      <source>配置字段 %1 必须是对象。</source>
+      <translation>プロファイルのフィールド %1 はオブジェクトである必要があります。</translation>
+    </message>
+    <message>
+      <source>动画效果必须为 system、reduced 或 full。</source>
+      <translation>モーションは system、reduced、full のいずれかである必要があります。</translation>
+    </message>
+    <message>
+      <source>快捷面板宏必须是数组。</source>
+      <translation>クイックデッキのマクロは配列である必要があります。</translation>
+    </message>
+    <message>
+      <source>配置超过 256 KiB 大小限制。</source>
+      <translation>プロファイルが 256 KiB のサイズ制限を超えています。</translation>
+    </message>
+    <message>
+      <source>保存的设置包含超过 128 个屏幕。</source>
+      <translation>保存された設定に 128 個を超える画面が含まれています。</translation>
+    </message>
+    <message>
+      <source>捕获命令 %1 需要在本机批准其具体可执行文件和参数。</source>
+      <translation>キャプチャコマンド %1 の実行ファイルと引数は、ローカルで個別に承認する必要があります。</translation>
+    </message>
+    <message>
+      <source>设置 %1 包含其他设置，无法安全替换。</source>
+      <translation>設定 %1 には他の設定が含まれているため、安全に置き換えられません。</translation>
+    </message>
+    <message>
+      <source>无法读取此更改所需的设置。</source>
+      <translation>この変更に必要な設定を読み取れません。</translation>
+    </message>
+    <message>
+      <source>无法保存设置。先前的配置值已在内存中恢复；已尝试回滚磁盘上的更改。</source>
+      <translation>設定を保存できませんでした。以前のプロファイル値をメモリ内で復元し、ディスクのロールバックを試みました。</translation>
+    </message>
+    <message>
+      <source>未提供配置输出。</source>
+      <translation>プロファイルの出力先が指定されていません。</translation>
+    </message>
+    <message>
+      <source>配置为空或超过 256 KiB 大小限制。</source>
+      <translation>プロファイルが空か、256 KiB のサイズ制限を超えています。</translation>
+    </message>
+    <message>
+      <source>配置必须是有效的 JSON 对象。</source>
+      <translation>プロファイルは有効な JSON オブジェクトである必要があります。</translation>
+    </message>
+    <message>
+      <source>配置包含重复的 JSON 字段名。</source>
+      <translation>プロファイルに重複する JSON フィールド名があります。</translation>
+    </message>
+    <message>
+      <source>无法读取设置。</source>
+      <translation>設定を読み取れません。</translation>
+    </message>
+    <message>
+      <source>保存的捕获命令无效。请在设置中修复。</source>
+      <translation>保存されたキャプチャコマンドが無効です。設定で修正してください。</translation>
+    </message>
+    <message>
+      <source>保存的快捷面板宏超过大小限制。</source>
+      <translation>保存されたクイックデッキのマクロがサイズ制限を超えています。</translation>
+    </message>
+    <message>
+      <source>保存的快捷面板宏包含无效或重复的 JSON 字段。</source>
+      <translation>保存されたクイックデッキのマクロに無効または重複した JSON フィールドがあります。</translation>
+    </message>
+    <message>
+      <source>无法写入设置。</source>
+      <translation>設定を書き込めません。</translation>
+    </message>
+    <message>
+      <source>无法读取配置文件。</source>
+      <translation>プロファイルファイルを読み取れません。</translation>
+    </message>
+    <message>
+      <source>请选择普通 JSON 配置文件。</source>
+      <translation>通常の JSON プロファイルファイルを選択してください。</translation>
+    </message>
+    <message>
+      <source>键盘模式：选择记录后按 Enter 复制并收起</source>
+      <translation>キーボードモード：項目を選び Enter でコピーして閉じます</translation>
+    </message>
   </context>
 </TS>

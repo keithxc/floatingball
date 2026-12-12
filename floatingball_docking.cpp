@@ -1,5 +1,6 @@
 #include "floatingball.h"
 #include "screengeometry_p.h"
+#include "motionpreferences.h"
 #include <QGuiApplication>
 #include <QMoveEvent>
 #include <QPainterPath>
@@ -42,7 +43,7 @@ void FloatingBall::applyGeometry(const QRect &targetGeometry, bool animate)
     if (m_geometryAnimation && m_geometryAnimation->state() == QAbstractAnimation::Running)
         m_geometryAnimation->stop();
 
-    if (animate && targetGeometry != geometry()) {
+    if (animate && !MotionPreferences::reduced() && targetGeometry != geometry()) {
         m_geometryAnimation->setStartValue(geometry());
         m_geometryAnimation->setEndValue(targetGeometry);
         m_geometryAnimation->start();

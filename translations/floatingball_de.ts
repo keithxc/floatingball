@@ -1381,5 +1381,413 @@ Gesamt  ↓ %3 · ↑ %4</translation>
       <source>＋速记</source>
       <translation>＋Kurznotiz</translation>
     </message>
+    <message>
+      <source>JSON 配置 (*.json)</source>
+      <translation>JSON-Profile (*.json)</translation>
+    </message>
+    <message>
+      <source>亮度</source>
+      <translation>Helligkeit</translation>
+    </message>
+    <message>
+      <source>使用方向键调节，Home 和 End 跳到两端</source>
+      <translation>Mit Pfeiltasten ändern; Pos1 und Ende springen zum Anfang bzw. Ende</translation>
+    </message>
+    <message>
+      <source>使用方向键选择选项</source>
+      <translation>Option mit Pfeiltasten wählen</translation>
+    </message>
+    <message>
+      <source>使用方向键选择，按 Enter 或空格激活</source>
+      <translation>Mit Pfeiltasten wählen, mit Enter oder Leertaste aktivieren</translation>
+    </message>
+    <message>
+      <source>保存动作</source>
+      <translation>Aktion speichern</translation>
+    </message>
+    <message>
+      <source>保存后，回到快捷甲板选择动作运行；动作作用于运行时的当前窗口。</source>
+      <translation>Nach dem Speichern die Aktion im QuickDeck ausführen; sie wirkt auf das aktuelle Fenster.</translation>
+    </message>
+    <message>
+      <source>关闭</source>
+      <translation>Schließen</translation>
+    </message>
+    <message>
+      <source>减少动态效果</source>
+      <translation>Bewegung reduzieren</translation>
+    </message>
+    <message>
+      <source>切换标签页</source>
+      <translation>Tab wechseln</translation>
+    </message>
+    <message>
+      <source>删除所选动作</source>
+      <translation>Aktion löschen</translation>
+    </message>
+    <message>
+      <source>剪贴板历史</source>
+      <translation>Zwischenablageverlauf</translation>
+    </message>
+    <message>
+      <source>动作名称</source>
+      <translation>Aktionsname</translation>
+    </message>
+    <message>
+      <source>动态效果</source>
+      <translation>Bewegungseffekte</translation>
+    </message>
+    <message>
+      <source>动画效果</source>
+      <translation>Animation</translation>
+    </message>
+    <message>
+      <source>完整动态效果</source>
+      <translation>Alle Bewegungseffekte</translation>
+    </message>
+    <message>
+      <source>导入 JSON 配置</source>
+      <translation>JSON importieren</translation>
+    </message>
+    <message>
+      <source>导出 JSON 配置</source>
+      <translation>JSON exportieren</translation>
+    </message>
+    <message>
+      <source>已保存的动作</source>
+      <translation>Gespeicherte Aktionen</translation>
+    </message>
+    <message>
+      <source>已置顶</source>
+      <translation>Angeheftet</translation>
+    </message>
+    <message>
+      <source>快捷动作</source>
+      <translation>Schnellaktionen</translation>
+    </message>
+    <message>
+      <source>快捷动作不可用。</source>
+      <translation>Schnellaktion nicht verfügbar.</translation>
+    </message>
+    <message>
+      <source>快捷动作已在其他位置更改，请关闭后重新打开。</source>
+      <translation>Schnellaktionen wurden anderswo geändert. Fenster schließen und erneut öffnen.</translation>
+    </message>
+    <message>
+      <source>快捷动作已执行。</source>
+      <translation>Schnellaktion ausgeführt.</translation>
+    </message>
+    <message>
+      <source>快捷动作已更改，请重新选择。</source>
+      <translation>Schnellaktionen geändert. Bitte erneut wählen.</translation>
+    </message>
+    <message>
+      <source>快捷动作数据无效。</source>
+      <translation>Ungültige Schnellaktionsdaten.</translation>
+    </message>
+    <message>
+      <source>快捷动作数据无效或无法读取。</source>
+      <translation>Schnellaktionsdaten sind ungültig oder nicht lesbar.</translation>
+    </message>
+    <message>
+      <source>我已检查此导入命令的完整路径和参数，允许保存</source>
+      <translation>Vollständigen Pfad und Argumente des importierten Befehls geprüft; Speichern erlauben</translation>
+    </message>
+    <message>
+      <source>按 Enter 或空格激活</source>
+      <translation>Mit Enter oder Leertaste aktivieren</translation>
+    </message>
+    <message>
+      <source>按 Tab 或 Shift+Tab 移动焦点，按 Esc 返回或关闭</source>
+      <translation>Mit Tab oder Umschalt+Tab den Fokus bewegen; mit Esc zurück oder schließen</translation>
+    </message>
+    <message>
+      <source>新建</source>
+      <translation>Neu</translation>
+    </message>
+    <message>
+      <source>无法保存快捷动作。</source>
+      <translation>Schnellaktionen konnten nicht gespeichert werden.</translation>
+    </message>
+    <message>
+      <source>无法保存配置：%1</source>
+      <translation>Profil konnte nicht gespeichert werden: %1</translation>
+    </message>
+    <message>
+      <source>无法写入配置文件：%1</source>
+      <translation>Profildatei konnte nicht geschrieben werden: %1</translation>
+    </message>
+    <message>
+      <source>无法读取配置文件：%1</source>
+      <translation>Profildatei konnte nicht gelesen werden: %1</translation>
+    </message>
+    <message>
+      <source>未置顶</source>
+      <translation>Nicht angeheftet</translation>
+    </message>
+    <message>
+      <source>步骤顺序</source>
+      <translation>Schrittreihenfolge</translation>
+    </message>
+    <message>
+      <source>添加步骤</source>
+      <translation>Schritt hinzufügen</translation>
+    </message>
+    <message>
+      <source>移除所选步骤</source>
+      <translation>Schritt entfernen</translation>
+    </message>
+    <message>
+      <source>管理快捷动作</source>
+      <translation>Schnellaktionen verwalten</translation>
+    </message>
+    <message>
+      <source>管理快捷动作…</source>
+      <translation>Schnellaktionen verwalten…</translation>
+    </message>
+    <message>
+      <source>请先切换到目标窗口，再打开快捷甲板运行。</source>
+      <translation>Zum Zielfenster wechseln und dann zur Ausführung QuickDeck öffnen.</translation>
+    </message>
+    <message>
+      <source>请先检查路径和参数，并明确确认此导入命令。</source>
+      <translation>Pfad und Argumente prüfen und diesen importierten Befehl ausdrücklich bestätigen.</translation>
+    </message>
+    <message>
+      <source>请填写不重复的名称并添加 1 至 8 个步骤，最多保存 16 个动作。</source>
+      <translation>Eindeutigen Namen eingeben und 1–8 Schritte hinzufügen. Maximal 16 Aktionen.</translation>
+    </message>
+    <message>
+      <source>请检查截图与录屏命令。</source>
+      <translation>Befehle für Bildschirmfoto und Bildschirmaufnahme prüfen.</translation>
+    </message>
+    <message>
+      <source>跟随系统</source>
+      <translation>Systemeinstellung</translation>
+    </message>
+    <message>
+      <source>运行：%1</source>
+      <translation>Ausführen: %1</translation>
+    </message>
+    <message>
+      <source>选择步骤</source>
+      <translation>Schritt wählen</translation>
+    </message>
+    <message>
+      <source>选择跟随系统、减少动态效果或完整动态效果。减少动态效果会关闭装饰动画，但保留长按与停留计时。</source>
+      <translation>Systemeinstellung, reduzierte oder alle Bewegungseffekte wählen. Reduzierte Bewegung deaktiviert dekorative Animationen, behält aber Timer für langes Drücken und Verweilen bei.</translation>
+    </message>
+    <message>
+      <source>配置已导入草稿。请检查预览和命令；保存后生效，取消将还原。</source>
+      <translation>Profil als Entwurf importiert. Vorschau und Befehle prüfen; Speichern übernimmt, Abbrechen stellt wieder her.</translation>
+    </message>
+    <message>
+      <source>配置已导出。</source>
+      <translation>Profil exportiert.</translation>
+    </message>
+    <message>
+      <source>配置文件无效：%1</source>
+      <translation>Ungültiges Profil: %1</translation>
+    </message>
+    <message>
+      <source>配置文件过大。</source>
+      <translation>Profildatei ist zu groß.</translation>
+    </message>
+    <message>
+      <source>键盘操作</source>
+      <translation>Tastatursteuerung</translation>
+    </message>
+    <message>
+      <source>键盘模式下不可用，请使用触控操作目标窗口</source>
+      <translation>Im Tastaturmodus nicht verfügbar; das Zielfenster per Touch bedienen</translation>
+    </message>
+    <message>
+      <source>使用方向键调节音量，按 Enter 或空格切换静音</source>
+      <translation>Lautstärke mit Pfeiltasten regeln; mit Enter oder Leertaste stummschalten</translation>
+    </message>
+    <message>
+      <source>上一首</source>
+      <translation>Vorheriger Titel</translation>
+    </message>
+    <message>
+      <source>下一首</source>
+      <translation>Nächster Titel</translation>
+    </message>
+    <message>
+      <source>播放或暂停</source>
+      <translation>Wiedergabe oder Pause</translation>
+    </message>
+    <message>
+      <source>悬浮球设置缺少字段或包含未知字段。</source>
+      <translation>In den Einstellungen der schwebenden Kugel fehlen Felder oder sind unbekannte Felder vorhanden.</translation>
+    </message>
+    <message>
+      <source>悬浮球设置 %1 必须是布尔值。</source>
+      <translation>Die Einstellung %1 der schwebenden Kugel muss ein boolescher Wert sein.</translation>
+    </message>
+    <message>
+      <source>悬浮球的大小、位置、环数或不透明度超出范围。</source>
+      <translation>Größe, Position, Ringanzahl oder Deckkraft der Kugel liegt außerhalb des gültigen Bereichs.</translation>
+    </message>
+    <message>
+      <source>快捷扇形菜单的操作必须是数组。</source>
+      <translation>Die Aktionen des Schnellmenüs müssen ein Array sein.</translation>
+    </message>
+    <message>
+      <source>快捷扇形菜单的操作槽数量不正确。</source>
+      <translation>Die Anzahl der Aktionsplätze im Schnellmenü ist falsch.</translation>
+    </message>
+    <message>
+      <source>快捷扇形菜单包含未知或重复的操作。</source>
+      <translation>Das Schnellmenü enthält eine unbekannte oder doppelte Aktion.</translation>
+    </message>
+    <message>
+      <source>球面设置缺少字段或包含未知字段。</source>
+      <translation>In den Kugelanzeige-Einstellungen fehlen Felder oder sind unbekannte Felder vorhanden.</translation>
+    </message>
+    <message>
+      <source>球面指标 %1 无效。</source>
+      <translation>Die Kugelmetrik %1 ist ungültig.</translation>
+    </message>
+    <message>
+      <source>球心、强调色或隐私指示器设置无效。</source>
+      <translation>Die Einstellungen für Kugelmitte, Akzent oder Datenschutzanzeige sind ungültig.</translation>
+    </message>
+    <message>
+      <source>外观设置要求面板色调不透明度为 0.10 至 0.88，模糊选项为布尔值。</source>
+      <translation>Für die Darstellung sind eine Panel-Farbdeckkraft von 0.10 bis 0.88 und ein boolescher Unschärfewert erforderlich.</translation>
+    </message>
+    <message>
+      <source>一个配置最多可包含 128 个屏幕。</source>
+      <translation>Ein Profil darf höchstens 128 Bildschirme enthalten.</translation>
+    </message>
+    <message>
+      <source>屏幕 ID %1 已保留、无效或与其他屏幕冲突。</source>
+      <translation>Die Bildschirm-ID %1 ist reserviert, ungültig oder steht mit einem anderen Bildschirm in Konflikt.</translation>
+    </message>
+    <message>
+      <source>屏幕 %1 必须包含一个对象。</source>
+      <translation>Bildschirm %1 muss ein Objekt enthalten.</translation>
+    </message>
+    <message>
+      <source>屏幕 %1 的位置、大小或可见性设置无效。</source>
+      <translation>Die Positions-, Größen- oder Sichtbarkeitseinstellungen von Bildschirm %1 sind ungültig.</translation>
+    </message>
+    <message>
+      <source>捕获设置需要截图和录屏命令。</source>
+      <translation>Die Aufnahmeeinstellungen erfordern Befehle für Screenshots und Bildschirmaufnahmen.</translation>
+    </message>
+    <message>
+      <source>捕获命令 %1 的可执行文件或参数列表无效。</source>
+      <translation>Die ausführbare Datei oder Argumentliste des Aufnahmebefehls %1 ist ungültig.</translation>
+    </message>
+    <message>
+      <source>导入的配置不允许包含捕获命令 %1。</source>
+      <translation>Der Aufnahmebefehl %1 ist in importierten Profilen nicht zulässig.</translation>
+    </message>
+    <message>
+      <source>快捷面板宏的名称、操作或限制无效。</source>
+      <translation>Die Schnellpanel-Makros haben ungültige Namen, Aktionen oder Grenzwerte.</translation>
+    </message>
+    <message>
+      <source>快捷面板宏包含无效字段或名称字符。</source>
+      <translation>Ein Schnellpanel-Makro enthält ungültige Felder oder Zeichen im Namen.</translation>
+    </message>
+    <message>
+      <source>快捷面板宏包含不支持的操作。</source>
+      <translation>Ein Schnellpanel-Makro enthält eine nicht unterstützte Aktion.</translation>
+    </message>
+    <message>
+      <source>配置缺少字段或包含未知字段。</source>
+      <translation>Im Profil fehlen Felder oder sind unbekannte Felder vorhanden.</translation>
+    </message>
+    <message>
+      <source>仅支持配置架构版本 1。</source>
+      <translation>Nur Version 1 des Profilschemas wird unterstützt.</translation>
+    </message>
+    <message>
+      <source>配置字段 %1 必须是对象。</source>
+      <translation>Das Profilfeld %1 muss ein Objekt sein.</translation>
+    </message>
+    <message>
+      <source>动画效果必须为 system、reduced 或 full。</source>
+      <translation>Die Bewegung muss system, reduced oder full sein.</translation>
+    </message>
+    <message>
+      <source>快捷面板宏必须是数组。</source>
+      <translation>Die Schnellpanel-Makros müssen ein Array sein.</translation>
+    </message>
+    <message>
+      <source>配置超过 256 KiB 大小限制。</source>
+      <translation>Das Profil überschreitet die Größenbeschränkung von 256 KiB.</translation>
+    </message>
+    <message>
+      <source>保存的设置包含超过 128 个屏幕。</source>
+      <translation>Die gespeicherten Einstellungen enthalten mehr als 128 Bildschirme.</translation>
+    </message>
+    <message>
+      <source>捕获命令 %1 需要在本机批准其具体可执行文件和参数。</source>
+      <translation>Für den Aufnahmebefehl %1 müssen die genaue ausführbare Datei und ihre Argumente lokal genehmigt werden.</translation>
+    </message>
+    <message>
+      <source>设置 %1 包含其他设置，无法安全替换。</source>
+      <translation>Die Einstellung %1 enthält weitere Einstellungen und kann nicht sicher ersetzt werden.</translation>
+    </message>
+    <message>
+      <source>无法读取此更改所需的设置。</source>
+      <translation>Die für diese Änderung benötigten Einstellungen können nicht gelesen werden.</translation>
+    </message>
+    <message>
+      <source>无法保存设置。先前的配置值已在内存中恢复；已尝试回滚磁盘上的更改。</source>
+      <translation>Die Einstellungen konnten nicht gespeichert werden. Die vorherigen Profilwerte wurden im Speicher wiederhergestellt; ein Rollback auf dem Datenträger wurde versucht.</translation>
+    </message>
+    <message>
+      <source>未提供配置输出。</source>
+      <translation>Es wurde keine Profilausgabe angegeben.</translation>
+    </message>
+    <message>
+      <source>配置为空或超过 256 KiB 大小限制。</source>
+      <translation>Das Profil ist leer oder überschreitet die Größenbeschränkung von 256 KiB.</translation>
+    </message>
+    <message>
+      <source>配置必须是有效的 JSON 对象。</source>
+      <translation>Das Profil muss ein gültiges JSON-Objekt sein.</translation>
+    </message>
+    <message>
+      <source>配置包含重复的 JSON 字段名。</source>
+      <translation>Das Profil enthält doppelte JSON-Feldnamen.</translation>
+    </message>
+    <message>
+      <source>无法读取设置。</source>
+      <translation>Die Einstellungen können nicht gelesen werden.</translation>
+    </message>
+    <message>
+      <source>保存的捕获命令无效。请在设置中修复。</source>
+      <translation>Die gespeicherten Aufnahmebefehle sind ungültig. Korrigieren Sie sie in den Einstellungen.</translation>
+    </message>
+    <message>
+      <source>保存的快捷面板宏超过大小限制。</source>
+      <translation>Die gespeicherten Schnellpanel-Makros überschreiten die Größenbeschränkung.</translation>
+    </message>
+    <message>
+      <source>保存的快捷面板宏包含无效或重复的 JSON 字段。</source>
+      <translation>Die gespeicherten Schnellpanel-Makros enthalten ungültige oder doppelte JSON-Felder.</translation>
+    </message>
+    <message>
+      <source>无法写入设置。</source>
+      <translation>Die Einstellungen können nicht geschrieben werden.</translation>
+    </message>
+    <message>
+      <source>无法读取配置文件。</source>
+      <translation>Die Profildatei kann nicht gelesen werden.</translation>
+    </message>
+    <message>
+      <source>请选择普通 JSON 配置文件。</source>
+      <translation>Bitte wählen Sie eine reguläre JSON-Profildatei aus.</translation>
+    </message>
+    <message>
+      <source>键盘模式：选择记录后按 Enter 复制并收起</source>
+      <translation>Tastaturmodus: Eintrag wählen und mit Enter kopieren und einklappen</translation>
+    </message>
   </context>
 </TS>

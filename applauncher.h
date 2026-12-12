@@ -43,6 +43,7 @@ protected:
 private:
     friend class UxSecurityTest;
     friend class AdaptiveUiGuardTest;
+    friend class PanelKeyboardTest;
     void positionCenteredOnScreen(const QPoint &anchorGlobal);
     void reloadCatalog();
     void rebuildCategoryBar();

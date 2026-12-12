@@ -1381,5 +1381,413 @@
       <source>＋速记</source>
       <translation>＋速記</translation>
     </message>
+    <message>
+      <source>JSON 配置 (*.json)</source>
+      <translation>JSON 設定檔 (*.json)</translation>
+    </message>
+    <message>
+      <source>亮度</source>
+      <translation>亮度</translation>
+    </message>
+    <message>
+      <source>使用方向键调节，Home 和 End 跳到两端</source>
+      <translation>使用方向鍵調整，Home 和 End 跳至兩端</translation>
+    </message>
+    <message>
+      <source>使用方向键选择选项</source>
+      <translation>使用方向鍵選擇選項</translation>
+    </message>
+    <message>
+      <source>使用方向键选择，按 Enter 或空格激活</source>
+      <translation>使用方向鍵選擇，按 Enter 或空白鍵啟用</translation>
+    </message>
+    <message>
+      <source>保存动作</source>
+      <translation>儲存動作</translation>
+    </message>
+    <message>
+      <source>保存后，回到快捷甲板选择动作运行；动作作用于运行时的当前窗口。</source>
+      <translation>儲存後，回到快捷甲板選擇動作執行；動作會作用於執行時的目前視窗。</translation>
+    </message>
+    <message>
+      <source>关闭</source>
+      <translation>關閉</translation>
+    </message>
+    <message>
+      <source>减少动态效果</source>
+      <translation>減少動態效果</translation>
+    </message>
+    <message>
+      <source>切换标签页</source>
+      <translation>切換分頁</translation>
+    </message>
+    <message>
+      <source>删除所选动作</source>
+      <translation>刪除所選動作</translation>
+    </message>
+    <message>
+      <source>剪贴板历史</source>
+      <translation>剪貼簿紀錄</translation>
+    </message>
+    <message>
+      <source>动作名称</source>
+      <translation>動作名稱</translation>
+    </message>
+    <message>
+      <source>动态效果</source>
+      <translation>動態效果</translation>
+    </message>
+    <message>
+      <source>动画效果</source>
+      <translation>動畫效果</translation>
+    </message>
+    <message>
+      <source>完整动态效果</source>
+      <translation>完整動態效果</translation>
+    </message>
+    <message>
+      <source>导入 JSON 配置</source>
+      <translation>匯入 JSON 設定</translation>
+    </message>
+    <message>
+      <source>导出 JSON 配置</source>
+      <translation>匯出 JSON 設定</translation>
+    </message>
+    <message>
+      <source>已保存的动作</source>
+      <translation>已儲存的動作</translation>
+    </message>
+    <message>
+      <source>已置顶</source>
+      <translation>已釘選</translation>
+    </message>
+    <message>
+      <source>快捷动作</source>
+      <translation>快捷動作</translation>
+    </message>
+    <message>
+      <source>快捷动作不可用。</source>
+      <translation>快捷動作無法使用。</translation>
+    </message>
+    <message>
+      <source>快捷动作已在其他位置更改，请关闭后重新打开。</source>
+      <translation>快捷動作已在其他位置變更，請關閉後重新開啟。</translation>
+    </message>
+    <message>
+      <source>快捷动作已执行。</source>
+      <translation>快捷動作已執行。</translation>
+    </message>
+    <message>
+      <source>快捷动作已更改，请重新选择。</source>
+      <translation>快捷動作已變更，請重新選擇。</translation>
+    </message>
+    <message>
+      <source>快捷动作数据无效。</source>
+      <translation>快捷動作資料無效。</translation>
+    </message>
+    <message>
+      <source>快捷动作数据无效或无法读取。</source>
+      <translation>快捷動作資料無效或無法讀取。</translation>
+    </message>
+    <message>
+      <source>我已检查此导入命令的完整路径和参数，允许保存</source>
+      <translation>我已檢查此匯入命令的完整路徑與參數，允許儲存</translation>
+    </message>
+    <message>
+      <source>按 Enter 或空格激活</source>
+      <translation>按 Enter 或空白鍵啟用</translation>
+    </message>
+    <message>
+      <source>按 Tab 或 Shift+Tab 移动焦点，按 Esc 返回或关闭</source>
+      <translation>按 Tab 或 Shift+Tab 移動焦點，按 Esc 返回或關閉</translation>
+    </message>
+    <message>
+      <source>新建</source>
+      <translation>新增</translation>
+    </message>
+    <message>
+      <source>无法保存快捷动作。</source>
+      <translation>無法儲存快捷動作。</translation>
+    </message>
+    <message>
+      <source>无法保存配置：%1</source>
+      <translation>無法儲存設定檔：%1</translation>
+    </message>
+    <message>
+      <source>无法写入配置文件：%1</source>
+      <translation>無法寫入設定檔：%1</translation>
+    </message>
+    <message>
+      <source>无法读取配置文件：%1</source>
+      <translation>無法讀取設定檔：%1</translation>
+    </message>
+    <message>
+      <source>未置顶</source>
+      <translation>未釘選</translation>
+    </message>
+    <message>
+      <source>步骤顺序</source>
+      <translation>步驟順序</translation>
+    </message>
+    <message>
+      <source>添加步骤</source>
+      <translation>新增步驟</translation>
+    </message>
+    <message>
+      <source>移除所选步骤</source>
+      <translation>移除所選步驟</translation>
+    </message>
+    <message>
+      <source>管理快捷动作</source>
+      <translation>管理快捷動作</translation>
+    </message>
+    <message>
+      <source>管理快捷动作…</source>
+      <translation>管理快捷動作…</translation>
+    </message>
+    <message>
+      <source>请先切换到目标窗口，再打开快捷甲板运行。</source>
+      <translation>請先切換至目標視窗，再開啟快捷甲板執行。</translation>
+    </message>
+    <message>
+      <source>请先检查路径和参数，并明确确认此导入命令。</source>
+      <translation>請先檢查路徑與參數，並明確確認此匯入命令。</translation>
+    </message>
+    <message>
+      <source>请填写不重复的名称并添加 1 至 8 个步骤，最多保存 16 个动作。</source>
+      <translation>請輸入不重複的名稱並新增 1 至 8 個步驟，最多儲存 16 個動作。</translation>
+    </message>
+    <message>
+      <source>请检查截图与录屏命令。</source>
+      <translation>請檢查截圖與螢幕錄影命令。</translation>
+    </message>
+    <message>
+      <source>跟随系统</source>
+      <translation>跟隨系統</translation>
+    </message>
+    <message>
+      <source>运行：%1</source>
+      <translation>執行：%1</translation>
+    </message>
+    <message>
+      <source>选择步骤</source>
+      <translation>選擇步驟</translation>
+    </message>
+    <message>
+      <source>选择跟随系统、减少动态效果或完整动态效果。减少动态效果会关闭装饰动画，但保留长按与停留计时。</source>
+      <translation>選擇跟隨系統、減少動態效果或完整動態效果。減少動態效果會關閉裝飾動畫，但保留長按與停留計時。</translation>
+    </message>
+    <message>
+      <source>配置已导入草稿。请检查预览和命令；保存后生效，取消将还原。</source>
+      <translation>設定已匯入草稿。請檢查預覽與命令；儲存後生效，取消將還原。</translation>
+    </message>
+    <message>
+      <source>配置已导出。</source>
+      <translation>設定已匯出。</translation>
+    </message>
+    <message>
+      <source>配置文件无效：%1</source>
+      <translation>設定檔無效：%1</translation>
+    </message>
+    <message>
+      <source>配置文件过大。</source>
+      <translation>設定檔過大。</translation>
+    </message>
+    <message>
+      <source>键盘操作</source>
+      <translation>鍵盤操作</translation>
+    </message>
+    <message>
+      <source>键盘模式下不可用，请使用触控操作目标窗口</source>
+      <translation>鍵盤模式下無法使用，請使用觸控操作目標視窗</translation>
+    </message>
+    <message>
+      <source>使用方向键调节音量，按 Enter 或空格切换静音</source>
+      <translation>使用方向鍵調整音量，按 Enter 或空白鍵切換靜音</translation>
+    </message>
+    <message>
+      <source>上一首</source>
+      <translation>上一首</translation>
+    </message>
+    <message>
+      <source>下一首</source>
+      <translation>下一首</translation>
+    </message>
+    <message>
+      <source>播放或暂停</source>
+      <translation>播放或暫停</translation>
+    </message>
+    <message>
+      <source>悬浮球设置缺少字段或包含未知字段。</source>
+      <translation>懸浮球設定缺少欄位或包含未知欄位。</translation>
+    </message>
+    <message>
+      <source>悬浮球设置 %1 必须是布尔值。</source>
+      <translation>懸浮球設定 %1 必須是布林值。</translation>
+    </message>
+    <message>
+      <source>悬浮球的大小、位置、环数或不透明度超出范围。</source>
+      <translation>懸浮球的大小、位置、環數或不透明度超出範圍。</translation>
+    </message>
+    <message>
+      <source>快捷扇形菜单的操作必须是数组。</source>
+      <translation>快捷扇形選單的操作必須是陣列。</translation>
+    </message>
+    <message>
+      <source>快捷扇形菜单的操作槽数量不正确。</source>
+      <translation>快捷扇形選單的操作槽數量不正確。</translation>
+    </message>
+    <message>
+      <source>快捷扇形菜单包含未知或重复的操作。</source>
+      <translation>快捷扇形選單包含未知或重複的操作。</translation>
+    </message>
+    <message>
+      <source>球面设置缺少字段或包含未知字段。</source>
+      <translation>球面設定缺少欄位或包含未知欄位。</translation>
+    </message>
+    <message>
+      <source>球面指标 %1 无效。</source>
+      <translation>球面指標 %1 無效。</translation>
+    </message>
+    <message>
+      <source>球心、强调色或隐私指示器设置无效。</source>
+      <translation>球心、強調色或隱私指示器設定無效。</translation>
+    </message>
+    <message>
+      <source>外观设置要求面板色调不透明度为 0.10 至 0.88，模糊选项为布尔值。</source>
+      <translation>外觀設定要求面板色調不透明度為 0.10 至 0.88，模糊選項為布林值。</translation>
+    </message>
+    <message>
+      <source>一个配置最多可包含 128 个屏幕。</source>
+      <translation>一個設定檔最多可包含 128 個螢幕。</translation>
+    </message>
+    <message>
+      <source>屏幕 ID %1 已保留、无效或与其他屏幕冲突。</source>
+      <translation>螢幕 ID %1 已保留、無效或與其他螢幕衝突。</translation>
+    </message>
+    <message>
+      <source>屏幕 %1 必须包含一个对象。</source>
+      <translation>螢幕 %1 必須包含一個物件。</translation>
+    </message>
+    <message>
+      <source>屏幕 %1 的位置、大小或可见性设置无效。</source>
+      <translation>螢幕 %1 的位置、大小或可見性設定無效。</translation>
+    </message>
+    <message>
+      <source>捕获设置需要截图和录屏命令。</source>
+      <translation>擷取設定需要螢幕截圖和錄影命令。</translation>
+    </message>
+    <message>
+      <source>捕获命令 %1 的可执行文件或参数列表无效。</source>
+      <translation>擷取命令 %1 的執行檔或參數清單無效。</translation>
+    </message>
+    <message>
+      <source>导入的配置不允许包含捕获命令 %1。</source>
+      <translation>匯入的設定檔不允許包含擷取命令 %1。</translation>
+    </message>
+    <message>
+      <source>快捷面板宏的名称、操作或限制无效。</source>
+      <translation>快捷面板巨集的名稱、操作或限制無效。</translation>
+    </message>
+    <message>
+      <source>快捷面板宏包含无效字段或名称字符。</source>
+      <translation>快捷面板巨集包含無效欄位或名稱字元。</translation>
+    </message>
+    <message>
+      <source>快捷面板宏包含不支持的操作。</source>
+      <translation>快捷面板巨集包含不支援的操作。</translation>
+    </message>
+    <message>
+      <source>配置缺少字段或包含未知字段。</source>
+      <translation>設定檔缺少欄位或包含未知欄位。</translation>
+    </message>
+    <message>
+      <source>仅支持配置架构版本 1。</source>
+      <translation>僅支援設定檔結構描述版本 1。</translation>
+    </message>
+    <message>
+      <source>配置字段 %1 必须是对象。</source>
+      <translation>設定檔欄位 %1 必須是物件。</translation>
+    </message>
+    <message>
+      <source>动画效果必须为 system、reduced 或 full。</source>
+      <translation>動畫效果必須為 system、reduced 或 full。</translation>
+    </message>
+    <message>
+      <source>快捷面板宏必须是数组。</source>
+      <translation>快捷面板巨集必須是陣列。</translation>
+    </message>
+    <message>
+      <source>配置超过 256 KiB 大小限制。</source>
+      <translation>設定檔超過 256 KiB 大小限制。</translation>
+    </message>
+    <message>
+      <source>保存的设置包含超过 128 个屏幕。</source>
+      <translation>儲存的設定包含超過 128 個螢幕。</translation>
+    </message>
+    <message>
+      <source>捕获命令 %1 需要在本机批准其具体可执行文件和参数。</source>
+      <translation>擷取命令 %1 需要在本機核准其確切的執行檔和參數。</translation>
+    </message>
+    <message>
+      <source>设置 %1 包含其他设置，无法安全替换。</source>
+      <translation>設定 %1 包含其他設定，無法安全取代。</translation>
+    </message>
+    <message>
+      <source>无法读取此更改所需的设置。</source>
+      <translation>無法讀取此變更所需的設定。</translation>
+    </message>
+    <message>
+      <source>无法保存设置。先前的配置值已在内存中恢复；已尝试回滚磁盘上的更改。</source>
+      <translation>無法儲存設定。先前的設定檔值已在記憶體中還原；已嘗試回復磁碟上的變更。</translation>
+    </message>
+    <message>
+      <source>未提供配置输出。</source>
+      <translation>未提供設定檔輸出。</translation>
+    </message>
+    <message>
+      <source>配置为空或超过 256 KiB 大小限制。</source>
+      <translation>設定檔為空或超過 256 KiB 大小限制。</translation>
+    </message>
+    <message>
+      <source>配置必须是有效的 JSON 对象。</source>
+      <translation>設定檔必須是有效的 JSON 物件。</translation>
+    </message>
+    <message>
+      <source>配置包含重复的 JSON 字段名。</source>
+      <translation>設定檔包含重複的 JSON 欄位名稱。</translation>
+    </message>
+    <message>
+      <source>无法读取设置。</source>
+      <translation>無法讀取設定。</translation>
+    </message>
+    <message>
+      <source>保存的捕获命令无效。请在设置中修复。</source>
+      <translation>儲存的擷取命令無效。請在設定中修復。</translation>
+    </message>
+    <message>
+      <source>保存的快捷面板宏超过大小限制。</source>
+      <translation>儲存的快捷面板巨集超過大小限制。</translation>
+    </message>
+    <message>
+      <source>保存的快捷面板宏包含无效或重复的 JSON 字段。</source>
+      <translation>儲存的快捷面板巨集包含無效或重複的 JSON 欄位。</translation>
+    </message>
+    <message>
+      <source>无法写入设置。</source>
+      <translation>無法寫入設定。</translation>
+    </message>
+    <message>
+      <source>无法读取配置文件。</source>
+      <translation>無法讀取設定檔。</translation>
+    </message>
+    <message>
+      <source>请选择普通 JSON 配置文件。</source>
+      <translation>請選擇一般 JSON 設定檔。</translation>
+    </message>
+    <message>
+      <source>键盘模式：选择记录后按 Enter 复制并收起</source>
+      <translation>鍵盤模式：選擇記錄後按 Enter 複製並收起</translation>
+    </message>
   </context>
 </TS>

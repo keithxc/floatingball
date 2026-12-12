@@ -1,5 +1,6 @@
 #include "floatingball.h"
 #include "uiicons.h"
+#include "motionpreferences.h"
 #include <QPainter>
 
 namespace {
@@ -95,7 +96,7 @@ void RadialFanOverlay::paintSlots(QPainter &p, const QPointF &origin, qreal reve
         const RadialSlotItem &item = m_slots[i];
         QRectF slotRect = item.rectGlobal.translated(-origin);
         const bool selected = (i == m_highlightedSlot);
-        if (selected && (item.kind == RadialSlotItem::AppSlot ||
+        if (selected && !MotionPreferences::reduced() && (item.kind == RadialSlotItem::AppSlot ||
                          item.kind == RadialSlotItem::NotificationSlot ||
                          item.id == QLatin1String("close_active")) &&
             slotRect.width() < 44.0) {

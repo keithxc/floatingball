@@ -20,6 +20,21 @@
 #include <QWidget>
 
 namespace {
+struct PanelAppearanceState {
+    bool previewActive = false;
+    double previewOpacity = 0.58;
+    bool previewBlur = true;
+    bool refreshing = false;
+    bool stylesPending = false;
+    bool blurPending = false;
+};
+
+PanelAppearanceState &panelAppearanceState()
+{
+    static PanelAppearanceState state;
+    return state;
+}
+
 void refreshPanelStyle(QPointer<QWidget> widget)
 {
     if (!widget) return;
@@ -29,6 +44,7 @@ void refreshPanelStyle(QPointer<QWidget> widget)
     const int alpha = reduced ? 245 : qRound(FloatingWindow::panelOpacity() * 255);
     QString style = source;
     style.replace(QStringLiteral("@panelTint@"), QStringLiteral("rgba(14,16,22,%1)").arg(alpha));
+    if (widget->styleSheet() == style) return;
     widget->setStyleSheet(style);
     if (widget) widget->ensurePolished();
     if (widget) widget->setAttribute(Qt::WA_StyledBackground, true);
@@ -42,6 +58,43 @@ QList<QPointer<QWidget>> guardedWidgets(const QList<QWidget *> &widgets)
     return live;
 }
 
+void refreshPanelAppearance(bool styles, bool blur)
+{
+    auto &state = panelAppearanceState();
+    state.stylesPending |= styles;
+    state.blurPending |= blur;
+    if (state.refreshing) return;
+    state.refreshing = true;
+    while (state.stylesPending || state.blurPending) {
+        const bool refreshBlur = state.blurPending;
+        state.blurPending = false;
+        if (refreshBlur) {
+            for (const auto &w : guardedWidgets(QApplication::topLevelWidgets())) {
+                if (w && w->property("panelOpacityManaged").toBool())
+                    PanelBackdrop::setEnabled(w, FloatingWindow::panelBlurEnabled());
+            }
+        }
+        // Native blur can synchronously change reduced-transparency properties
+        // or invoke another preview. Settle the latest backdrop before styling.
+        if (state.blurPending) continue;
+        const bool refreshStyles = state.stylesPending;
+        state.stylesPending = false;
+        if (!refreshStyles) continue;
+        for (const auto &w : guardedWidgets(QApplication::topLevelWidgets())) {
+            if (!w) continue;
+            if (w->property("panelOpacityManaged").toBool() &&
+                !QGuiApplication::platformName().startsWith(QStringLiteral("wayland")))
+                w->setWindowOpacity(1.0);
+            refreshPanelStyle(w);
+            if (w) {
+                for (const auto &child : guardedWidgets(w->findChildren<QWidget *>()))
+                    refreshPanelStyle(child);
+            }
+        }
+    }
+    state.refreshing = false;
+}
+
 class PanelAppearanceFilter final : public QObject {
 public:
     explicit PanelAppearanceFilter(QWidget *widget) : QObject(widget) { widget->installEventFilter(this); }
@@ -51,9 +104,7 @@ protected:
         if (event->type() == QEvent::DynamicPropertyChange &&
             static_cast<QDynamicPropertyChangeEvent *>(event)->propertyName() == "panelBackdropReduceTransparency") {
             QPointer<QWidget> widget = static_cast<QWidget *>(watched);
-            const auto children = guardedWidgets(widget->findChildren<QWidget *>());
-            refreshPanelStyle(widget);
-            for (const auto &child : children) refreshPanelStyle(child);
+            refreshPanelAppearance(true, false);
             return widget.isNull();
         }
         return false;
@@ -431,25 +482,22 @@ void FloatingWindow::prepare(QWidget *widget, bool activateOnShow)
 
 double FloatingWindow::panelOpacity()
 {
+    const auto &state = panelAppearanceState();
+    if (state.previewActive) return state.previewOpacity;
     QSettings s(QSettings::defaultFormat(), QSettings::UserScope, "FloatingBall", "FloatingBall");
     return qBound(0.10, s.value("appearance/panelTintOpacity", 0.58).toDouble(), 0.88);
 }
 
 void FloatingWindow::setPanelOpacity(double opacity)
 {
+    const double previous = panelOpacity();
     opacity = qBound(0.10, opacity, 0.88);
     QSettings s(QSettings::defaultFormat(), QSettings::UserScope, "FloatingBall", "FloatingBall");
     s.setValue("appearance/panelTintOpacity", opacity);
-    for (const auto &w : guardedWidgets(QApplication::topLevelWidgets())) {
-        if (!w) continue;
-        if (w->property("panelOpacityManaged").toBool() &&
-            !QGuiApplication::platformName().startsWith(QStringLiteral("wayland")))
-            w->setWindowOpacity(1.0);
-        refreshPanelStyle(w);
-        if (w) {
-            for (const auto &child : guardedWidgets(w->findChildren<QWidget *>())) refreshPanelStyle(child);
-        }
-    }
+    // Standalone setters retain their reapply behavior; unchanged nested calls
+    // must not continually enqueue another refresh from style/backend events.
+    if (!panelAppearanceState().refreshing || previous != panelOpacity())
+        refreshPanelAppearance(true, false);
 }
 
 void FloatingWindow::setPanelStyleSheet(QWidget *widget, const QString &styleTemplate)
@@ -462,6 +510,8 @@ void FloatingWindow::setPanelStyleSheet(QWidget *widget, const QString &styleTem
 
 bool FloatingWindow::panelBlurEnabled()
 {
+    const auto &state = panelAppearanceState();
+    if (state.previewActive) return state.previewBlur;
     QSettings s(QSettings::defaultFormat(), QSettings::UserScope, "FloatingBall", "FloatingBall");
     return s.value("appearance/panelBlurEnabled", true).toBool();
 }
@@ -470,11 +520,34 @@ bool FloatingWindow::panelBlurSupported() { return PanelBackdrop::supported(); }
 
 void FloatingWindow::setPanelBlurEnabled(bool enabled)
 {
+    const bool previous = panelBlurEnabled();
     QSettings s(QSettings::defaultFormat(), QSettings::UserScope, "FloatingBall", "FloatingBall");
     s.setValue("appearance/panelBlurEnabled", enabled);
-    for (const auto &w : guardedWidgets(QApplication::topLevelWidgets())) {
-        if (!w) continue;
-        if (w->property("panelOpacityManaged").toBool())
-            PanelBackdrop::setEnabled(w, enabled);
-    }
+    if (!panelAppearanceState().refreshing || previous != panelBlurEnabled())
+        refreshPanelAppearance(false, true);
+}
+
+void FloatingWindow::previewPanelAppearance(double tintOpacity, bool blurEnabled)
+{
+    const double opacity = qBound(0.10, tintOpacity, 0.88);
+    const bool stylesChanged = panelOpacity() != opacity;
+    const bool blurChanged = panelBlurEnabled() != blurEnabled;
+    auto &state = panelAppearanceState();
+    state.previewActive = true;
+    state.previewOpacity = opacity;
+    state.previewBlur = blurEnabled;
+    if (stylesChanged || blurChanged) refreshPanelAppearance(stylesChanged, blurChanged);
+}
+
+void FloatingWindow::clearPanelAppearancePreview()
+{
+    auto &state = panelAppearanceState();
+    if (!state.previewActive) return;
+    const double opacity = state.previewOpacity;
+    const bool blur = state.previewBlur;
+    state.previewActive = false;
+    // Read settings now, so preferences committed during preview are respected.
+    const bool stylesChanged = panelOpacity() != opacity;
+    const bool blurChanged = panelBlurEnabled() != blur;
+    if (stylesChanged || blurChanged) refreshPanelAppearance(stylesChanged, blurChanged);
 }

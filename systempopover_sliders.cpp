@@ -19,6 +19,8 @@ QHBoxLayout *SystemPopover::buildHomeSliders(QWidget *page)
 
     m_brightnessSlider = new CapsuleSlider(
         FloatingIcons::Sun, QColor(232, 238, 248), QColor("#fde68a"), page);
+    m_brightnessSlider->setAccessibleName(UiLanguage::text("亮度"));
+    m_brightnessSlider->setAccessibleDescription(UiLanguage::text("使用方向键调节，Home 和 End 跳到两端"));
     m_brightnessSlider->setToolTip(UiLanguage::text("上下拖动或滚轮调节显示器亮度"));
     m_brightnessSlider->setRange(1, 100);
     m_brightnessSlider->setValue(70);
@@ -75,6 +77,8 @@ QHBoxLayout *SystemPopover::buildHomeSliders(QWidget *page)
 
     m_volumeSlider = new CapsuleSlider(
         FloatingIcons::Volume, QColor(124, 200, 255), QColor("#bae6fd"), page);
+    m_volumeSlider->setAccessibleName(UiLanguage::text("音量"));
+    m_volumeSlider->setAccessibleDescription(UiLanguage::text("使用方向键调节音量，按 Enter 或空格切换静音"));
     m_volumeSlider->setToolTip(UiLanguage::text("上下拖动调节音量 · 轻点底部图标或右键切换静音"));
     m_volumeSlider->setRange(0, 100);
     m_volumeSlider->setValue(60);

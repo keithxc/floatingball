@@ -1381,5 +1381,413 @@
       <source>＋速记</source>
       <translation>＋빠른 메모</translation>
     </message>
+    <message>
+      <source>JSON 配置 (*.json)</source>
+      <translation>JSON 설정 (*.json)</translation>
+    </message>
+    <message>
+      <source>亮度</source>
+      <translation>밝기</translation>
+    </message>
+    <message>
+      <source>使用方向键调节，Home 和 End 跳到两端</source>
+      <translation>방향키로 조절하고 Home 및 End로 양 끝으로 이동</translation>
+    </message>
+    <message>
+      <source>使用方向键选择选项</source>
+      <translation>방향키로 옵션 선택</translation>
+    </message>
+    <message>
+      <source>使用方向键选择，按 Enter 或空格激活</source>
+      <translation>방향키로 선택하고 Enter 또는 스페이스로 실행</translation>
+    </message>
+    <message>
+      <source>保存动作</source>
+      <translation>동작 저장</translation>
+    </message>
+    <message>
+      <source>保存后，回到快捷甲板选择动作运行；动作作用于运行时的当前窗口。</source>
+      <translation>저장 후 퀵덱으로 돌아가 동작을 실행하세요. 실행 시 현재 창에 적용됩니다.</translation>
+    </message>
+    <message>
+      <source>关闭</source>
+      <translation>닫기</translation>
+    </message>
+    <message>
+      <source>减少动态效果</source>
+      <translation>동작 줄이기</translation>
+    </message>
+    <message>
+      <source>切换标签页</source>
+      <translation>탭 전환</translation>
+    </message>
+    <message>
+      <source>删除所选动作</source>
+      <translation>선택 동작 삭제</translation>
+    </message>
+    <message>
+      <source>剪贴板历史</source>
+      <translation>클립보드 기록</translation>
+    </message>
+    <message>
+      <source>动作名称</source>
+      <translation>동작 이름</translation>
+    </message>
+    <message>
+      <source>动态效果</source>
+      <translation>동작 효과</translation>
+    </message>
+    <message>
+      <source>动画效果</source>
+      <translation>애니메이션</translation>
+    </message>
+    <message>
+      <source>完整动态效果</source>
+      <translation>전체 동작 효과</translation>
+    </message>
+    <message>
+      <source>导入 JSON 配置</source>
+      <translation>JSON 설정 가져오기</translation>
+    </message>
+    <message>
+      <source>导出 JSON 配置</source>
+      <translation>JSON 설정 내보내기</translation>
+    </message>
+    <message>
+      <source>已保存的动作</source>
+      <translation>저장된 동작</translation>
+    </message>
+    <message>
+      <source>已置顶</source>
+      <translation>고정됨</translation>
+    </message>
+    <message>
+      <source>快捷动作</source>
+      <translation>빠른 동작</translation>
+    </message>
+    <message>
+      <source>快捷动作不可用。</source>
+      <translation>빠른 동작을 사용할 수 없습니다.</translation>
+    </message>
+    <message>
+      <source>快捷动作已在其他位置更改，请关闭后重新打开。</source>
+      <translation>빠른 동작이 다른 곳에서 변경되었습니다. 닫고 다시 여세요.</translation>
+    </message>
+    <message>
+      <source>快捷动作已执行。</source>
+      <translation>빠른 동작을 실행했습니다.</translation>
+    </message>
+    <message>
+      <source>快捷动作已更改，请重新选择。</source>
+      <translation>빠른 동작이 변경되었습니다. 다시 선택하세요.</translation>
+    </message>
+    <message>
+      <source>快捷动作数据无效。</source>
+      <translation>빠른 동작 데이터가 올바르지 않습니다.</translation>
+    </message>
+    <message>
+      <source>快捷动作数据无效或无法读取。</source>
+      <translation>빠른 동작 데이터가 올바르지 않거나 읽을 수 없습니다.</translation>
+    </message>
+    <message>
+      <source>我已检查此导入命令的完整路径和参数，允许保存</source>
+      <translation>가져온 명령의 전체 경로와 인수를 확인했으며 저장을 허용합니다</translation>
+    </message>
+    <message>
+      <source>按 Enter 或空格激活</source>
+      <translation>Enter 또는 스페이스로 실행</translation>
+    </message>
+    <message>
+      <source>按 Tab 或 Shift+Tab 移动焦点，按 Esc 返回或关闭</source>
+      <translation>Tab 또는 Shift+Tab으로 포커스를 이동하고 Esc로 돌아가거나 닫습니다</translation>
+    </message>
+    <message>
+      <source>新建</source>
+      <translation>새로 만들기</translation>
+    </message>
+    <message>
+      <source>无法保存快捷动作。</source>
+      <translation>빠른 동작을 저장할 수 없습니다.</translation>
+    </message>
+    <message>
+      <source>无法保存配置：%1</source>
+      <translation>설정을 저장할 수 없습니다: %1</translation>
+    </message>
+    <message>
+      <source>无法写入配置文件：%1</source>
+      <translation>설정 파일에 쓸 수 없습니다: %1</translation>
+    </message>
+    <message>
+      <source>无法读取配置文件：%1</source>
+      <translation>설정 파일을 읽을 수 없습니다: %1</translation>
+    </message>
+    <message>
+      <source>未置顶</source>
+      <translation>고정 안 됨</translation>
+    </message>
+    <message>
+      <source>步骤顺序</source>
+      <translation>단계 순서</translation>
+    </message>
+    <message>
+      <source>添加步骤</source>
+      <translation>단계 추가</translation>
+    </message>
+    <message>
+      <source>移除所选步骤</source>
+      <translation>선택 단계 제거</translation>
+    </message>
+    <message>
+      <source>管理快捷动作</source>
+      <translation>빠른 동작 관리</translation>
+    </message>
+    <message>
+      <source>管理快捷动作…</source>
+      <translation>빠른 동작 관리…</translation>
+    </message>
+    <message>
+      <source>请先切换到目标窗口，再打开快捷甲板运行。</source>
+      <translation>대상 창으로 전환한 다음 퀵덱을 열어 실행하세요.</translation>
+    </message>
+    <message>
+      <source>请先检查路径和参数，并明确确认此导入命令。</source>
+      <translation>경로와 인수를 확인하고 가져온 명령을 명시적으로 승인하세요.</translation>
+    </message>
+    <message>
+      <source>请填写不重复的名称并添加 1 至 8 个步骤，最多保存 16 个动作。</source>
+      <translation>중복되지 않는 이름을 입력하고 1~8개 단계를 추가하세요. 최대 16개 동작을 저장할 수 있습니다.</translation>
+    </message>
+    <message>
+      <source>请检查截图与录屏命令。</source>
+      <translation>스크린샷 및 화면 녹화 명령을 확인하세요.</translation>
+    </message>
+    <message>
+      <source>跟随系统</source>
+      <translation>시스템 설정 따르기</translation>
+    </message>
+    <message>
+      <source>运行：%1</source>
+      <translation>실행: %1</translation>
+    </message>
+    <message>
+      <source>选择步骤</source>
+      <translation>단계 선택</translation>
+    </message>
+    <message>
+      <source>选择跟随系统、减少动态效果或完整动态效果。减少动态效果会关闭装饰动画，但保留长按与停留计时。</source>
+      <translation>시스템 설정, 동작 줄이기 또는 전체 동작을 선택하세요. 동작 줄이기는 장식 애니메이션을 끄지만 길게 누르기와 머무르기 타이머는 유지합니다.</translation>
+    </message>
+    <message>
+      <source>配置已导入草稿。请检查预览和命令；保存后生效，取消将还原。</source>
+      <translation>설정을 초안으로 가져왔습니다. 미리보기와 명령을 확인하세요. 저장하면 적용되고 취소하면 복원됩니다.</translation>
+    </message>
+    <message>
+      <source>配置已导出。</source>
+      <translation>설정을 내보냈습니다.</translation>
+    </message>
+    <message>
+      <source>配置文件无效：%1</source>
+      <translation>설정 파일이 올바르지 않습니다: %1</translation>
+    </message>
+    <message>
+      <source>配置文件过大。</source>
+      <translation>설정 파일이 너무 큽니다.</translation>
+    </message>
+    <message>
+      <source>键盘操作</source>
+      <translation>키보드 조작</translation>
+    </message>
+    <message>
+      <source>键盘模式下不可用，请使用触控操作目标窗口</source>
+      <translation>키보드 모드에서 사용할 수 없습니다. 터치로 대상 창을 조작하세요</translation>
+    </message>
+    <message>
+      <source>使用方向键调节音量，按 Enter 或空格切换静音</source>
+      <translation>방향키로 음량을 조절하고 Enter 또는 스페이스로 음소거 전환</translation>
+    </message>
+    <message>
+      <source>上一首</source>
+      <translation>이전 곡</translation>
+    </message>
+    <message>
+      <source>下一首</source>
+      <translation>다음 곡</translation>
+    </message>
+    <message>
+      <source>播放或暂停</source>
+      <translation>재생 또는 일시 정지</translation>
+    </message>
+    <message>
+      <source>悬浮球设置缺少字段或包含未知字段。</source>
+      <translation>플로팅 볼 설정에 누락되었거나 알 수 없는 필드가 있습니다.</translation>
+    </message>
+    <message>
+      <source>悬浮球设置 %1 必须是布尔值。</source>
+      <translation>플로팅 볼 설정 %1은(는) 불리언 값이어야 합니다.</translation>
+    </message>
+    <message>
+      <source>悬浮球的大小、位置、环数或不透明度超出范围。</source>
+      <translation>볼 크기, 위치, 링 수 또는 불투명도가 범위를 벗어났습니다.</translation>
+    </message>
+    <message>
+      <source>快捷扇形菜单的操作必须是数组。</source>
+      <translation>빠른 팬 동작은 배열이어야 합니다.</translation>
+    </message>
+    <message>
+      <source>快捷扇形菜单的操作槽数量不正确。</source>
+      <translation>빠른 팬 동작 슬롯 수가 올바르지 않습니다.</translation>
+    </message>
+    <message>
+      <source>快捷扇形菜单包含未知或重复的操作。</source>
+      <translation>빠른 팬에 알 수 없거나 중복된 동작이 있습니다.</translation>
+    </message>
+    <message>
+      <source>球面设置缺少字段或包含未知字段。</source>
+      <translation>오브 화면 설정에 누락되었거나 알 수 없는 필드가 있습니다.</translation>
+    </message>
+    <message>
+      <source>球面指标 %1 无效。</source>
+      <translation>오브 지표 %1이(가) 올바르지 않습니다.</translation>
+    </message>
+    <message>
+      <source>球心、强调色或隐私指示器设置无效。</source>
+      <translation>오브 중심, 강조색 또는 개인정보 표시기 설정이 올바르지 않습니다.</translation>
+    </message>
+    <message>
+      <source>外观设置要求面板色调不透明度为 0.10 至 0.88，模糊选项为布尔值。</source>
+      <translation>모양 설정에는 0.10~0.88의 패널 색조 불투명도와 불리언 흐림 옵션이 필요합니다.</translation>
+    </message>
+    <message>
+      <source>一个配置最多可包含 128 个屏幕。</source>
+      <translation>프로필에는 화면을 최대 128개까지 포함할 수 있습니다.</translation>
+    </message>
+    <message>
+      <source>屏幕 ID %1 已保留、无效或与其他屏幕冲突。</source>
+      <translation>화면 ID %1은(는) 예약되었거나 유효하지 않거나 다른 화면과 충돌합니다.</translation>
+    </message>
+    <message>
+      <source>屏幕 %1 必须包含一个对象。</source>
+      <translation>화면 %1에는 객체가 있어야 합니다.</translation>
+    </message>
+    <message>
+      <source>屏幕 %1 的位置、大小或可见性设置无效。</source>
+      <translation>화면 %1의 위치, 크기 또는 표시 설정이 올바르지 않습니다.</translation>
+    </message>
+    <message>
+      <source>捕获设置需要截图和录屏命令。</source>
+      <translation>캡처 설정에는 스크린샷 및 화면 녹화 명령이 필요합니다.</translation>
+    </message>
+    <message>
+      <source>捕获命令 %1 的可执行文件或参数列表无效。</source>
+      <translation>캡처 명령 %1의 실행 파일 또는 인수 목록이 올바르지 않습니다.</translation>
+    </message>
+    <message>
+      <source>导入的配置不允许包含捕获命令 %1。</source>
+      <translation>가져온 프로필에서는 캡처 명령 %1이(가) 허용되지 않습니다.</translation>
+    </message>
+    <message>
+      <source>快捷面板宏的名称、操作或限制无效。</source>
+      <translation>빠른 패널 매크로의 이름, 동작 또는 제한이 올바르지 않습니다.</translation>
+    </message>
+    <message>
+      <source>快捷面板宏包含无效字段或名称字符。</source>
+      <translation>빠른 패널 매크로에 잘못된 필드 또는 이름 문자가 있습니다.</translation>
+    </message>
+    <message>
+      <source>快捷面板宏包含不支持的操作。</source>
+      <translation>빠른 패널 매크로에 지원되지 않는 동작이 있습니다.</translation>
+    </message>
+    <message>
+      <source>配置缺少字段或包含未知字段。</source>
+      <translation>프로필에 누락되었거나 알 수 없는 필드가 있습니다.</translation>
+    </message>
+    <message>
+      <source>仅支持配置架构版本 1。</source>
+      <translation>프로필 스키마 버전 1만 지원됩니다.</translation>
+    </message>
+    <message>
+      <source>配置字段 %1 必须是对象。</source>
+      <translation>프로필 필드 %1은(는) 객체여야 합니다.</translation>
+    </message>
+    <message>
+      <source>动画效果必须为 system、reduced 或 full。</source>
+      <translation>모션은 system, reduced 또는 full이어야 합니다.</translation>
+    </message>
+    <message>
+      <source>快捷面板宏必须是数组。</source>
+      <translation>빠른 패널 매크로는 배열이어야 합니다.</translation>
+    </message>
+    <message>
+      <source>配置超过 256 KiB 大小限制。</source>
+      <translation>프로필이 256 KiB 크기 제한을 초과합니다.</translation>
+    </message>
+    <message>
+      <source>保存的设置包含超过 128 个屏幕。</source>
+      <translation>저장된 설정에 화면이 128개 넘게 포함되어 있습니다.</translation>
+    </message>
+    <message>
+      <source>捕获命令 %1 需要在本机批准其具体可执行文件和参数。</source>
+      <translation>캡처 명령 %1의 정확한 실행 파일과 인수는 로컬에서 승인을 받아야 합니다.</translation>
+    </message>
+    <message>
+      <source>设置 %1 包含其他设置，无法安全替换。</source>
+      <translation>설정 %1에 다른 설정이 포함되어 있어 안전하게 바꿀 수 없습니다.</translation>
+    </message>
+    <message>
+      <source>无法读取此更改所需的设置。</source>
+      <translation>이 변경에 필요한 설정을 읽을 수 없습니다.</translation>
+    </message>
+    <message>
+      <source>无法保存设置。先前的配置值已在内存中恢复；已尝试回滚磁盘上的更改。</source>
+      <translation>설정을 저장할 수 없습니다. 이전 프로필 값을 메모리에서 복원했고 디스크 롤백을 시도했습니다.</translation>
+    </message>
+    <message>
+      <source>未提供配置输出。</source>
+      <translation>프로필 출력이 제공되지 않았습니다.</translation>
+    </message>
+    <message>
+      <source>配置为空或超过 256 KiB 大小限制。</source>
+      <translation>프로필이 비어 있거나 256 KiB 크기 제한을 초과합니다.</translation>
+    </message>
+    <message>
+      <source>配置必须是有效的 JSON 对象。</source>
+      <translation>프로필은 유효한 JSON 객체여야 합니다.</translation>
+    </message>
+    <message>
+      <source>配置包含重复的 JSON 字段名。</source>
+      <translation>프로필에 중복된 JSON 필드 이름이 있습니다.</translation>
+    </message>
+    <message>
+      <source>无法读取设置。</source>
+      <translation>설정을 읽을 수 없습니다.</translation>
+    </message>
+    <message>
+      <source>保存的捕获命令无效。请在设置中修复。</source>
+      <translation>저장된 캡처 명령이 올바르지 않습니다. 설정에서 수정하세요.</translation>
+    </message>
+    <message>
+      <source>保存的快捷面板宏超过大小限制。</source>
+      <translation>저장된 빠른 패널 매크로가 크기 제한을 초과합니다.</translation>
+    </message>
+    <message>
+      <source>保存的快捷面板宏包含无效或重复的 JSON 字段。</source>
+      <translation>저장된 빠른 패널 매크로에 잘못되었거나 중복된 JSON 필드가 있습니다.</translation>
+    </message>
+    <message>
+      <source>无法写入设置。</source>
+      <translation>설정을 쓸 수 없습니다.</translation>
+    </message>
+    <message>
+      <source>无法读取配置文件。</source>
+      <translation>프로필 파일을 읽을 수 없습니다.</translation>
+    </message>
+    <message>
+      <source>请选择普通 JSON 配置文件。</source>
+      <translation>일반 JSON 프로필 파일을 선택하세요.</translation>
+    </message>
+    <message>
+      <source>键盘模式：选择记录后按 Enter 复制并收起</source>
+      <translation>키보드 모드: 항목을 선택하고 Enter를 눌러 복사하고 접습니다</translation>
+    </message>
   </context>
 </TS>

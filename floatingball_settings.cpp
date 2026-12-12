@@ -3,8 +3,12 @@
 #include "adaptive_ui.h"
 #include "adaptive_flow_layout.h"
 #include "capturesettings.h"
+#include "floatingball_profile.h"
+#include "motionpreferences.h"
+#include <QComboBox>
 #include "orbfacestudio.h"
 #include "panelbackdrop.h"
+#include "panelkeyboard.h"
 #include <QCheckBox>
 #include <QDialog>
 #include <QFrame>
@@ -116,12 +120,13 @@ void FloatingBall::loadPreferences()
     if (m_dockSide != DockFree && m_dockSide != DockLeft && m_dockSide != DockRight &&
         m_dockSide != DockTop && m_dockSide != DockBottom)
         m_dockSide = DockRight;
-    m_verticalFraction = qBound(0.02, s.value("ball/verticalFraction", 0.58).toReal(), 0.98);
+    m_verticalFraction = qBound(0.0, s.value("ball/verticalFraction", 0.58).toReal(), 1.0);
     m_ballOpacity = m_idleOpacity;
 }
 
 void FloatingBall::savePreferences()
 {
+    if (m_profileSession || m_settingsOpen || (m_primaryPeer && (m_primaryPeer->m_profileSession || m_primaryPeer->m_settingsOpen))) return;
     if (m_primaryPeer) {
         saveScreenPlacement();
         return;
@@ -158,7 +163,7 @@ void FloatingBall::loadScreenPlacement()
             m_dockSide = side;
     }
     if (s.contains(prefix + QStringLiteral("verticalFraction"))) {
-        m_verticalFraction = qBound(0.02, s.value(prefix + QStringLiteral("verticalFraction"), m_verticalFraction).toReal(), 0.98);
+        m_verticalFraction = qBound(0.0, s.value(prefix + QStringLiteral("verticalFraction"), m_verticalFraction).toReal(), 1.0);
     }
     if (s.contains(prefix + QStringLiteral("diameter"))) {
         m_preferredDiameter = qBound(qreal(kMinDiameter), s.value(prefix + QStringLiteral("diameter"), m_preferredDiameter).toReal(), qreal(kMaxDiameter));
@@ -168,6 +173,7 @@ void FloatingBall::loadScreenPlacement()
 
 void FloatingBall::saveScreenPlacement() const
 {
+    if (m_profileSession || m_settingsOpen || (m_primaryPeer && (m_primaryPeer->m_profileSession || m_primaryPeer->m_settingsOpen))) return;
     QScreen *scr = m_assignedScreen ? m_assignedScreen.data() : m_currentScreen.data();
     if (!scr) scr = QGuiApplication::primaryScreen();
     const QString key = screenStorageKey(scr);
@@ -182,6 +188,7 @@ void FloatingBall::saveScreenPlacement() const
 void FloatingBall::syncSharedPreferencesFrom(const FloatingBall *source)
 {
     if (!source || source == this) return;
+    if (source->m_profileSession) source->m_profileSession->adoptReplica(this);
     m_orbitActions = source->m_orbitActions;
     m_ringCount = source->m_ringCount;
     m_dockModeEnabled = source->m_dockModeEnabled;
@@ -203,6 +210,13 @@ void FloatingBall::syncSharedPreferencesFrom(const FloatingBall *source)
     update();
     refreshBallOpacity();
     if (m_orbitVisible && m_fanOverlay) m_fanOverlay->refreshLiveLayout();
+    if (source->m_profileSession) {
+        // refreshBallOpacity() may have restarted the idle countdown while this
+        // replica was being attached to the previewing primary.
+        if (m_idleTimer) m_idleTimer->stop();
+        if (m_opacityAnimation) m_opacityAnimation->stop();
+        m_ballOpacity = m_idleOpacity;
+    }
 }
 
 void FloatingBall::broadcastSharedPreferences()
@@ -341,16 +355,6 @@ void FloatingBall::showSettings()
     }
     if (m_settingsOpen) return;
     const QScopedValueRollback<bool> guard(m_settingsOpen, true);
-    expandFromEdge();
-    closeFan(true);
-    m_idleTimer->stop();
-
-    const StatusOrbRenderer::FaceConfig origFace = m_orbFaceConfig;
-    const qreal origDiameter = m_preferredDiameter;
-    const QRect origGeometry = geometry();
-    const qreal origIdleOpacity = m_idleOpacity;
-    const qreal origActiveOpacity = m_activeOpacity;
-    bool restoredDefaults = false;
 
     QDialog dialog(this);
     dialog.setObjectName(QStringLiteral("floatingballSettings"));
@@ -373,14 +377,6 @@ void FloatingBall::showSettings()
     // Unified single-page studio: 3-view live preview + face slots + compact appearance/behavior
     auto *orbStudio = new OrbFaceStudio(
         statusMonitor(), m_orbFaceConfig, qRound(m_preferredDiameter), m_statusOrbMode, &dialog);
-    connect(orbStudio, &OrbFaceStudio::configChanged, &dialog, [this](const StatusOrbRenderer::FaceConfig &previewCfg) {
-        m_orbFaceConfig = previewCfg;
-        update();
-        for (FloatingBall *rep : replicaBalls()) {
-            rep->m_orbFaceConfig = previewCfg;
-            rep->update();
-        }
-    });
     layout->addWidget(orbStudio);
 
     auto *divider = new QFrame(&dialog);
@@ -400,23 +396,11 @@ void FloatingBall::showSettings()
     diameter->setRange(kMinDiameter, kMaxDiameter);
     diameter->setValue(qRound(m_preferredDiameter));
     diameter->setSuffix(QStringLiteral(" px"));
-    connect(diameter, qOverload<int>(&QSpinBox::valueChanged), &dialog, [this, orbStudio](int val) {
-        orbStudio->setDiameter(val);
-        updateBallGeometry(QSizeF(val * m_screenScale, val * m_screenScale), QPointF(), false, false);
-    });
-
     auto *opacity = new QSpinBox(&dialog);
     opacity->setObjectName(QStringLiteral("ballOpacity"));
-    opacity->setRange(25, 100);
+    opacity->setRange(15, 100);
     opacity->setValue(qRound(m_idleOpacity * 100));
     opacity->setSuffix(QStringLiteral(" %"));
-    connect(opacity, qOverload<int>(&QSpinBox::valueChanged), &dialog, [this](int val) {
-        const qreal idleVal = val / 100.0;
-        m_idleOpacity = idleVal;
-        m_activeOpacity = qMin(1.0, idleVal + 0.12);
-        animateBallOpacity(idleVal, 80);
-    });
-
     auto addMetric = [&](const QString &caption, QSpinBox *field) {
         auto *group = new QWidget(content);
         auto *row = new QVBoxLayout(group);
@@ -461,79 +445,50 @@ void FloatingBall::showSettings()
     auto *captureSettings = new CaptureSettings(capturePreferences, content);
     layout->addWidget(captureSettings);
 
+    auto *motionLabel = new QLabel(UiLanguage::text("动画效果"), content);
+    AdaptiveUi::configureWrapLabel(motionLabel);
+    auto *motion = MotionPreferences::createPicker(content);
+    motion->setObjectName(QStringLiteral("settingsMotion"));
+    motionLabel->setBuddy(motion);
+    layout->addWidget(motionLabel);
+    layout->addWidget(motion);
+    auto *profileError = new QLabel(content);
+    profileError->setObjectName(QStringLiteral("settingsProfileError"));
+    profileError->setTextFormat(Qt::PlainText);
+    profileError->setTextInteractionFlags(Qt::TextSelectableByMouse);
+    AdaptiveUi::configureWrapLabel(profileError);
+    layout->addWidget(profileError);
+
     auto *buttons = new QWidget(&dialog);
     auto *buttonFlow = new AdaptiveUi::AdaptiveFlowLayout(buttons);
     auto *save = new QPushButton(UiLanguage::text("保存"), buttons);
     auto *cancel = new QPushButton(UiLanguage::text("取消"), buttons);
     auto *restore = new QPushButton(UiLanguage::text("恢复默认"), buttons);
+    auto *importProfile = new QPushButton(UiLanguage::text("导入 JSON 配置"), buttons);
+    auto *exportProfile = new QPushButton(UiLanguage::text("导出 JSON 配置"), buttons);
+    importProfile->setObjectName(QStringLiteral("settingsImportProfile"));
+    exportProfile->setObjectName(QStringLiteral("settingsExportProfile"));
     save->setObjectName(QStringLiteral("settingsSave"));
     cancel->setObjectName(QStringLiteral("settingsCancel"));
     restore->setObjectName(QStringLiteral("settingsRestoreDefaults"));
     save->setDefault(true);
-    for (auto *button : {save, cancel, restore}) {
+    for (auto *button : {save, cancel, restore, importProfile, exportProfile}) {
         button->setAutoDefault(button == save);
         AdaptiveUi::fitButton(button);
         buttonFlow->addWidget(button);
     }
     outerLayout->addWidget(buttons);
 
+    FloatingBallProfileSession session(this, &dialog,
+        {orbStudio, captureSettings, diameter, opacity, snap, autoTuckFs, multiScreen, motion, profileError});
     connect(cancel, &QPushButton::clicked, &dialog, &QDialog::reject);
-    connect(restore, &QPushButton::clicked, &dialog, [&, orbStudio] {
-        restoredDefaults = true;
-        diameter->setValue(60);
-        opacity->setValue(82);
-        snap->setChecked(true);
-        autoTuckFs->setChecked(true);
-        multiScreen->setChecked(true);
-        orbStudio->setStatusOrbEnabled(true);
-        orbStudio->resetDefaults();
-        captureSettings->resetDefaults();
-    });
-    connect(save, &QPushButton::clicked, &dialog, [&, this] {
-        if (!captureSettings->saveTo(capturePreferences)) return;
-        if (restoredDefaults) {
-            m_dockModeEnabled = true;
-            m_autoHideEnabled = false;
-            m_crosshairPullEnabled = true;
-            setStatusOrbMode(true);
-            setOrbitActions(defaultOrbitActions());
-        }
-        m_orbFaceConfig = orbStudio->config();
-        m_multiScreenEnabled = multiScreen->isChecked();
-        m_snapEnabled = snap->isChecked();
-        m_autoTuckFullscreen = autoTuckFs->isChecked();
-        m_fullscreenTucked = (m_autoTuckFullscreen && dockModel()->activeWindowFullscreen());
-        m_idleOpacity = opacity->value() / 100.0;
-        m_activeOpacity = qMin(1.0, m_idleOpacity + 0.12);
-        updateBallGeometry(QSizeF(diameter->value() * m_screenScale, diameter->value() * m_screenScale),
-                           QPointF(), false, false);
-        if (!m_snapEnabled) m_dockSide = DockFree;
-        else snapToEdge(false);
-        if (m_statusOrbMode) {
-            const QString tipStr = StatusOrbRenderer::buildTooltip(statusMonitor()->snapshot(), m_orbFaceConfig);
-            if (!tipStr.isEmpty()) {
-                setToolTip(tipStr);
-                for (FloatingBall *rep : replicaBalls()) rep->setToolTip(tipStr);
-            }
-        }
-        savePreferences();
-        syncScreenReplicas();
-        broadcastSharedPreferences();
-        dialog.accept();
-    });
+    connect(restore, &QPushButton::clicked, &session, &FloatingBallProfileSession::restoreDefaults);
+    connect(importProfile, &QPushButton::clicked, &session, &FloatingBallProfileSession::importFile);
+    connect(exportProfile, &QPushButton::clicked, &session, &FloatingBallProfileSession::exportFile);
+    connect(save, &QPushButton::clicked, &session, &FloatingBallProfileSession::save);
 
     dialog.setMinimumWidth(360);
     dialog.resize(600, 720);
-    if (dialog.exec() != QDialog::Accepted) {
-        m_orbFaceConfig = origFace;
-        m_preferredDiameter = origDiameter;
-        m_idleOpacity = origIdleOpacity;
-        m_activeOpacity = origActiveOpacity;
-        applyGeometry(origGeometry, false);
-        m_expandedDockGeometry = geometry();
-        animateBallOpacity(m_idleOpacity, 80);
-        update();
-        broadcastSharedPreferences();
-    }
-    refreshBallOpacity();
+    PanelKeyboard::install(&dialog, [&dialog] { dialog.reject(); });
+    dialog.exec();
 }

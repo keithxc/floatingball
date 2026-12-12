@@ -1,4 +1,12 @@
 #include "adaptive-ui-audit.h"
+#include "panelkeyboard.h"
+#include "systempopover_widgets.h"
+#include "uilanguage.h"
+#include <QAccessible>
+#include <QAbstractSpinBox>
+#include <QKeyEvent>
+#include <QPlainTextEdit>
+#include <QSlider>
 #include "clipboard_preview_delegate.h"
 #include "adaptive_ui.h"
 #include "orbfacestudio.h"
@@ -492,7 +500,182 @@ void auditHeader(Audit &a, QHeaderView *header)
         measure(a, header, opt.text, r, Qt::TextSingleLine, font, false, false);
     }
 }
+
+Qt::ToolButtonStyle effectiveToolButtonStyle(QToolButton *tool)
+{
+    QStyleOptionToolButton option;
+    option.initFrom(tool);
+    option.text = tool->text();
+    option.icon = tool->icon();
+    option.iconSize = tool->iconSize();
+    option.arrowType = tool->arrowType();
+    option.toolButtonStyle = tool->toolButtonStyle();
+    return option.toolButtonStyle == Qt::ToolButtonFollowStyle
+        ? static_cast<Qt::ToolButtonStyle>(tool->style()->styleHint(QStyle::SH_ToolButtonStyle, &option, tool))
+        : option.toolButtonStyle;
+}
+
+void buttonName(Audit &a, QAbstractButton *button, QAccessibleInterface *iface)
+{
+    // QAbstractButton text is plain text with mnemonics, even if it resembles HTML.
+    // Explicit names may add context, but must retain every painted caption.
+    const QString actual = iface ? iface->text(QAccessible::Name) : QString();
+    const auto caption = [&](const QString &painted, const QString &expected) {
+        if (expected.trimmed().isEmpty()) return;
+        a.require(iface && actual.simplified().contains(expected.simplified()),
+                  id(button) + " accessible name differs from displayed control text"
+                  + " visible=[" + painted + "] expected=[" + expected + "] actual=[" + actual + ']');
+    };
+    bool paintsText = true;
+    if (auto *tool = qobject_cast<QToolButton *>(button)) {
+        if (effectiveToolButtonStyle(tool) == Qt::ToolButtonIconOnly) {
+            paintsText = tool->icon().isNull() && tool->arrowType() == Qt::NoArrow;
+            // IconOnly can fall back to a text glyph (the overflow button's ⋯).
+            // Its descriptive accessible name must not be forced to name the glyph.
+            bool hasWords = false;
+            for (const QChar ch : tool->text()) hasWords |= ch.isLetterOrNumber();
+            paintsText = paintsText && hasWords;
+        }
+    }
+    // A menu may paint a punctuation glyph instead of a word. Its accessible
+    // name describes the action, independently of the selected QStyle.
+    if (auto *tool = qobject_cast<QToolButton *>(button); tool && tool->menu() &&
+        tool->text() == QStringLiteral("⋯")) paintsText = false;
+    if (paintsText) caption(button->text(), mnemonic(button->text()));
+    // A composite's author-supplied accessible name identifies its action.
+    // Details such as timestamps and indicators are independently audited on
+    // the child labels. Generated names must preserve the labels they use.
+    if (button->property("panelKeyboardGeneratedName").toString() != actual || actual.isEmpty()) return;
+    // Layout buttons and launcher tiles paint real child labels rather than
+    // button->text(). IconOnly does not hide these independent child captions.
+    for (auto *label : button->findChildren<QLabel *>()) {
+        if (!visible(label, button) || label->text().isEmpty()) continue;
+        // Do not attribute another nested control's caption to this button.
+        QWidget *owner = label->parentWidget();
+        while (owner && owner != button && !qobject_cast<QAbstractButton *>(owner)) owner = owner->parentWidget();
+        if (owner != button) continue;
+        const bool rich = label->textFormat() == Qt::RichText ||
+            (label->textFormat() == Qt::AutoText && Qt::mightBeRichText(label->text()));
+        QString painted = rich ? plain(label->text()) : label->text();
+        if (label->buddy()) painted = mnemonic(painted);
+        QString expected = painted;
+        const QString full = label->accessibleName();
+        if (!full.isEmpty() && full != label->text()) {
+            // Only accept the full identity when the production data binding
+            // really painted its elision. Keep the independent tooltip check.
+            const int width = qMax(0, label->contentsRect().width() -
+                2 * label->margin() - qMax(0, label->indent()));
+            QString display = full;
+            display.replace('\n', ' '); display.replace('\r', ' ');
+            if (!rich && !label->wordWrap() && label->text() == AdaptiveUi::elidedDataText(
+                    QFontMetricsF(label->font(), label), display, width)) {
+                identity(a, label, full, label->toolTip(), " button caption");
+                expected = full;
+            }
+        }
+        caption(painted, expected);
+    }
+}
 } // namespace
+
+
+void Audit::accessibility(QWidget *root)
+{
+    // Do not install a controller here: a missing production integration must fail.
+    require(root->findChild<QObject *>(QStringLiteral("panelKeyboardController")),
+            id(root) + " missing production keyboard controller");
+    auto *surface = QAccessible::queryAccessibleInterface(root);
+    require(surface && !surface->text(QAccessible::Name).isEmpty() &&
+            !surface->text(QAccessible::Description).isEmpty(), id(root) + " unnamed/undescribed surface");
+    if (UiLanguage::text("触控剪贴板") != QStringLiteral("触控剪贴板"))
+        require(UiLanguage::text("按 Tab 或 Shift+Tab 移动焦点，按 Esc 返回或关闭") !=
+                QStringLiteral("按 Tab 或 Shift+Tab 移动焦点，按 Esc 返回或关闭"),
+                "missing translated keyboard navigation description");
+    const auto declared = PanelKeyboard::focusOrder(root);
+    for (auto *w : root->findChildren<QWidget *>()) {
+        if (!visible(w, root) || !w->isEnabled() || qobject_cast<QScrollBar *>(w)) continue;
+        if (w->parentWidget() && (qobject_cast<QAbstractSpinBox *>(w->parentWidget()) ||
+                                 qobject_cast<QComboBox *>(w->parentWidget()))) continue;
+        const bool control = qobject_cast<QAbstractButton *>(w) || qobject_cast<QLineEdit *>(w) ||
+            qobject_cast<QComboBox *>(w) || qobject_cast<QAbstractSpinBox *>(w) ||
+            qobject_cast<QSlider *>(w) || qobject_cast<QListWidget *>(w) ||
+            qobject_cast<QPlainTextEdit *>(w) || w->property("panelKeyboardControl").toBool();
+        if (!control) continue;
+        ++accessibleControls;
+        auto *iface = QAccessible::queryAccessibleInterface(w);
+        require(iface && !iface->text(QAccessible::Name).trimmed().isEmpty(), id(w) + " empty accessible name");
+        require(iface && !iface->text(QAccessible::Description).trimmed().isEmpty(), id(w) + " empty accessible description");
+        require(declared.contains(w), id(w) + " actionable control excluded from Tab traversal");
+        if (auto *button = qobject_cast<QAbstractButton *>(w)) buttonName(*this, button, iface);
+        if (dynamic_cast<CapsuleSlider *>(w))
+            require(iface && iface->role() == QAccessible::Slider && iface->valueInterface() && iface->actionInterface(),
+                    id(w) + " custom slider lacks real accessible value/action interface");
+        if (dynamic_cast<IosToggleSwitch *>(w))
+            require(iface && iface->state().checkable && iface->actionInterface(), id(w) + " custom switch lacks accessible state/action");
+        if (auto *list = qobject_cast<QListWidget *>(w)) {
+            for (int row = 0; row < list->count(); ++row) {
+                require(!list->item(row)->data(Qt::AccessibleTextRole).toString().isEmpty() &&
+                        !list->item(row)->data(Qt::AccessibleDescriptionRole).toString().isEmpty(),
+                        id(w) + " custom delegate row lacks full accessible identity/description");
+            }
+        }
+    }
+    if (declared.isEmpty()) return;
+    // Tab/Backtab only. Never activate controls or change slider values here.
+    // Model the source application retaining focus while the non-activating
+    // touch panel is shown. Offscreen QPA keeps a stale focusWindow if the
+    // previous top-level widget was hidden without a foreground successor.
+    QWidget foreground;
+    if (root->testAttribute(Qt::WA_ShowWithoutActivating) ||
+        root->windowFlags().testFlag(Qt::WindowDoesNotAcceptFocus)) {
+        foreground.show();
+        foreground.activateWindow();
+        QApplication::processEvents(QEventLoop::ExcludeUserInputEvents);
+    }
+    PanelKeyboard::begin(root, declared.first());
+    // begin() requests native activation; the offscreen/modal Settings window
+    // receives it through the event queue. Drain once before asserting focus.
+    QApplication::processEvents(QEventLoop::ExcludeUserInputEvents);
+    const auto order = PanelKeyboard::focusOrder(root);
+    require(!order.isEmpty(), id(root) + " empty keyboard-mode focus order");
+    if (order.isEmpty()) return;
+    auto focusedControl = [&](QWidget *expected, const QString &direction) {
+        QWidget *focused = QApplication::focusWidget();
+        require(focused == expected, id(expected) + " not reached by actual " + direction
+                + " event actual=" + (focused ? id(focused) : QStringLiteral("<none>")));
+        ++keyboardVisits;
+        if (!focused) return;
+        // Check the actual focused widget after every forward/reverse visit,
+        // including the initial focus and wrap, through every nested viewport.
+        for (auto *p = focused->parentWidget(); p; p = p->parentWidget()) {
+            if (auto *scroll = qobject_cast<QAbstractScrollArea *>(p)) {
+                const QRect exposed(focused->mapTo(scroll->viewport(), QPoint()), focused->size());
+                require(exposed.intersects(scroll->viewport()->rect()),
+                        id(focused) + " focus did not reveal scroll content through " + id(scroll)
+                        + " focus=" + box(exposed) + " viewport=" + box(scroll->viewport()->rect()));
+            }
+        }
+    };
+    auto tab = [&](int key, Qt::KeyboardModifiers modifiers) {
+        QWidget *focused = QApplication::focusWidget();
+        require(focused && focused->window() == root, id(root) + " focus left surface");
+        if (!focused) return;
+        QKeyEvent event(QEvent::KeyPress, key, modifiers);
+        QApplication::sendEvent(focused, &event);
+        // The production event filter sets focus and reveals it synchronously.
+        // Per-key event-loop pumping multiplies the full sanitizer matrix cost.
+    };
+    for (int i = 0; i < order.size(); ++i) {
+        focusedControl(order[i], QStringLiteral("Tab"));
+        tab(Qt::Key_Tab, Qt::NoModifier);
+    }
+    require(QApplication::focusWidget() == order.first(), id(root) + " Tab did not wrap");
+    focusedControl(order.first(), QStringLiteral("Tab wrap"));
+    for (int i = order.size()-1; i >= 0; --i) {
+        tab(Qt::Key_Backtab, Qt::ShiftModifier);
+        focusedControl(order[i], QStringLiteral("Backtab"));
+    }
+}
 
 void Audit::panel(QWidget *root, int requestedWidth, const QString &name, const QString &screenshots)
 {
@@ -542,6 +725,7 @@ void Audit::panel(QWidget *root, int requestedWidth, const QString &name, const 
         const QString filename = QString(context).replace('/', '_').replace(' ', '_') + ".png";
         require(rendered.save(QDir(screenshots).filePath(filename)), "screenshot save " + filename);
     }
+    accessibility(root);
     context = old;
 }
 } // namespace AdaptiveGuard

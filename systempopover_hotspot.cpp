@@ -115,6 +115,7 @@ QWidget *SystemPopover::buildHotspotPage(QWidget *parent)
     m_hsSsidEdit->setToolTip(defaultHotspotSsid());
     m_hsSsidEdit->setAccessibleDescription(m_hsSsidEdit->toolTip());
     ssidRow->addWidget(ssidLbl);
+    ssidLbl->setBuddy(m_hsSsidEdit);
     ssidRow->addWidget(m_hsSsidEdit, 1);
     ev->addLayout(ssidRow);
 
@@ -130,6 +131,7 @@ QWidget *SystemPopover::buildHotspotPage(QWidget *parent)
     m_hsPassEdit->setToolTip(UiLanguage::text("至少 8 位密码"));
     m_hsPassEdit->setAccessibleDescription(m_hsPassEdit->toolTip());
     passRow->addWidget(passLbl);
+    passLbl->setBuddy(m_hsPassEdit);
     passRow->addWidget(m_hsPassEdit, 1);
     ev->addLayout(passRow);
 

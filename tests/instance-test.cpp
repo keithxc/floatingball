@@ -22,6 +22,18 @@
 
 namespace {
 
+const QList<QByteArray> keyboardCommands = {
+    "keyboard-panel-deck", "keyboard-panel-clipboard", "keyboard-panel-control-center",
+    "keyboard-panel-launcher", "keyboard-panel-settings"
+};
+const QList<QByteArray> invalidKeyboardCommands = {
+    "keyboard-panel", "keyboard-panel-", "keyboard-panel-*", "keyboard-panel-unknown",
+    "keyboard-panel-control", "keyboard-panel-control-center-extra", "keyboard-panel-Deck",
+    "keyboard-panel-settings ", " keyboard-panel-settings", "keyboard-panel-settings\r",
+    "keyboard-panel-deck clipboard", "keyboard-panel=deck", "--keyboard-panel deck",
+    QByteArray("keyboard-panel-deck\0", 20)
+};
+
 bool until(const std::function<bool()> &condition, int timeoutMs = 5000)
 {
     QDeadlineTimer deadline(timeoutMs);
@@ -80,7 +92,8 @@ bool acceptedFrame(const QString &endpoint, const QByteArray &command, int split
 
 bool framingProperties(const QString &endpoint, const QStringList &commands)
 {
-    const QList<QByteArray> valid = {"record", "capture", "show-clipboard", "show-deck", "show"};
+    const QList<QByteArray> valid = QList<QByteArray>{"record", "capture", "show-clipboard", "show-deck", "show"}
+        + keyboardCommands;
     // Exhaust all two-part boundaries (including an unsplit frame) of every command.
     for (const auto &command : valid) {
         for (int split = 0; split <= command.size(); ++split)
@@ -98,6 +111,13 @@ bool framingProperties(const QString &endpoint, const QStringList &commands)
     };
     for (const auto &frame : invalid)
         if (!rejectedFrame(endpoint, frame, commands)) return false;
+    for (const auto &command : invalidKeyboardCommands)
+        if (!rejectedFrame(endpoint, command + '\n', commands)) return false;
+    for (const auto &command : keyboardCommands) {
+        for (const auto &nearMiss : {command + 'x', command.left(command.size() - 1),
+                                     command.toUpper(), command + '\0'})
+            if (!rejectedFrame(endpoint, nearMiss + '\n', commands)) return false;
+    }
 
     // Fixed-seed byte corpus: bounded count/length, reproducible on every host.
     quint32 state = 0x51a7c0de;
@@ -112,12 +132,13 @@ bool framingProperties(const QString &endpoint, const QStringList &commands)
         if (!rejectedFrame(endpoint, frame, commands)) return false;
     }
     // EOF cannot complete any proper prefix, even when it is a whole command.
-    for (int length = 0; length <= 14; ++length) {
+    const QByteArray longest = "keyboard-panel-control-center";
+    for (int length = 0; length <= longest.size(); ++length) {
         const int before = commands.size();
         QLocalSocket peer;
         peer.connectToServer(endpoint);
         if (!peer.waitForConnected(500)) return false;
-        const QByteArray prefix = QByteArray("show-clipboard").left(length);
+        const QByteArray prefix = longest.left(length);
         peer.write(prefix);
         peer.flush();
         peer.disconnectFromServer();
@@ -218,9 +239,13 @@ bool ackCase(const QString &endpoint, const QByteArray &reply, bool accepted = f
 
 bool invalidStartCases(const QString &endpoint)
 {
-    for (const QByteArray &command : {QByteArray{}, QByteArray("show\n"), QByteArray("SHOW"),
+    QList<QByteArray> invalid = QList<QByteArray>{QByteArray{}, QByteArray("show\n"), QByteArray("SHOW"),
                                     QByteArray("{}"), QByteArray("{\"command\":\"show\"}"),
-                                    QByteArray("show\0", 5), QByteArray(4096, 'x')}) {
+                                    QByteArray("show\0", 5), QByteArray(4096, 'x')}
+        + invalidKeyboardCommands;
+    for (const auto &command : keyboardCommands)
+        invalid.append({command + '\n', command + 'x', command.toUpper(), command + '\0'});
+    for (const QByteArray &command : invalid) {
         SingleInstance instance;
         if (!check(instance.start(endpoint, command) == SingleInstance::Result::Failed
                    && !QFileInfo::exists(endpoint) && !QFileInfo::exists(endpoint + ".lock"),
@@ -273,6 +298,30 @@ bool staleEndpointCases(const QString &endpoint)
 }
 #endif
 
+bool keyboardForwarding(const QString &endpoint)
+{
+    SingleInstance primary;
+    if (!check(primary.start(endpoint, "show") == SingleInstance::Result::Primary,
+               "keyboard forwarding elects an isolated primary")) return false;
+    QStringList commands;
+    primary.receive(QCoreApplication::instance(), [&](const QByteArray &command) {
+        commands.append(QString::fromLatin1(command));
+    });
+    for (const auto &command : keyboardCommands) {
+        const int before = commands.size();
+        QProcess secondary;
+        secondary.start(QCoreApplication::applicationFilePath(),
+                        {"--forward-command", endpoint, QString::fromLatin1(command)});
+        if (!check(secondary.waitForStarted(1000)
+                   && until([&] { return secondary.state() == QProcess::NotRunning; })
+                   && secondary.exitStatus() == QProcess::NormalExit && secondary.exitCode() == 0
+                   && commands.size() == before + 1
+                   && commands.last() == QString::fromLatin1(command),
+                   "every keyboard panel forwards exactly once to the existing primary")) return false;
+    }
+    return true;
+}
+
 int candidate(QCoreApplication &app, const QString &endpoint)
 {
     SingleInstance instance;
@@ -312,6 +361,10 @@ int main(int argc, char **argv)
     QCoreApplication app(argc, argv);
     const auto args = app.arguments();
     if (args.size() == 3 && args[1] == "--candidate") return candidate(app, args[2]);
+    if (args.size() == 4 && args[1] == "--forward-command") {
+        SingleInstance instance;
+        return instance.start(args[2], args[3].toLatin1()) == SingleInstance::Result::Forwarded ? 0 : 1;
+    }
     if (args.size() == 3 && (args[1] == "--expect-failure" || args[1] == "--expect-forwarded")) {
         SingleInstance instance;
         const auto expected = args[1] == "--expect-forwarded"
@@ -350,5 +403,5 @@ int main(int argc, char **argv)
         if (!check(rejected, "refuse nonprivate endpoint directory")) return 1;
     }
 #endif
-    return election(endpoint) ? 0 : 1;
+    return keyboardForwarding(endpoint) && election(endpoint) ? 0 : 1;
 }

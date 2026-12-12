@@ -1,4 +1,6 @@
 #include "clipboardbubble.h"
+#include "panelkeyboard.h"
+#include "motionpreferences.h"
 #include "uilanguage.h"
 #include "adaptive_ui.h"
 #include "adaptive_flow_layout.h"
@@ -131,6 +133,12 @@ ClipboardBubble::ClipboardBubble(QWidget *parent) : QWidget(parent), m_reader(ne
     m_recordToggle->setChecked(clipSettings().value("clipboard/enabled", true).toBool());
     AdaptiveUi::fitButton(m_recordToggle);
     headerLayout->addWidget(m_recordToggle);
+    auto *keyboardBtn = new QToolButton(header);
+    keyboardBtn->setObjectName(QStringLiteral("clipKeyboard"));
+    keyboardBtn->setText(UiLanguage::text("键盘操作"));
+    AdaptiveUi::fitButton(keyboardBtn);
+    connect(keyboardBtn, &QToolButton::clicked, this, [this] { enableKeyboardMode(m_filterEdit); });
+    headerLayout->addWidget(keyboardBtn);
 
     auto *closeBtn = new QToolButton(header);
     closeBtn->setObjectName(QStringLiteral("clipClose"));
@@ -193,8 +201,7 @@ ClipboardBubble::ClipboardBubble(QWidget *parent) : QWidget(parent), m_reader(ne
     connect(scratchToggle, &QToolButton::toggled, this, [this](bool open) {
         m_scratchRow->setVisible(open);
         if (open) {
-            activateWindow();
-            m_scratchEdit->setFocus();
+            enableKeyboardMode(m_scratchEdit);
         }
     });
     connect(addScratchBtn, &QToolButton::clicked, this, &ClipboardBubble::addQuickScratch);
@@ -211,6 +218,7 @@ ClipboardBubble::ClipboardBubble(QWidget *parent) : QWidget(parent), m_reader(ne
 
     m_list = new QListWidget(card);
     m_list->setObjectName(QStringLiteral("clipHistoryList"));
+    m_list->setAccessibleName(UiLanguage::text("剪贴板历史"));
     m_list->setIconSize(QSize(56, 40));
     m_list->setMinimumHeight(m_list->fontMetrics().height() * 5);
     m_list->setMinimumWidth(0);
@@ -287,6 +295,8 @@ ClipboardBubble::ClipboardBubble(QWidget *parent) : QWidget(parent), m_reader(ne
 
     FloatingWindow::prepare(this, false);
     qApp->installEventFilter(this);
+    PanelKeyboard::install(this, [this] { hide(); });
+    PanelKeyboard::setActivation(m_list, [this] { copySelected(true); });
 }
 
 bool ClipboardBubble::isRecordingEnabled() const
@@ -337,9 +347,10 @@ void ClipboardBubble::reveal(const QPoint &anchor, bool toggle, ForegroundAction
         target.setX(qBound(bounds.left() + 6, target.x(), qMax(bounds.left() + 6, bounds.right() - width() - 5)));
         target.setY(qBound(bounds.top() + 6, anchor.y() - height() / 2, qMax(bounds.top() + 6, bounds.bottom() - height() - 5)));
     }
-    move(target + QPoint(0, 10));
+    move(MotionPreferences::reduced() ? target : target + QPoint(0, 10));
     show();
     raise();
+    if (MotionPreferences::reduced()) return;
     auto *anim = new QPropertyAnimation(this, "pos", this);
     anim->setDuration(180);
     anim->setStartValue(pos());
@@ -462,6 +473,7 @@ void ClipboardBubble::refreshList()
             row->setToolTip(QStringLiteral("<qt><pre>%1</pre></qt>").arg(
                 (c.image.isNull() ? c.text : summary).toHtmlEscaped()));
             row->setData(Qt::AccessibleTextRole, c.image.isNull() ? c.text : summary);
+            row->setData(Qt::AccessibleDescriptionRole, c.pinned ? UiLanguage::text("已置顶") : UiLanguage::text("未置顶"));
             row->setData(Qt::UserRole, i);
             row->setData(Qt::UserRole + 1, QVariant::fromValue(c.id));
             if (selectedId != 0 && c.id == selectedId) m_list->setCurrentItem(row);
@@ -493,9 +505,10 @@ void ClipboardBubble::copySelected(bool pasteIntoWindow)
 
     if (pasteIntoWindow) {
         const auto target = m_target;
+        const bool keyboardMode = PanelKeyboard::active(this);
         const QPoint center = geometry().center();
         hide();
-        if (target.canPaste()) {
+        if (target.canPaste() && !keyboardMode) {
             const auto result = ForegroundAction::paste(target);
             if (!result.ok) DesktopActions::showToast(result.message, center);
         }
@@ -553,23 +566,4 @@ void ClipboardBubble::paintEvent(QPaintEvent *)
 {
     QPainter p(this);
     FloatingWindow::paintLiquidGlass(p, rect(), 10.0, 24.0);
-}
-
-void ClipboardBubble::keyPressEvent(QKeyEvent *event)
-{
-    if (event->key() == Qt::Key_Escape) {
-        hide();
-        return;
-    }
-    QWidget::keyPressEvent(event);
-}
-
-bool ClipboardBubble::eventFilter(QObject *watched, QEvent *event)
-{
-    if ((watched == m_filterEdit || watched == m_scratchEdit) &&
-        event->type() == QEvent::MouseButtonPress && isVisible()) {
-        activateWindow();
-        static_cast<QWidget *>(watched)->setFocus();
-    }
-    return QWidget::eventFilter(watched, event);
 }

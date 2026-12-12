@@ -4,6 +4,7 @@
 #include "clipboardbubble.h"
 #include "desktopactions.h"
 #include "floatingwindow.h"
+#include "motionpreferences.h"
 #include "quickdeck.h"
 #include "systempopover.h"
 #include <QCursor>
@@ -51,7 +52,7 @@ FloatingBall::FloatingBall(QWidget *parent,
     m_pickupAnimation->setDuration(240);
     m_pickupAnimation->setEasingCurve(QEasingCurve::OutCubic);
     connect(m_pickupAnimation, &QVariantAnimation::valueChanged, this, [this](const QVariant &v) {
-        m_pickupPulse = v.toReal();
+        m_pickupPulse = MotionPreferences::reduced() ? 0.0 : v.toReal();
         update();
     });
 
@@ -66,9 +67,12 @@ FloatingBall::FloatingBall(QWidget *parent,
         m_dragOffset = m_pressGlobalPos - QPointF(pos());
         setCursor(Qt::ClosedHandCursor);
         m_pickupAnimation->stop();
-        m_pickupAnimation->setStartValue(1.0);
-        m_pickupAnimation->setEndValue(0.0);
-        m_pickupAnimation->start();
+        m_pickupPulse = 0.0;
+        if (!MotionPreferences::reduced()) {
+            m_pickupAnimation->setStartValue(1.0);
+            m_pickupAnimation->setEndValue(0.0);
+            m_pickupAnimation->start();
+        }
         refreshBallOpacity();
         DesktopActions::showToast(QStringLiteral("已抓起悬浮球 · 拖动到顺手边缘松开"), geometry().center());
     });
@@ -188,6 +192,28 @@ FloatingBall::FloatingBall(QWidget *parent,
         }
     });
     connect(m_fanOverlay, &RadialFanOverlay::dismissedByUser, this, [this] { closeFan(false); });
+
+    connect(MotionPreferences::instance(), &MotionPreferences::changed, this, [this] {
+        if (MotionPreferences::reduced()) {
+            if (m_geometryAnimation->state() == QAbstractAnimation::Running) {
+                const QRect target = m_geometryAnimation->endValue().toRect();
+                m_geometryAnimation->stop();
+                setGeometry(target);
+                updateBallMask();
+            }
+            if (m_opacityAnimation->state() == QAbstractAnimation::Running) {
+                m_ballOpacity = m_opacityAnimation->endValue().toReal();
+                m_opacityAnimation->stop();
+            }
+            m_pickupAnimation->stop();
+            m_pickupPulse = 0.0;
+            if (m_fanOverlay->overlayMode() == RadialFanOverlay::TapFanMode ||
+                m_fanOverlay->overlayMode() == RadialFanOverlay::FlickFanMode)
+                animateFanTo(m_orbitVisible);
+        }
+        // Functional hold/dwell timers continue with their original deadlines.
+        update();
+    });
 
     if (m_primaryPeer) {
         m_preferredDiameter = m_primaryPeer->m_preferredDiameter;

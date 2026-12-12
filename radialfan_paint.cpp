@@ -1,5 +1,6 @@
 #include "floatingball.h"
 #include "uiicons.h"
+#include "motionpreferences.h"
 #include <QFontMetrics>
 #include <QLineF>
 #include <QPainter>
@@ -99,7 +100,7 @@ void RadialFanOverlay::paintEvent(QPaintEvent *)
     // ------------------------------------------------------------------------
     // Mode B: Multi-Ring Concentric Fan (1..10 Rings, Zero Jagged Black Ring)
     // ------------------------------------------------------------------------
-    const qreal reveal = qBound(0.0, m_progress, 1.0);
+    const qreal reveal = MotionPreferences::reduced() ? 1.0 : qBound(0.0, m_progress, 1.0);
     if (reveal <= 0.01) return;
 
     const QPointF localBallCenter = m_ballCenterGlobal - origin;

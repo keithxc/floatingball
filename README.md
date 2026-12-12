@@ -42,6 +42,16 @@ Designed so touching or mousing on a **Touchscreen Mac** or **Touchscreen Linux 
 
 ---
 
+## Profiles and Quick Deck macros
+
+Open Settings to export a JSON backup of your orb slots, theme, display placements, motion preference, Quick Deck macros and capture commands. Import a backup to preview it. **Save** applies the profile, and **Cancel** or **Esc** restores the appearance from before you opened Settings. Version 1 accepts complete profiles up to 256 KiB. A malformed file or a different schema version leaves the current draft intact.
+
+Custom screenshot and recording commands refer to local executables. Review the executable and each argument when restoring a command on another machine. The profile contains command paths and arguments in plain text.
+
+In Quick Deck, open the macro menu to create a named sequence of Back, Forward, Next Tab and Copy actions. You can save up to 16 macros with up to eight steps each. Select a macro in the deck to run it. A failed action stops the sequence.
+
+Use `FloatingBall --keyboard-panel settings` to open Settings with keyboard focus. The same option accepts `control-center`, `deck`, `launcher` and `clipboard`. Tab and Shift+Tab move between controls, Enter or Space activates buttons, and Esc goes back or dismisses the panel. In the motion picker, choose the system preference, reduced motion or full motion. Long-press and dwell timing still work with reduced motion.
+
 ## Screenshot & Screen Recording Configuration
 
 FloatingBall opens an external capture tool for capture, annotation, OCR and recording; it does not bundle a multimedia or OCR engine. Open **FloatingBall Settings** from the Control Center header orb button or the orb's right-click menu, then scroll to **Screenshot & recording commands**.
@@ -84,7 +94,7 @@ Orb movement uses Qt's device-independent screen, window and event coordinates. 
 
 Synthetic displays at 1×, 1.5× and 2× exercise handoff in both directions, docking, fan hit testing, and removal and reconnection during a drag. The fixtures include negative screen origins, gaps between displays and reserved work areas. Physical mixed-DPI touchscreen testing remains pending on macOS, KDE Wayland and Windows. [Mixed-DPI audit](tests/multiscreen-test.cpp)
 
-The **macOS offscreen adaptive suite passed 1,083,843 checks** across 108 combinations of six app languages, three font scales, two widths and three device pixel ratios. Each combination paints 13 populated panel states. The suite checks text geometry, ancestor clipping, sibling overlap and access to scrollable content. [Matrix and audit method](docs/ADAPTIVE_UI_FRAMEWORK.md#coverage-and-recorded-measurements)
+The **offscreen adaptive suite checks geometry and keyboard accessibility** across 108 combinations of six app languages, three font scales, two widths and three device pixel ratios. Each combination paints 13 populated panel states. The suite checks text geometry, ancestor clipping, sibling overlap and access to scrollable content. [Matrix and audit method](docs/ADAPTIVE_UI_FRAMEWORK.md#coverage-and-recorded-measurements)
 
 ## Security & Local IPC
 

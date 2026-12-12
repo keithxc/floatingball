@@ -430,6 +430,7 @@ public:
             << " checks=" << audit.checks << " text=" << audit.texts << " lines=" << audit.lines
             << " ancestor-clips=" << audit.clipChecks << " sibling-pairs=" << audit.siblingPairs
             << " scroll-reachability=" << audit.scrollChecks << " paints=" << audit.paints
+            << " accessible-controls=" << audit.accessibleControls << " keyboard-visits=" << audit.keyboardVisits
             << " failures=" << audit.failures << '\n';
         QApplication::setFont(originalFont);
         UiLanguage::install(originalLocale);

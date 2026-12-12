@@ -1,5 +1,6 @@
 #include "floatingball.h"
 #include "radialfan_layout_p.h"
+#include "motionpreferences.h"
 #include <QGuiApplication>
 #include <QLineF>
 #include <QSet>
@@ -117,7 +118,8 @@ void RadialFanOverlay::recomputeFanLayout()
     if (group0.top() < bounds.top() + 2) clampShift0.setY(bounds.top() + 2 - group0.top());
     else if (group0.bottom() > bounds.bottom() - 2) clampShift0.setY(bounds.bottom() - 2 - group0.bottom());
 
-    const qreal prog = (m_mode == FlickFanMode) ? 1.0 : qBound(0.0, m_progress, 1.0);
+    const qreal prog = (m_mode == FlickFanMode || MotionPreferences::reduced())
+        ? 1.0 : qBound(0.0, m_progress, 1.0);
     const qreal d0Anim = (m_mode == FlickFanMode) ? m_slotDiameter : (m_slotDiameter * (0.35 + 0.65 * prog));
     QList<QPointF> finalCentersPlaced;
     QList<qreal> finalDiametersPlaced;
@@ -411,7 +413,7 @@ void RadialFanOverlay::recomputeFanLayout()
         const double minAngleStep = qMax(3.5, qRadiansToDegrees(2.0 * qAsin(chordRatio)));
         const qreal ringDelay = qMin(0.32, r * 0.035);
         const qreal ringProg = qBound(0.0, (m_progress - ringDelay) / qMax(0.25, 1.0 - ringDelay), 1.0);
-        const qreal effProg = (m_mode == FlickFanMode) ? 1.0 : ringProg;
+        const qreal effProg = (m_mode == FlickFanMode || MotionPreferences::reduced()) ? 1.0 : ringProg;
 
         // Pin "Close Active Window" at the fixed tail anchor of Ring 1 (last segment's tail),
         // so muscle memory stays rock-solid across 1..100+ open windows and apps overflow to Ring 2+.

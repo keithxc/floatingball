@@ -46,6 +46,7 @@ private:
     void observeSystemClipboard();
     bool admitItem(Item item);
     void refreshList();
+    void enableKeyboardMode(QWidget *initial);
     void copySelected(bool pasteIntoWindow);
     void togglePinSelected();
     void removeSelected();

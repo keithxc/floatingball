@@ -25,6 +25,10 @@ void setPanelStyleSheet(QWidget *widget, const QString &styleTemplate);
 bool panelBlurEnabled();
 bool panelBlurSupported();
 void setPanelBlurEnabled(bool enabled);
+// Override effective appearance without persisting preferences. Clearing uses
+// current saved settings, including setter commits made during the preview.
+void previewPanelAppearance(double tintOpacity, bool blurEnabled);
+void clearPanelAppearancePreview();
 // Paint a 2026 Liquid Glass borderless feathered translucent backdrop with
 // optical specular refraction over the compositor Gaussian blur region.
 void paintLiquidGlass(QPainter &painter, const QRect &widgetRect, double inset = 10.0, double radius = 26.0);

@@ -89,14 +89,14 @@ Notifications); Hotspot editing; the Wi-Fi password prompt; Clipboard;
 Quick Deck; and Launcher. That is **1,404 state visits** across the matrix.
 The fixtures populate lists, capture editors, notifications and sliders.
 
-The macOS offscreen run passed every check.
+The expanded macOS arm64 audit passed all 108 configurations. It checked 25,152 accessible controls and recorded 49,980 focus visits. Each test process prints its per-DPR totals.
 
 | DPR | Recorded checks |
 | --- | ---: |
-| 1 | 361,045 |
-| 1.5 | 361,045 |
-| 2 | 361,753 |
-| **Total** | **1,083,843** |
+| 1 | 450,989 |
+| 1.5 | 450,989 |
+| 2 | 451,700 |
+| **Total** | **1,353,678** |
 
 The [audit implementation](../tests/adaptive-ui-audit.cpp) uses paint-device
 font metrics and actual style/delegate text rectangles, including mixed-script
@@ -108,13 +108,15 @@ in tooltips/accessibility. Production clipboard delegates and custom slider
 badges are included. Fixtures check for backend processes/network replies and
 hardware-write signals/timers rather than activating real system actions.
 
+The keyboard audit queries the production Qt accessibility interfaces for each visible control, checks names, descriptions and roles, and sends Tab and Shift+Tab through the focusable controls. Each process reports its accessible-control and keyboard-visit counts alongside geometry failures. The separate panel keyboard test exercises activation, text entry and dismissal.
+
 ## Drag geometry audit
 
 The separate [mixed-DPI tests](../tests/multiscreen-test.cpp) enter production
 touch handlers using registered synthetic QScreens through a
 [test-only QPA fixture](../tests/multiscreen-fixture.cpp). They exercise geometry,
 not the adaptive text assertion matrix above; their counts are not included in
-the 1,083,843 figure.
+the 1,353,678 figure.
 
 | Synthetic output | Native rectangle (x, y, width, height) | DPR | Qt logical rectangle |
 | --- | --- | --- | --- |
