@@ -201,7 +201,7 @@ QStringList linuxDesktopDirs()
 static QString linuxDesktopCatalogFingerprint(bool *complete)
 {
     *complete = true;
-    QCryptographicHash hash(QCryptographicHash::Sha256);
+    QCryptographicHash hash(QCryptographicHash::Blake2b_256);
     hash.addData(desktopMessageLocale().toUtf8());
     QElapsedTimer deadline;
     deadline.start();
