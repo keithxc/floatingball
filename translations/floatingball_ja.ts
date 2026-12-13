@@ -2490,20 +2490,24 @@
         <translation>すべてのアプリに戻る</translation>
     </message>
     <message>
-        <source>松手取消</source>
-        <translation>離してキャンセル</translation>
+        <source>松手返回全部</source>
+        <translation>離してすべて表示</translation>
     </message>
     <message>
-        <source>松手打开 · 向内拉锁定精挑</source>
-        <translation>離して開く · 内側へ引いて選択</translation>
+        <source>%1 · %2/%3 · 松手定位 · 内拉精挑</source>
+        <translation>%1 · %2/%3 · 離して移動 · 内側へ引いて選択</translation>
     </message>
     <message>
-        <source>已锁定 %1 · %2/%3 · 松手打开</source>
-        <translation>固定 %1 · %2/%3 · 離して開く</translation>
+        <source>已锁定 %1 · %2/%3 · 松手定位</source>
+        <translation>固定 %1 · %2/%3 · 離して移動</translation>
     </message>
     <message>
-        <source>共 %1 个应用 · 划动 A–Z 索引快找 · 右键置顶</source>
-        <translation>%1 件のアプリ · A–Zウェーブで検索 · 右クリックで固定</translation>
+        <source>共 %1 个应用 · 沿屏边划动快选 · 点按打开</source>
+        <translation>%1 件のアプリ · 画面端をなぞって選択 · タップで開く</translation>
+    </message>
+    <message>
+        <source>已定位 %1（%2 个）· 点按应用打开 · 划动切换</source>
+        <translation>%1（%2 件）· アプリをタップして開く · なぞって切替</translation>
     </message>
 </context>
 </TS>

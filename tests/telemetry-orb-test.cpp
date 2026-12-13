@@ -300,32 +300,64 @@ int main(int argc, char **argv)
 
         ball.executeAction(QStringLiteral("launcher"));
         app.processEvents();
+        check(!ball.isVisible() && ball.appLauncher() && ball.appLauncher()->isVisible(),
+              "opening edge-docked launcher temporarily yields FloatingBall so the screen edge is unobstructed");
         if (ball.appLauncher() && ball.appLauncher()->isVisible()) {
             ball.appLauncher()->grab().save(outDir + QStringLiteral("/app-launcher-preview.png"));
             if (auto *rail = ball.appLauncher()->findChild<QWidget *>(QStringLiteral("launcherWaveRail"))) {
+                // Slide along right edge -> pull inward to Gear 2 lock -> release stays selected (never auto-launches!)
                 const QPointF pDown(rail->width() * 0.5, rail->height() * 0.45);
                 const QPointF pLock(-72.0, rail->height() * 0.45);
                 QMouseEvent down(QEvent::MouseButtonPress, pDown, rail->mapToGlobal(pDown),
                                  Qt::LeftButton, Qt::LeftButton, Qt::NoModifier);
                 QMouseEvent move(QEvent::MouseMove, pLock, rail->mapToGlobal(pLock),
                                  Qt::NoButton, Qt::LeftButton, Qt::NoModifier);
+                QMouseEvent upSelect(QEvent::MouseButtonRelease, pLock, rail->mapToGlobal(pLock),
+                                     Qt::LeftButton, Qt::NoButton, Qt::NoModifier);
                 QApplication::sendEvent(rail, &down);
                 QApplication::sendEvent(rail, &move);
                 app.processEvents();
                 ball.appLauncher()->grab().save(outDir + QStringLiteral("/app-launcher-wave-preview.png"));
-                const QPointF pCancel(-340.0, rail->height() * 0.45);
-                QMouseEvent moveCancel(QEvent::MouseMove, pCancel, rail->mapToGlobal(pCancel),
-                                       Qt::NoButton, Qt::LeftButton, Qt::NoModifier);
-                QMouseEvent upCancel(QEvent::MouseButtonRelease, pCancel, rail->mapToGlobal(pCancel),
-                                     Qt::LeftButton, Qt::NoButton, Qt::NoModifier);
-                QApplication::sendEvent(rail, &moveCancel);
-                QApplication::sendEvent(rail, &upCancel);
+                QApplication::sendEvent(rail, &upSelect);
                 app.processEvents();
-                check(ball.appLauncher()->isVisible(),
-                      "releasing wave scrub in cancel zone keeps launcher open and restores normal view");
+                auto *clearChip = ball.appLauncher()->findChild<QWidget *>(QStringLiteral("letterClearBtn"));
+                check(ball.appLauncher()->isVisible() && clearChip != nullptr && clearChip->isVisible(),
+                      "releasing edge wave scrub stays on selected letter bucket for tap-to-open without accidental launch");
+                ball.appLauncher()->grab().save(outDir + QStringLiteral("/app-launcher-selected-preview.png"));
+
+                // Also capture Bottom-edge horizontal wave scrubber preview
+                const QRect b = ball.screen() ? ball.screen()->availableGeometry() : QRect(0, 0, 1920, 1080);
+                ball.appLauncher()->reveal(QPoint(b.center().x(), b.bottom() - 10), false,
+                                           AppLauncherWave::RailEdge::Bottom);
+                app.processEvents();
+                const QPointF hDown(rail->width() * 0.45, rail->height() * 0.5);
+                const QPointF hLock(rail->width() * 0.45, -72.0);
+                QMouseEvent hDownEv(QEvent::MouseButtonPress, hDown, rail->mapToGlobal(hDown),
+                                    Qt::LeftButton, Qt::LeftButton, Qt::NoModifier);
+                QMouseEvent hMoveEv(QEvent::MouseMove, hLock, rail->mapToGlobal(hLock),
+                                    Qt::NoButton, Qt::LeftButton, Qt::NoModifier);
+                QApplication::sendEvent(rail, &hDownEv);
+                QApplication::sendEvent(rail, &hMoveEv);
+                app.processEvents();
+                ball.appLauncher()->grab().save(outDir + QStringLiteral("/app-launcher-bottom-wave-preview.png"));
+                const QPointF hCancel(rail->width() * 0.45, -340.0);
+                QMouseEvent hMoveCancel(QEvent::MouseMove, hCancel, rail->mapToGlobal(hCancel),
+                                        Qt::NoButton, Qt::LeftButton, Qt::NoModifier);
+                QMouseEvent hUpCancel(QEvent::MouseButtonRelease, hCancel, rail->mapToGlobal(hCancel),
+                                      Qt::LeftButton, Qt::NoButton, Qt::NoModifier);
+                QApplication::sendEvent(rail, &hMoveCancel);
+                QApplication::sendEvent(rail, &hUpCancel);
+                app.processEvents();
+                QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
+                auto *afterCancelBtn = ball.appLauncher()->findChild<QWidget *>(QStringLiteral("letterClearBtn"));
+                check(ball.appLauncher()->isVisible() && (!afterCancelBtn || !afterCancelBtn->isVisible()),
+                      "releasing horizontal bottom-edge wave scrub in cancel zone restores full layout");
             }
             ball.appLauncher()->hide();
+            app.processEvents();
         }
+        check(ball.isVisible(),
+              "closing edge-docked launcher restores FloatingBall automatically");
 
         check(ball.findChildren<QSystemTrayIcon *>().isEmpty(),
               "FloatingBall does not create a system tray icon");

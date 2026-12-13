@@ -66,16 +66,48 @@ AppLauncherPopover *FloatingBall::appLauncher()
     if (m_primaryPeer) return m_primaryPeer->appLauncher();
     if (!m_appLauncher) {
         m_appLauncher = new AppLauncherPopover(dockModel(), nullptr);
+        connect(m_appLauncher, &AppLauncherPopover::dismissed, this, [this] {
+            if (FloatingBall *owner = m_launcherOwnerBall.data()) {
+                m_launcherOwnerBall = nullptr;
+                if (owner->m_hiddenForLauncher) {
+                    owner->m_hiddenForLauncher = false;
+                    if (!m_userHiddenAll && !owner->m_hiddenOnThisScreen)
+                        owner->show();
+                }
+            }
+        });
     }
     return m_appLauncher;
 }
 
 void FloatingBall::toggleAppLauncher()
 {
+    auto *launcher = appLauncher();
+    if (launcher->isVisible()) {
+        launcher->hide();
+        return;
+    }
     if (m_quickDeck && m_quickDeck->isVisible()) m_quickDeck->hide();
     if (m_clipboardBubble && m_clipboardBubble->isVisible()) m_clipboardBubble->hide();
     if (m_systemPopover && m_systemPopover->isVisible()) m_systemPopover->hide();
-    appLauncher()->reveal(anchorCenterGlobal().toPoint(), true);
+
+    std::optional<AppLauncherWave::RailEdge> edge;
+    switch (m_dockSide) {
+    case DockLeft:   edge = AppLauncherWave::RailEdge::Left; break;
+    case DockRight:  edge = AppLauncherWave::RailEdge::Right; break;
+    case DockTop:    edge = AppLauncherWave::RailEdge::Top; break;
+    case DockBottom: edge = AppLauncherWave::RailEdge::Bottom; break;
+    default: break;
+    }
+
+    const QPoint anchor = anchorCenterGlobal().toPoint();
+    FloatingBall *primary = m_primaryPeer ? m_primaryPeer.data() : this;
+    if (isVisible()) {
+        m_hiddenForLauncher = true;
+        primary->m_launcherOwnerBall = this;
+        hide();
+    }
+    launcher->reveal(anchor, false, edge);
 }
 
 void FloatingBall::toggleClipboardBubble()

@@ -267,7 +267,9 @@ private:
     StatusOrbRenderer::FaceConfig m_orbFaceConfig;
     bool m_multiScreenEnabled = true;    // Scheme A: independent docked orb per screen, shared content
     bool m_hiddenOnThisScreen = false;
+    bool m_hiddenForLauncher = false;
     bool m_userHiddenAll = false;
+    QPointer<FloatingBall> m_launcherOwnerBall;
     bool m_systemMuted = false;
     int m_systemVolume = 60;
 

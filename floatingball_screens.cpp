@@ -379,7 +379,7 @@ void FloatingBall::showEvent(QShowEvent *event)
     if (isPrimaryBall() && m_multiScreenEnabled && !m_userHiddenAll) {
         syncScreenReplicas();
         for (FloatingBall *rep : replicaBalls()) {
-            if (!rep->m_hiddenOnThisScreen && !rep->isVisible())
+            if (!rep->m_hiddenOnThisScreen && !rep->m_hiddenForLauncher && !rep->isVisible())
                 rep->show();
         }
     }

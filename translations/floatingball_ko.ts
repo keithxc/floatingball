@@ -2490,20 +2490,24 @@
         <translation>전체 목록으로 돌아가기</translation>
     </message>
     <message>
-        <source>松手取消</source>
-        <translation>놓아서 취소</translation>
+        <source>松手返回全部</source>
+        <translation>놓아서 전체 보기</translation>
     </message>
     <message>
-        <source>松手打开 · 向内拉锁定精挑</source>
-        <translation>놓아서 열기 · 안쪽으로 끌어 선택</translation>
+        <source>%1 · %2/%3 · 松手定位 · 内拉精挑</source>
+        <translation>%1 · %2/%3 · 놓아서 이동 · 안쪽으로 끌어 선택</translation>
     </message>
     <message>
-        <source>已锁定 %1 · %2/%3 · 松手打开</source>
-        <translation>고정 %1 · %2/%3 · 놓아서 열기</translation>
+        <source>已锁定 %1 · %2/%3 · 松手定位</source>
+        <translation>고정 %1 · %2/%3 · 놓아서 이동</translation>
     </message>
     <message>
-        <source>共 %1 个应用 · 划动 A–Z 索引快找 · 右键置顶</source>
-        <translation>앱 %1개 · A–Z 웨이브 탐색 · 우클릭으로 고정</translation>
+        <source>共 %1 个应用 · 沿屏边划动快选 · 点按打开</source>
+        <translation>앱 %1개 · 화면 가장자리 슬라이드로 찾기 · 탭하여 열기</translation>
+    </message>
+    <message>
+        <source>已定位 %1（%2 个）· 点按应用打开 · 划动切换</source>
+        <translation>%1 (%2개) · 앱을 탭하여 열기 · 슬라이드로 전환</translation>
     </message>
 </context>
 </TS>

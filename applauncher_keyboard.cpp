@@ -3,6 +3,7 @@
 #include <QKeyEvent>
 #include <QLabel>
 #include <QLineEdit>
+#include <QMouseEvent>
 #include <QScrollArea>
 
 void AppLauncherPopover::keyPressEvent(QKeyEvent *event)
@@ -21,8 +22,19 @@ void AppLauncherPopover::keyPressEvent(QKeyEvent *event)
 
     if (QApplication::focusWidget() == this &&
         (event->key() == Qt::Key_Return || event->key() == Qt::Key_Enter)) {
+        const bool forceNew = (event->modifiers() & Qt::ShiftModifier) != 0;
+        if (!m_activeLetterFilter.isNull() && !m_activeLetterApps.isEmpty()) {
+            for (const DockAppEntry &e : m_activeLetterApps) {
+                if (e.id == m_activeLetterSelectedId) {
+                    activateApp(e, forceNew);
+                    return;
+                }
+            }
+            activateApp(m_activeLetterApps.first(), forceNew);
+            return;
+        }
         if (!m_filteredApps.isEmpty()) {
-            activateApp(m_filteredApps.first(), (event->modifiers() & Qt::ShiftModifier) != 0);
+            activateApp(m_filteredApps.first(), forceNew);
             return;
         }
     }
@@ -48,6 +60,13 @@ void AppLauncherPopover::keyPressEvent(QKeyEvent *event)
 
 bool AppLauncherPopover::eventFilter(QObject *watched, QEvent *event)
 {
+    if (watched == m_card &&
+        (event->type() == QEvent::MouseButtonPress ||
+         event->type() == QEvent::MouseMove ||
+         event->type() == QEvent::MouseButtonRelease)) {
+        if (tryForwardBezelEvent(m_card, static_cast<QMouseEvent *>(event))) return true;
+    }
+
     if (m_gridScroll && watched == m_gridScroll->viewport() && event->type() == QEvent::Resize) {
         if (auto *empty = m_gridScroll->widget()->findChild<QLabel *>(QStringLiteral("launcherEmpty")))
             empty->setMaximumWidth(qMax(1, m_gridScroll->viewport()->width() - 12));

@@ -13,6 +13,7 @@
 #include "uiicons.h"
 
 #include <QApplication>
+#include <QBoxLayout>
 #include <QEvent>
 #include <QFontMetricsF>
 #include <QGuiApplication>
@@ -377,32 +378,33 @@ AppLauncherPopover::AppLauncherPopover(AppDockModel *dockModel, QWidget *parent)
     setWindowFlags(Qt::Tool | Qt::FramelessWindowHint | Qt::WindowStaysOnTopHint);
     setAttribute(Qt::WA_MacAlwaysShowToolWindow);
     setAttribute(Qt::WA_TranslucentBackground);
-    resize(428, 584);
-    setProperty("panelBlurInset", 10);
-    setProperty("panelBlurRadius", 26);
+    resize(428, 620);
+    setProperty("panelBlurInset", 6);
+    setProperty("panelBlurRadius", 22);
 
     auto *outer = new QVBoxLayout(this);
-    outer->setContentsMargins(10, 10, 10, 10);
+    outer->setContentsMargins(6, 6, 6, 6);
 
-    auto *card = new QWidget(this);
-    card->setObjectName(QStringLiteral("launcherCard"));
+    m_card = new QWidget(this);
+    m_card->setObjectName(QStringLiteral("launcherCard"));
+    m_card->installEventFilter(this);
 
-    auto *contentScroll = new QScrollArea(this);
-    contentScroll->setWidgetResizable(true);
-    contentScroll->viewport()->setAutoFillBackground(false);
-    contentScroll->setFrameShape(QFrame::NoFrame);
-    contentScroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
-    contentScroll->setStyleSheet(QStringLiteral(
+    m_contentScroll = new QScrollArea(this);
+    m_contentScroll->setWidgetResizable(true);
+    m_contentScroll->viewport()->setAutoFillBackground(false);
+    m_contentScroll->setFrameShape(QFrame::NoFrame);
+    m_contentScroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    m_contentScroll->setStyleSheet(QStringLiteral(
         "QScrollArea { background:transparent; border:none; }"
         "QScrollBar:vertical { width:4px; background:transparent; margin:2px 0; }"
         "QScrollBar::handle:vertical { background:rgba(255,255,255,42); border-radius:2px; min-height:24px; }"
         "QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical { height:0; }"
         "QScrollBar::add-page:vertical, QScrollBar::sub-page:vertical { background:transparent; }"));
-    contentScroll->setWidget(card);
-    outer->addWidget(contentScroll);
+    m_contentScroll->setWidget(m_card);
+    outer->addWidget(m_contentScroll);
 
     FloatingWindow::setPanelStyleSheet(
-        card,
+        m_card,
         "QWidget#launcherCard { background:transparent; border:none; }"
         "QLineEdit#searchInput { background:transparent; color:#f8fafc; border:none; padding:2px 2px; }"
         "QToolButton#catPill { background:transparent; color:#cbd5e1; border:none; padding:2px 7px; font-weight:600; }"
@@ -412,17 +414,17 @@ AppLauncherPopover::AppLauncherPopover(AppDockModel *dockModel, QWidget *parent)
         "QToolButton#appTile[scrubSelected=\"true\"] QLabel#appTileCaption { color:#ffffff; }"
         "QLabel#footInfo { color:rgba(196,206,220,160); background:transparent; }");
 
-    auto *root = new QVBoxLayout(card);
-    root->setContentsMargins(12, 12, 10, 10);
-    root->setSpacing(7);
+    m_rootLayout = new QVBoxLayout(m_card);
+    m_rootLayout->setContentsMargins(12, 10, 4, 8);
+    m_rootLayout->setSpacing(6);
 
     // ---- Top Search & Drag Bar ----
-    auto *topBar = new LauncherDragBar(card);
-    auto *topRow = new QHBoxLayout(topBar);
+    m_topBar = new LauncherDragBar(m_card);
+    auto *topRow = new QHBoxLayout(m_topBar);
     topRow->setContentsMargins(0, 0, 0, 0);
     topRow->setSpacing(6);
 
-    auto *searchWrap = new SmoothSearchBar(topBar);
+    auto *searchWrap = new SmoothSearchBar(m_topBar);
     searchWrap->setObjectName(QStringLiteral("searchWrap"));
     auto *swRow = new QHBoxLayout(searchWrap);
     swRow->setContentsMargins(11, 2, 5, 2);
@@ -464,7 +466,7 @@ AppLauncherPopover::AppLauncherPopover(AppDockModel *dockModel, QWidget *parent)
     swRow->addWidget(m_clearBtn);
     topRow->addWidget(searchWrap, 1);
 
-    auto *closeBtn = new SystemPopoverUi::SmoothCircleButton(topBar);
+    auto *closeBtn = new SystemPopoverUi::SmoothCircleButton(m_topBar);
     closeBtn->setObjectName(QStringLiteral("hdrBtn"));
     closeBtn->setCircleColors(QColor(255, 255, 255, 13), QColor(255, 255, 255, 26),
                               QColor(255, 255, 255, 28), QColor(255, 255, 255, 52));
@@ -476,21 +478,21 @@ AppLauncherPopover::AppLauncherPopover(AppDockModel *dockModel, QWidget *parent)
     closeBtn->setCursor(Qt::PointingHandCursor);
     connect(closeBtn, &QToolButton::clicked, this, &QWidget::hide);
     topRow->addWidget(closeBtn);
-    root->addWidget(topBar);
+    m_rootLayout->addWidget(m_topBar);
 
     // ---- Compact Category Filter Pill Strip ----
-    auto *catHost = new QWidget(card);
-    m_catLayout = new AdaptiveUi::AdaptiveFlowLayout(catHost);
+    m_catHost = new QWidget(m_card);
+    m_catLayout = new AdaptiveUi::AdaptiveFlowLayout(m_catHost);
     m_catLayout->setContentsMargins(0, 0, 0, 0);
     m_catLayout->setSpacing(4);
-    root->addWidget(catHost);
+    m_rootLayout->addWidget(m_catHost);
 
-    // ---- Main Content Area: High-Density List + Auto-Mirrored KeyDeck A-Z Wave Rail ----
-    m_listHost = new QWidget(card);
+    // ---- Main Content Area: High-Density List + 4-Edge KeyDeck A-Z Wave Rail ----
+    m_listHost = new QWidget(m_card);
     m_listHost->setObjectName(QStringLiteral("launcherListHost"));
-    m_listRow = new QHBoxLayout(m_listHost);
-    m_listRow->setContentsMargins(0, 0, 0, 0);
-    m_listRow->setSpacing(5);
+    m_listLayout = new QBoxLayout(QBoxLayout::LeftToRight, m_listHost);
+    m_listLayout->setContentsMargins(0, 0, 0, 0);
+    m_listLayout->setSpacing(4);
 
     m_gridScroll = new LauncherListScrollArea(m_listHost);
     m_gridScroll->setWidgetResizable(true);
@@ -511,7 +513,7 @@ AppLauncherPopover::AppLauncherPopover(AppDockModel *dockModel, QWidget *parent)
     m_contentLayout->setContentsMargins(0, 2, 4, 4);
     m_contentLayout->setSpacing(4);
     m_contentLayout->setSizeConstraint(QLayout::SetMinimumSize);
-    m_gridScroll->setMinimumHeight(2 * (fontMetrics().height() + 72));
+    m_gridScroll->setMinimumHeight(qMax(140, 2 * (fontMetrics().height() + 50)));
     m_gridScroll->setWidget(listContainer);
     if (auto *ts = TouchScrollController::install(m_gridScroll)) {
         ts->onHorizontalSwipe = [this](int delta) { stepCategory(delta); };
@@ -527,12 +529,17 @@ AppLauncherPopover::AppLauncherPopover(AppDockModel *dockModel, QWidget *parent)
             updateScrubSelectionInPlace(letter, bucketApps.size(), appIndex, locked, cancelled);
         }
     };
-    m_waveRail->onScrubCommit = [this](const DockAppEntry &app) {
+    m_waveRail->onScrubSelect = [this](QChar letter, const QList<DockAppEntry> &bucketApps, int appIndex) {
         m_scrubbing = false;
         m_scrubLetter = QChar();
         m_scrubRowWidgets.clear();
         m_scrubHeaderMeta = nullptr;
-        activateApp(app, false);
+        m_activeLetterFilter = letter;
+        m_activeLetterApps = bucketApps;
+        m_activeLetterSelectedId = (appIndex >= 0 && appIndex < bucketApps.size())
+            ? bucketApps.at(appIndex).id : QString();
+        if (m_waveRail) m_waveRail->setHighlightedLetter(letter);
+        rebuildContent();
     };
     m_waveRail->onScrubQuickTap = [this](QChar letter, const QList<DockAppEntry> &bucketApps) {
         m_scrubbing = false;
@@ -544,6 +551,7 @@ AppLauncherPopover::AppLauncherPopover(AppDockModel *dockModel, QWidget *parent)
         } else {
             m_activeLetterFilter = letter;
             m_activeLetterApps = bucketApps;
+            m_activeLetterSelectedId = bucketApps.isEmpty() ? QString() : bucketApps.first().id;
             if (m_waveRail) m_waveRail->setHighlightedLetter(letter);
         }
         rebuildContent();
@@ -553,19 +561,20 @@ AppLauncherPopover::AppLauncherPopover(AppDockModel *dockModel, QWidget *parent)
         m_scrubLetter = QChar();
         m_scrubRowWidgets.clear();
         m_scrubHeaderMeta = nullptr;
+        clearLetterFilter();
         rebuildContent();
     };
 
-    m_listRow->addWidget(m_gridScroll, 1);
-    m_listRow->addWidget(m_waveRail, 0);
-    root->addWidget(m_listHost, 1);
+    m_listLayout->addWidget(m_gridScroll, 1);
+    m_listLayout->addWidget(m_waveRail, 0);
+    m_rootLayout->addWidget(m_listHost, 1);
 
     // ---- Subtle Footer Hint ----
-    m_footerLbl = new QLabel(card);
+    m_footerLbl = new QLabel(m_card);
     m_footerLbl->setObjectName(QStringLiteral("footInfo"));
     SystemPopoverUi::applyFontScale(m_footerLbl, 0.82, QFont::Normal);
     AdaptiveUi::configureWrapLabel(m_footerLbl);
-    root->addWidget(m_footerLbl);
+    m_rootLayout->addWidget(m_footerLbl);
 
     loadLaunchCounts();
 
@@ -588,6 +597,24 @@ AppLauncherPopover::AppLauncherPopover(AppDockModel *dockModel, QWidget *parent)
         });
     }
 
+    m_openSpringTimer = new QTimer(this);
+    m_openSpringTimer->setTimerType(Qt::PreciseTimer);
+    m_openSpringTimer->setInterval(8); // ~120Hz silky edge pop-out spring
+    connect(m_openSpringTimer, &QTimer::timeout, this, &AppLauncherPopover::stepOpenSpring);
+
+    m_scrollSpringTimer = new QTimer(this);
+    m_scrollSpringTimer->setTimerType(Qt::PreciseTimer);
+    m_scrollSpringTimer->setInterval(8); // ~120Hz smooth scrub auto-scroll spring
+    connect(m_scrollSpringTimer, &QTimer::timeout, this, &AppLauncherPopover::stepScrollSpring);
+    if (m_gridScroll && m_gridScroll->verticalScrollBar()) {
+        connect(m_gridScroll->verticalScrollBar(), &QScrollBar::sliderPressed, this, [this] {
+            if (m_scrollSpringTimer) m_scrollSpringTimer->stop();
+        });
+    }
+    connect(MotionPreferences::instance(), &MotionPreferences::changed, this, [this] {
+        if (MotionPreferences::reduced()) stopMotionSprings();
+    });
+
     FloatingWindow::prepare(this, true);
     PanelKeyboard::install(this, [this] {
         if (!m_searchEdit->text().isEmpty()) m_searchEdit->clear();
@@ -606,8 +633,10 @@ AppLauncherPopover::~AppLauncherPopover()
 
 void AppLauncherPopover::hideEvent(QHideEvent *event)
 {
+    stopMotionSprings();
     if (m_liveRefreshTimer) m_liveRefreshTimer->stop();
     if (m_waveRail) m_waveRail->cancelActiveScrub();
+    m_edgeForwarding = false;
     m_scrubbing = false;
     m_scrubLetter = QChar();
     m_scrubRowWidgets.clear();
@@ -617,9 +646,19 @@ void AppLauncherPopover::hideEvent(QHideEvent *event)
         m_outsideClickMonitor = nullptr;
     }
     QWidget::hideEvent(event);
+    emit dismissed();
 }
 
-void AppLauncherPopover::reveal(const QPoint &anchorGlobal, bool toggle)
+void AppLauncherPopover::resizeEvent(QResizeEvent *event)
+{
+    QWidget::resizeEvent(event);
+    if (m_openSpringTimer && m_openSpringTimer->isActive()) {
+        applyOpenSpringOffset();
+    }
+}
+
+void AppLauncherPopover::reveal(const QPoint &anchorGlobal, bool toggle,
+                                std::optional<AppLauncherWave::RailEdge> preferredEdge)
 {
     if (!m_dockModel) return;
     if (isVisible() && toggle) {
@@ -632,10 +671,11 @@ void AppLauncherPopover::reveal(const QPoint &anchorGlobal, bool toggle)
     m_activeCategory = QStringLiteral("all");
     clearLetterFilter();
     reloadCatalog();
-    positionNear(anchorGlobal);
+    positionNear(anchorGlobal, preferredEdge);
     show();
     raise();
     activateWindow();
+    startOpenSpring();
     if (m_liveRefreshTimer && QGuiApplication::platformName() != QLatin1String("offscreen")) {
         m_liveRefreshTimer->start();
     }
@@ -654,25 +694,68 @@ void AppLauncherPopover::reveal(const QPoint &anchorGlobal, bool toggle)
     setFocus(Qt::ActiveWindowFocusReason);
 }
 
-void AppLauncherPopover::setWaveRailSide(bool leftEdge)
+void AppLauncherPopover::applyDockEdge(AppLauncherWave::RailEdge edge)
 {
-    if (!m_listRow || !m_gridScroll || !m_waveRail) return;
-    m_waveRail->setRailOnLeft(leftEdge);
-    // Reorder cleanly without deleting widgets so the wave rail always sits next to the FloatingBall.
-    const bool currentlyLeft = (m_listRow->indexOf(m_waveRail) == 0);
-    if (currentlyLeft == leftEdge) return;
-    m_listRow->removeWidget(m_gridScroll);
-    m_listRow->removeWidget(m_waveRail);
-    if (leftEdge) {
-        m_listRow->addWidget(m_waveRail, 0);
-        m_listRow->addWidget(m_gridScroll, 1);
+    m_dockEdge = edge;
+    if (!m_rootLayout || !m_listLayout || !m_gridScroll || !m_waveRail) return;
+
+    m_waveRail->setRailEdge(edge);
+
+    // Reorder list + wave rail so the A-Z scrubber always hugs the docked screen edge
+    // and sits immediately adjacent to the app list.
+    m_listLayout->removeWidget(m_gridScroll);
+    m_listLayout->removeWidget(m_waveRail);
+    const bool horiz = AppLauncherWave::isHorizontalEdge(edge);
+    m_listLayout->setDirection(horiz ? QBoxLayout::TopToBottom : QBoxLayout::LeftToRight);
+    if (edge == AppLauncherWave::RailEdge::Left || edge == AppLauncherWave::RailEdge::Top) {
+        m_listLayout->addWidget(m_waveRail, 0);
+        m_listLayout->addWidget(m_gridScroll, 1);
     } else {
-        m_listRow->addWidget(m_gridScroll, 1);
-        m_listRow->addWidget(m_waveRail, 0);
+        m_listLayout->addWidget(m_gridScroll, 1);
+        m_listLayout->addWidget(m_waveRail, 0);
+    }
+
+    // Reorder top-level card rows & tighten the docked-edge margin to 2-4px so pixel-0
+    // bezel sliding reaches the wave rail immediately on all four screen edges.
+    m_rootLayout->removeWidget(m_topBar);
+    m_rootLayout->removeWidget(m_catHost);
+    m_rootLayout->removeWidget(m_listHost);
+    m_rootLayout->removeWidget(m_footerLbl);
+
+    switch (edge) {
+    case AppLauncherWave::RailEdge::Right:
+        m_rootLayout->setContentsMargins(12, 10, 4, 8);
+        m_rootLayout->addWidget(m_topBar);
+        m_rootLayout->addWidget(m_catHost);
+        m_rootLayout->addWidget(m_listHost, 1);
+        m_rootLayout->addWidget(m_footerLbl);
+        break;
+    case AppLauncherWave::RailEdge::Left:
+        m_rootLayout->setContentsMargins(4, 10, 12, 8);
+        m_rootLayout->addWidget(m_topBar);
+        m_rootLayout->addWidget(m_catHost);
+        m_rootLayout->addWidget(m_listHost, 1);
+        m_rootLayout->addWidget(m_footerLbl);
+        break;
+    case AppLauncherWave::RailEdge::Bottom:
+        m_rootLayout->setContentsMargins(10, 10, 10, 4);
+        m_rootLayout->addWidget(m_topBar);
+        m_rootLayout->addWidget(m_catHost);
+        m_rootLayout->addWidget(m_footerLbl);
+        m_rootLayout->addWidget(m_listHost, 1);
+        break;
+    case AppLauncherWave::RailEdge::Top:
+        m_rootLayout->setContentsMargins(10, 4, 10, 10);
+        m_rootLayout->addWidget(m_listHost, 1);
+        m_rootLayout->addWidget(m_footerLbl);
+        m_rootLayout->addWidget(m_catHost);
+        m_rootLayout->addWidget(m_topBar);
+        break;
     }
 }
 
-void AppLauncherPopover::positionNear(const QPoint &anchorGlobal)
+void AppLauncherPopover::positionNear(const QPoint &anchorGlobal,
+                                      std::optional<AppLauncherWave::RailEdge> preferredEdge)
 {
     QScreen *screen = QGuiApplication::screenAt(anchorGlobal);
     if (!screen) screen = QGuiApplication::primaryScreen();
@@ -680,30 +763,255 @@ void AppLauncherPopover::positionNear(const QPoint &anchorGlobal)
 
     setProperty("floatingballAssignedScreen", QVariant::fromValue(screen));
     const QRect b = screen->availableGeometry();
-    const int margin = 12;
-    const int targetW = qMin(qMax(428, fontMetrics().horizontalAdvance(QStringLiteral("M")) * 30),
-                             qMax(1, b.width() - 2 * margin));
-    const int targetH = qMin(qMax(584, fontMetrics().height() * 32),
-                             qMax(1, b.height() - 2 * margin));
+    const AppLauncherWave::RailEdge edge = preferredEdge.value_or(
+        AppLauncherWave::nearestEdge(anchorGlobal, b));
+    applyDockEdge(edge);
+
+    const bool horiz = AppLauncherWave::isHorizontalEdge(edge);
+    int targetW = 428;
+    int targetH = 620;
+    if (horiz) {
+        targetW = qMin(qMax(624, fontMetrics().horizontalAdvance(QStringLiteral("M")) * 45),
+                       qMax(1, b.width() - 12));
+        targetH = qMin(qMax(448, fontMetrics().height() * 26),
+                       qMax(1, b.height() - 12));
+    } else {
+        targetW = qMin(qMax(428, fontMetrics().horizontalAdvance(QStringLiteral("M")) * 30),
+                       qMax(1, b.width() - 8));
+        targetH = qMin(qMax(620, fontMetrics().height() * 36),
+                       qMax(1, b.height() - 12));
+    }
     resize(targetW, targetH);
 
-    // Place right beside the FloatingBall and mirror the A-Z wave rail to the edge closest to the orb!
-    const bool orbOnRight = (anchorGlobal.x() >= b.center().x());
-    setWaveRailSide(!orbOnRight);
-
-    int x = orbOnRight
-        ? (anchorGlobal.x() - width() - 22)
-        : (anchorGlobal.x() + 24);
-    int y = anchorGlobal.y() - height() / 2;
-    x = qBound(b.left() + margin, x, qMax(b.left() + margin, b.right() - width() - margin));
-    y = qBound(b.top() + margin, y, qMax(b.top() + margin, b.bottom() - height() - margin));
+    int x = b.left();
+    int y = b.top();
+    switch (edge) {
+    case AppLauncherWave::RailEdge::Right:
+        x = b.right() - width() + 1;
+        y = qBound(b.top() + 4, anchorGlobal.y() - height() / 2,
+                   qMax(b.top() + 4, b.bottom() - height() - 4));
+        break;
+    case AppLauncherWave::RailEdge::Left:
+        x = b.left();
+        y = qBound(b.top() + 4, anchorGlobal.y() - height() / 2,
+                   qMax(b.top() + 4, b.bottom() - height() - 4));
+        break;
+    case AppLauncherWave::RailEdge::Top:
+        y = b.top();
+        x = qBound(b.left() + 4, anchorGlobal.x() - width() / 2,
+                   qMax(b.left() + 4, b.right() - width() - 4));
+        break;
+    case AppLauncherWave::RailEdge::Bottom:
+        y = b.bottom() - height() + 1;
+        x = qBound(b.left() + 4, anchorGlobal.x() - width() / 2,
+                   qMax(b.left() + 4, b.right() - width() - 4));
+        break;
+    }
     move(x, y);
+}
+
+bool AppLauncherPopover::isInDockedBezelZone(const QPointF &windowPos) const
+{
+    if (!m_waveRail || !m_waveRail->isVisible()) return false;
+    const QRect railRect(m_waveRail->mapTo(this, QPoint(0, 0)), m_waveRail->size());
+    constexpr qreal kBezelStripPx = 18.0;
+    constexpr qreal kSpanPadPx = 12.0;
+    switch (m_dockEdge) {
+    case AppLauncherWave::RailEdge::Right:
+        return windowPos.x() >= width() - kBezelStripPx
+            && windowPos.y() >= railRect.top() - kSpanPadPx
+            && windowPos.y() <= railRect.bottom() + kSpanPadPx;
+    case AppLauncherWave::RailEdge::Left:
+        return windowPos.x() <= kBezelStripPx
+            && windowPos.y() >= railRect.top() - kSpanPadPx
+            && windowPos.y() <= railRect.bottom() + kSpanPadPx;
+    case AppLauncherWave::RailEdge::Top:
+        return windowPos.y() <= kBezelStripPx
+            && windowPos.x() >= railRect.left() - kSpanPadPx
+            && windowPos.x() <= railRect.right() + kSpanPadPx;
+    case AppLauncherWave::RailEdge::Bottom:
+        return windowPos.y() >= height() - kBezelStripPx
+            && windowPos.x() >= railRect.left() - kSpanPadPx
+            && windowPos.x() <= railRect.right() + kSpanPadPx;
+    }
+    return false;
+}
+
+bool AppLauncherPopover::tryForwardBezelEvent(QWidget *source, QMouseEvent *event)
+{
+    if (!m_waveRail || !m_waveRail->isVisible()) return false;
+    const QPointF winPos = (source == this)
+        ? event->position()
+        : QPointF(source->mapTo(this, event->position().toPoint()));
+    const QPointF railPos = QPointF(m_waveRail->mapFrom(this, winPos.toPoint()));
+
+    if (event->type() == QEvent::MouseButtonPress) {
+        if (event->button() != Qt::LeftButton || !isInDockedBezelZone(winPos)) return false;
+        m_edgeForwarding = true;
+        m_waveRail->beginExternalScrub(railPos);
+        event->accept();
+        return true;
+    }
+    if (!m_edgeForwarding) return false;
+    if (event->type() == QEvent::MouseMove) {
+        m_waveRail->moveExternalScrub(railPos);
+        event->accept();
+        return true;
+    }
+    if (event->type() == QEvent::MouseButtonRelease) {
+        m_edgeForwarding = false;
+        m_waveRail->endExternalScrub(railPos);
+        event->accept();
+        return true;
+    }
+    return false;
+}
+
+void AppLauncherPopover::mousePressEvent(QMouseEvent *event)
+{
+    if (!tryForwardBezelEvent(this, event)) QWidget::mousePressEvent(event);
+}
+
+void AppLauncherPopover::mouseMoveEvent(QMouseEvent *event)
+{
+    if (!tryForwardBezelEvent(this, event)) QWidget::mouseMoveEvent(event);
+}
+
+void AppLauncherPopover::mouseReleaseEvent(QMouseEvent *event)
+{
+    if (!tryForwardBezelEvent(this, event)) QWidget::mouseReleaseEvent(event);
+}
+
+QPointF AppLauncherPopover::currentOpenSlideOffset() const
+{
+    const qreal p = m_openSpring.value;
+    const qreal dist = (1.0 - p) * (AppLauncherWave::isHorizontalEdge(m_dockEdge) ? 32.0 : 40.0);
+    switch (m_dockEdge) {
+    case AppLauncherWave::RailEdge::Right:  return QPointF(dist, 0.0);
+    case AppLauncherWave::RailEdge::Left:   return QPointF(-dist, 0.0);
+    case AppLauncherWave::RailEdge::Top:    return QPointF(0.0, -dist);
+    case AppLauncherWave::RailEdge::Bottom: return QPointF(0.0, dist);
+    }
+    return QPointF();
+}
+
+void AppLauncherPopover::applyOpenSpringOffset()
+{
+    if (!m_contentScroll) return;
+    const QPointF off = currentOpenSlideOffset();
+    m_contentScroll->move(6 + qRound(off.x()), 6 + qRound(off.y()));
+}
+
+void AppLauncherPopover::startOpenSpring()
+{
+    const bool animate = !MotionPreferences::reduced()
+        && QGuiApplication::platformName() != QLatin1String("offscreen");
+    if (!animate) {
+        m_openSpring.snap(1.0);
+        if (m_openSpringTimer) m_openSpringTimer->stop();
+        applyOpenSpringOffset();
+        update();
+        return;
+    }
+    m_openSpring.stiffness = 440.0;
+    m_openSpring.damping = 24.5;
+    m_openSpring.value = 0.0;
+    m_openSpring.velocity = 2.8;
+    m_openSpring.target = 1.0;
+    m_openClock.restart();
+    applyOpenSpringOffset();
+    if (m_openSpringTimer && !m_openSpringTimer->isActive()) m_openSpringTimer->start();
+    update();
+}
+
+void AppLauncherPopover::stepOpenSpring()
+{
+    const qreal dt = m_openClock.isValid()
+        ? qBound(0.001, m_openClock.restart() / 1000.0, 0.033)
+        : 0.008;
+    const bool moving = m_openSpring.step(dt, 0.002, 0.012);
+    applyOpenSpringOffset();
+    if (!moving && m_openSpringTimer) m_openSpringTimer->stop();
+    update();
+}
+
+void AppLauncherPopover::scrollWidgetIntoViewSmooth(QWidget *targetWidget, int yMargin)
+{
+    if (!targetWidget || !m_gridScroll || !m_gridScroll->verticalScrollBar()) return;
+    QScrollBar *sb = m_gridScroll->verticalScrollBar();
+    const int vpH = qMax(1, m_gridScroll->viewport()->height());
+    const QPoint pt = targetWidget->mapTo(m_gridScroll->widget(), QPoint(0, 0));
+    const int itemTop = pt.y();
+    const int itemBottom = itemTop + targetWidget->height();
+    const int cur = sb->value();
+    int desired = cur;
+    if (itemTop - yMargin < cur) {
+        desired = qMax(0, itemTop - yMargin);
+    } else if (itemBottom + yMargin > cur + vpH) {
+        desired = qMin(sb->maximum(), itemBottom + yMargin - vpH);
+    }
+    desired = qBound(sb->minimum(), desired, sb->maximum());
+
+    const bool animate = !MotionPreferences::reduced()
+        && QGuiApplication::platformName() != QLatin1String("offscreen");
+    if (!animate || qAbs(desired - cur) <= 2) {
+        if (m_scrollSpringTimer) m_scrollSpringTimer->stop();
+        m_scrollSpring.snap(desired);
+        sb->setValue(desired);
+        return;
+    }
+    if (!m_scrollSpringTimer || !m_scrollSpringTimer->isActive()) {
+        m_scrollSpring.snap(cur);
+        m_scrollClock.restart();
+    }
+    m_scrollSpring.target = desired;
+    if (m_scrollSpringTimer && !m_scrollSpringTimer->isActive()) m_scrollSpringTimer->start();
+}
+
+void AppLauncherPopover::stepScrollSpring()
+{
+    if (!m_gridScroll || !m_gridScroll->verticalScrollBar()) {
+        if (m_scrollSpringTimer) m_scrollSpringTimer->stop();
+        return;
+    }
+    const qreal dt = m_scrollClock.isValid()
+        ? qBound(0.001, m_scrollClock.restart() / 1000.0, 0.033)
+        : 0.008;
+    const bool moving = m_scrollSpring.step(dt, 0.6, 2.0);
+    QScrollBar *sb = m_gridScroll->verticalScrollBar();
+    sb->setValue(qBound(sb->minimum(), qRound(m_scrollSpring.value), sb->maximum()));
+    if (!moving && m_scrollSpringTimer) m_scrollSpringTimer->stop();
+}
+
+void AppLauncherPopover::stopMotionSprings()
+{
+    if (m_openSpringTimer) m_openSpringTimer->stop();
+    m_openSpring.snap(1.0);
+    applyOpenSpringOffset();
+    if (m_scrollSpringTimer) m_scrollSpringTimer->stop();
 }
 
 void AppLauncherPopover::paintEvent(QPaintEvent *)
 {
     QPainter p(this);
-    FloatingWindow::paintLiquidGlass(p, rect(), 10.0, 26.0);
+    const qreal progress = m_openSpring.value;
+    if (std::abs(progress - 1.0) > 0.002) {
+        p.setOpacity(qBound(0.0, progress * 1.45, 1.0));
+        const QPointF off = currentOpenSlideOffset();
+        p.translate(off);
+        const qreal elastic = qBound(0.92, 0.94 + 0.06 * progress, 1.02);
+        QPointF anchor = QRectF(rect()).center();
+        switch (m_dockEdge) {
+        case AppLauncherWave::RailEdge::Right:  anchor = QPointF(width() - 6.0, height() * 0.5); break;
+        case AppLauncherWave::RailEdge::Left:   anchor = QPointF(6.0, height() * 0.5); break;
+        case AppLauncherWave::RailEdge::Top:    anchor = QPointF(width() * 0.5, 6.0); break;
+        case AppLauncherWave::RailEdge::Bottom: anchor = QPointF(width() * 0.5, height() - 6.0); break;
+        }
+        p.translate(anchor);
+        p.scale(elastic, elastic);
+        p.translate(-anchor);
+    }
+    FloatingWindow::paintLiquidGlass(p, rect(), 6.0, 22.0);
 }
 
 void AppLauncherPopover::changeEvent(QEvent *event)
@@ -723,6 +1031,7 @@ void AppLauncherPopover::clearLetterFilter()
 {
     m_activeLetterFilter = QChar();
     m_activeLetterApps.clear();
+    m_activeLetterSelectedId.clear();
     if (m_waveRail) m_waveRail->setHighlightedLetter(QChar());
 }
 
@@ -796,15 +1105,19 @@ void AppLauncherPopover::stepCategory(int delta)
     rebuildCategoryBar();
     applyFilter();
 
-    if (!MotionPreferences::reduced() && m_gridScroll && m_gridScroll->widget()) {
+    if (!MotionPreferences::reduced()
+        && QGuiApplication::platformName() != QLatin1String("offscreen")
+        && m_gridScroll && m_gridScroll->widget()) {
         QWidget *content = m_gridScroll->widget();
         const QPoint targetPos = content->pos();
-        const QPoint startPos(targetPos.x() + (delta > 0 ? 24 : -24), targetPos.y());
+        const QPoint startPos(targetPos.x() + (delta > 0 ? 28 : -28), targetPos.y());
         auto *slide = new QPropertyAnimation(content, "pos", this);
-        slide->setDuration(140);
+        slide->setDuration(220);
         slide->setStartValue(startPos);
         slide->setEndValue(targetPos);
-        slide->setEasingCurve(QEasingCurve::OutCubic);
+        QEasingCurve curve(QEasingCurve::OutBack);
+        curve.setOvershoot(1.35);
+        slide->setEasingCurve(curve);
         slide->start(QAbstractAnimation::DeleteWhenStopped);
     }
 }
@@ -860,9 +1173,10 @@ void AppLauncherPopover::rebuildContent()
         return;
     }
 
-    // Quick-tapped single letter bucket mode (tap header chip or press Esc to return)
+    // Selected letter bucket mode (from edge wave slide or quick-tap; tap any app once to open)
     if (!searching && !m_activeLetterFilter.isNull()) {
         auto *hdrRow = new QWidget(m_gridScroll->widget());
+        hdrRow->setMinimumHeight(30);
         auto *hl = new QHBoxLayout(hdrRow);
         hl->setContentsMargins(2, 2, 2, 4);
         hl->setSpacing(6);
@@ -886,15 +1200,37 @@ void AppLauncherPopover::rebuildContent()
         });
         hl->addWidget(backAll);
         m_contentLayout->addWidget(hdrRow);
+        hdrRow->show();
 
+        QWidget *selectedRow = nullptr;
         for (int i = 0; i < m_activeLetterApps.size(); ++i) {
             const DockAppEntry &entry = m_activeLetterApps.at(i);
             auto *row = new AppLauncherPrivate::AppListRow(entry, m_gridScroll->widget());
+            const bool isSelected = !m_activeLetterSelectedId.isEmpty() && entry.id == m_activeLetterSelectedId;
+            if (isSelected) {
+                row->setProperty("scrubSelected", true);
+                selectedRow = row;
+            }
             wireTile(row, entry, false);
             m_contentLayout->addWidget(row);
+            row->show();
         }
         m_contentLayout->addStretch(1);
-        m_footerLbl->setText(UiLanguage::text("共 %1 个应用 · 划动 A–Z 索引快找 · 右键置顶").arg(m_activeLetterApps.size()));
+        m_contentLayout->invalidate();
+        m_contentLayout->activate();
+        if (m_gridScroll && m_gridScroll->widget()) {
+            QWidget *w = m_gridScroll->widget();
+            const int vpW = qMax(1, m_gridScroll->viewport()->width());
+            const int vpH = qMax(1, m_gridScroll->viewport()->height());
+            const int contentH = qMax(vpH, m_contentLayout->totalMinimumSize().height());
+            w->resize(vpW, contentH);
+            m_contentLayout->activate();
+            if (selectedRow) scrollWidgetIntoViewSmooth(selectedRow, 28);
+            else m_gridScroll->verticalScrollBar()->setValue(0);
+        }
+        m_footerLbl->setText(UiLanguage::text("已定位 %1（%2 个）· 点按应用打开 · 划动切换")
+                                 .arg(QString(m_activeLetterFilter))
+                                 .arg(m_activeLetterApps.size()));
         return;
     }
 
@@ -959,7 +1295,7 @@ void AppLauncherPopover::rebuildContent()
     }
 
     m_contentLayout->addStretch(1);
-    m_footerLbl->setText(UiLanguage::text("共 %1 个应用 · 划动 A–Z 索引快找 · 右键置顶").arg(m_filteredApps.size()));
+    m_footerLbl->setText(UiLanguage::text("共 %1 个应用 · 沿屏边划动快选 · 点按打开").arg(m_filteredApps.size()));
 }
 
 void AppLauncherPopover::renderScrubBucket(QChar letter, const QList<DockAppEntry> &bucketApps,
@@ -1020,13 +1356,16 @@ void AppLauncherPopover::updateScrubSelectionInPlace(QChar letter, int count, in
 {
     if (m_scrubHeaderMeta) {
         const QString hint = cancelled
-            ? UiLanguage::text("松手取消")
+            ? UiLanguage::text("松手返回全部")
             : (locked
-                   ? UiLanguage::text("已锁定 %1 · %2/%3 · 松手打开")
+                   ? UiLanguage::text("已锁定 %1 · %2/%3 · 松手定位")
                          .arg(QString(letter))
                          .arg(qBound(1, appIndex + 1, qMax(1, count)))
                          .arg(count)
-                   : UiLanguage::text("松手打开 · 向内拉锁定精挑"));
+                   : UiLanguage::text("%1 · %2/%3 · 松手定位 · 内拉精挑")
+                         .arg(QString(letter))
+                         .arg(qBound(1, appIndex + 1, qMax(1, count)))
+                         .arg(count));
         m_scrubHeaderMeta->setText(hint);
     }
     QWidget *activeWidget = nullptr;
@@ -1043,7 +1382,7 @@ void AppLauncherPopover::updateScrubSelectionInPlace(QChar letter, int count, in
     if (activeWidget && m_gridScroll) {
         if (QWidget *w = m_gridScroll->widget())
             QApplication::sendPostedEvents(w, QEvent::LayoutRequest);
-        m_gridScroll->ensureWidgetVisible(activeWidget, 8, 28);
+        scrollWidgetIntoViewSmooth(activeWidget, 28);
     }
 }
 

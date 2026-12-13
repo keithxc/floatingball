@@ -2490,20 +2490,24 @@
         <translation>返回全部清單</translation>
     </message>
     <message>
-        <source>松手取消</source>
-        <translation>放開取消</translation>
+        <source>松手返回全部</source>
+        <translation>放開返回全部</translation>
     </message>
     <message>
-        <source>松手打开 · 向内拉锁定精挑</source>
-        <translation>放開開啟 · 向內拉鎖定精選</translation>
+        <source>%1 · %2/%3 · 松手定位 · 内拉精挑</source>
+        <translation>%1 · %2/%3 · 放開定位 · 內拉精選</translation>
     </message>
     <message>
-        <source>已锁定 %1 · %2/%3 · 松手打开</source>
-        <translation>已鎖定 %1 · %2/%3 · 放開開啟</translation>
+        <source>已锁定 %1 · %2/%3 · 松手定位</source>
+        <translation>已鎖定 %1 · %2/%3 · 放開定位</translation>
     </message>
     <message>
-        <source>共 %1 个应用 · 划动 A–Z 索引快找 · 右键置顶</source>
-        <translation>共 %1 個應用程式 · 滑動 A–Z 索引快找 · 右鍵釘選</translation>
+        <source>共 %1 个应用 · 沿屏边划动快选 · 点按打开</source>
+        <translation>共 %1 個應用程式 · 沿螢幕邊緣滑動快選 · 點按開啟</translation>
+    </message>
+    <message>
+        <source>已定位 %1（%2 个）· 点按应用打开 · 划动切换</source>
+        <translation>已定位 %1（%2 個）· 點按應用程式開啟 · 滑動切換</translation>
     </message>
 </context>
 </TS>

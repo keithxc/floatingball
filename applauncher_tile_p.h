@@ -89,6 +89,13 @@ protected:
         QPainter p(this);
         p.setRenderHints(QPainter::Antialiasing | QPainter::SmoothPixmapTransform, true);
 
+        if (isDown() && isEnabled()) {
+            const QPointF c = QRectF(rect()).center();
+            p.translate(c);
+            p.scale(0.955, 0.955);
+            p.translate(-c);
+        }
+
         const bool hovered = isEnabled() && (underMouse() || isDown());
         const QRectF tileRect = QRectF(rect()).adjusted(0.75, 0.75, -0.75, -0.75);
         QPainterPath tilePath;
@@ -223,6 +230,13 @@ protected:
     {
         QPainter p(this);
         p.setRenderHints(QPainter::Antialiasing | QPainter::TextAntialiasing | QPainter::SmoothPixmapTransform, true);
+
+        if (isDown() && isEnabled()) {
+            const QPointF c = QRectF(rect()).center();
+            p.translate(c);
+            p.scale(0.975, 0.960);
+            p.translate(-c);
+        }
 
         const bool hovered = isEnabled() && (underMouse() || isDown());
         const bool firstMatch = property("firstMatch").toBool();

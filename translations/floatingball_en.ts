@@ -2490,20 +2490,24 @@ Total  ↓ %3 · ↑ %4</translation>
         <translation>Back to all apps</translation>
     </message>
     <message>
-        <source>松手取消</source>
-        <translation>Release to cancel</translation>
+        <source>松手返回全部</source>
+        <translation>Release for all apps</translation>
     </message>
     <message>
-        <source>松手打开 · 向内拉锁定精挑</source>
-        <translation>Release to open · Slide inward to pick</translation>
+        <source>%1 · %2/%3 · 松手定位 · 内拉精挑</source>
+        <translation>%1 · %2/%3 · Release to jump · Pull in to pick</translation>
     </message>
     <message>
-        <source>已锁定 %1 · %2/%3 · 松手打开</source>
-        <translation>Locked %1 · %2/%3 · Release to open</translation>
+        <source>已锁定 %1 · %2/%3 · 松手定位</source>
+        <translation>Locked %1 · %2/%3 · Release to jump</translation>
     </message>
     <message>
-        <source>共 %1 个应用 · 划动 A–Z 索引快找 · 右键置顶</source>
-        <translation>%1 apps · Scrub A–Z rail · Right-click to pin</translation>
+        <source>共 %1 个应用 · 沿屏边划动快选 · 点按打开</source>
+        <translation>%1 apps · Slide edge rail to jump · Tap to open</translation>
+    </message>
+    <message>
+        <source>已定位 %1（%2 个）· 点按应用打开 · 划动切换</source>
+        <translation>%1 (%2 apps) · Tap an app to open · Slide edge to switch</translation>
     </message>
 </context>
 </TS>

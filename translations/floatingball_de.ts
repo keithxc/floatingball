@@ -2490,20 +2490,24 @@ Gesamt  ↓ %3 · ↑ %4</translation>
         <translation>Zurück zu allen Apps</translation>
     </message>
     <message>
-        <source>松手取消</source>
-        <translation>Loslassen zum Abbrechen</translation>
+        <source>松手返回全部</source>
+        <translation>Loslassen für alle Apps</translation>
     </message>
     <message>
-        <source>松手打开 · 向内拉锁定精挑</source>
-        <translation>Loslassen · Nach innen ziehen zum Wählen</translation>
+        <source>%1 · %2/%3 · 松手定位 · 内拉精挑</source>
+        <translation>%1 · %2/%3 · Loslassen · Nach innen ziehen</translation>
     </message>
     <message>
-        <source>已锁定 %1 · %2/%3 · 松手打开</source>
-        <translation>Gesperrt %1 · %2/%3 · Loslassen zum Öffnen</translation>
+        <source>已锁定 %1 · %2/%3 · 松手定位</source>
+        <translation>Gesperrt %1 · %2/%3 · Loslassen zum Auswählen</translation>
     </message>
     <message>
-        <source>共 %1 个应用 · 划动 A–Z 索引快找 · 右键置顶</source>
-        <translation>%1 Apps · A–Z-Leiste ziehen · Rechtsklick zum Anheften</translation>
+        <source>共 %1 个应用 · 沿屏边划动快选 · 点按打开</source>
+        <translation>%1 Apps · Am Rand ziehen · Antippen zum Öffnen</translation>
+    </message>
+    <message>
+        <source>已定位 %1（%2 个）· 点按应用打开 · 划动切换</source>
+        <translation>%1 (%2 Apps) · Antippen zum Öffnen · Ziehen zum Wechseln</translation>
     </message>
 </context>
 </TS>

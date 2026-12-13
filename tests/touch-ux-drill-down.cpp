@@ -268,6 +268,29 @@ void runDrillDownSuite(QApplication &app, FloatingBall &ball, const QRect &bound
                       && AppLauncherWave::fineApp(2, 56.0, 8) == 4
                       && AppLauncherWave::fineApp(2, -200.0, 8) == 0,
                   "AppLauncherWave 2-gear bucket and fine-picking math stays in bounds");
+            {
+                AppLauncherWave::Spring1D sp{0.0, 2.8, 1.0, 440.0, 24.5};
+                qreal peak = 0.0;
+                bool settled = false;
+                for (int i = 0; i < 120; ++i) {
+                    const bool moving = sp.step(0.008);
+                    peak = qMax(peak, sp.value);
+                    if (!moving) { settled = true; break; }
+                }
+                check(peak > 1.02 && peak < 1.25 && settled && qAbs(sp.value - 1.0) < 0.003,
+                      "AppLauncherWave::Spring1D produces elastic overshoot and settles smoothly to target");
+            }
+
+            // Verify 4-edge nearestEdge math, flush 4-edge docking, bezel touch forwarding & slide-to-select stay
+            check(AppLauncherWave::nearestEdge(QPoint(bounds.right() - 10, bounds.center().y()), bounds)
+                      == AppLauncherWave::RailEdge::Right
+                  && AppLauncherWave::nearestEdge(QPoint(bounds.left() + 10, bounds.center().y()), bounds)
+                      == AppLauncherWave::RailEdge::Left
+                  && AppLauncherWave::nearestEdge(QPoint(bounds.center().x(), bounds.top() + 10), bounds)
+                      == AppLauncherWave::RailEdge::Top
+                  && AppLauncherWave::nearestEdge(QPoint(bounds.center().x(), bounds.bottom() - 10), bounds)
+                      == AppLauncherWave::RailEdge::Bottom,
+                  "AppLauncherWave::nearestEdge resolves Right, Left, Top, and Bottom screen edges");
 
             auto *rail = dynamic_cast<AppLauncherWave::AlphabetWaveRail *>(
                 ball.appLauncher()->findChild<QWidget *>(QStringLiteral("launcherWaveRail")));
@@ -275,12 +298,45 @@ void runDrillDownSuite(QApplication &app, FloatingBall &ball, const QRect &bound
             if (rail) {
                 ball.appLauncher()->reveal(QPoint(bounds.right() - 20, bounds.center().y()), false);
                 app.processEvents();
-                check(!rail->railOnLeft(),
-                      "Wave rail sits on right edge beside FloatingBall when orb is on right half");
+                check(rail->railEdge() == AppLauncherWave::RailEdge::Right
+                          && ball.appLauncher()->geometry().right() == bounds.right()
+                          && rail->height() > rail->width(),
+                      "Right edge docks launcher flush to right screen edge with vertical wave rail");
+                {
+                    // Touching pixel-0 of the right screen bezel forwards seamlessly into the wave rail
+                    const QPointF bezelPt(ball.appLauncher()->width() - 2.0, ball.appLauncher()->height() * 0.55);
+                    QMouseEvent bDown(QEvent::MouseButtonPress, bezelPt, ball.appLauncher()->mapToGlobal(bezelPt),
+                                      Qt::LeftButton, Qt::LeftButton, Qt::NoModifier);
+                    QMouseEvent bUp(QEvent::MouseButtonRelease, bezelPt, ball.appLauncher()->mapToGlobal(bezelPt),
+                                    Qt::LeftButton, Qt::NoButton, Qt::NoModifier);
+                    QApplication::sendEvent(ball.appLauncher(), &bDown);
+                    const bool engaged = rail->isScrubbing();
+                    QApplication::sendEvent(ball.appLauncher(), &bUp);
+                    app.processEvents();
+                    check(engaged && !rail->isScrubbing(),
+                          "Pressing pixel-0 of the docked screen bezel forwards directly into AlphabetWaveRail");
+                }
+
                 ball.appLauncher()->reveal(QPoint(bounds.left() + 20, bounds.center().y()), false);
                 app.processEvents();
-                check(rail->railOnLeft(),
-                      "Wave rail auto-mirrors to left edge beside FloatingBall when orb is on left half");
+                check(rail->railEdge() == AppLauncherWave::RailEdge::Left
+                          && ball.appLauncher()->geometry().left() == bounds.left()
+                          && rail->height() > rail->width(),
+                      "Left edge docks launcher flush to left screen edge with mirrored vertical wave rail");
+
+                ball.appLauncher()->reveal(QPoint(bounds.center().x(), bounds.top() + 20), false);
+                app.processEvents();
+                check(rail->railEdge() == AppLauncherWave::RailEdge::Top
+                          && ball.appLauncher()->geometry().top() == bounds.top()
+                          && rail->width() > rail->height(),
+                      "Top edge docks launcher flush to top screen edge with horizontal wave rail");
+
+                ball.appLauncher()->reveal(QPoint(bounds.center().x(), bounds.bottom() - 20), false);
+                app.processEvents();
+                check(rail->railEdge() == AppLauncherWave::RailEdge::Bottom
+                          && ball.appLauncher()->geometry().bottom() == bounds.bottom()
+                          && rail->width() > rail->height(),
+                      "Bottom edge docks launcher flush to bottom screen edge with horizontal wave rail");
             }
 
             ball.appLauncher()->hide();

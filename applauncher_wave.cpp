@@ -1,14 +1,17 @@
 #include "applauncher_wave.h"
+#include "motionpreferences.h"
 #include "uilanguage.h"
 
 #include <QCollator>
 #include <QFont>
 #include <QFontMetricsF>
+#include <QGuiApplication>
 #include <QLocale>
 #include <QMap>
 #include <QMouseEvent>
 #include <QPainter>
 #include <QPainterPath>
+#include <QTimer>
 #include <QtMath>
 #include <algorithm>
 #include <cmath>
@@ -16,7 +19,8 @@
 namespace AppLauncherWave {
 namespace {
 
-constexpr qreal kWaveSigmaPx = 44.0;
+constexpr int kRailThicknessPx = 30;
+constexpr qreal kWaveSigmaPx = 46.0;
 constexpr qreal kWaveMaxShiftPx = 28.0;
 constexpr qreal kLockGearInwardPx = 56.0;
 constexpr qreal kFineStepPx = 28.0;
@@ -53,6 +57,24 @@ QColor tealAccent() { return QColor(QStringLiteral("#5eead4")); }
 QColor skyAccent() { return QColor(QStringLiteral("#7cc8ff")); }
 
 } // namespace
+
+RailEdge nearestEdge(const QPoint &anchorGlobal, const QRect &bounds)
+{
+    if (!bounds.isValid() || bounds.width() <= 0 || bounds.height() <= 0)
+        return RailEdge::Right;
+    const qreal rxRight = qreal(qAbs(bounds.right() - anchorGlobal.x())) / qreal(bounds.width());
+    const qreal rxLeft = qreal(qAbs(anchorGlobal.x() - bounds.left())) / qreal(bounds.width());
+    const qreal ryBottom = qreal(qAbs(bounds.bottom() - anchorGlobal.y())) / qreal(bounds.height());
+    const qreal ryTop = qreal(qAbs(anchorGlobal.y() - bounds.top())) / qreal(bounds.height());
+
+    // Tie-break order: Right > Left > Bottom > Top (matching FloatingBall default right-dock bias).
+    RailEdge best = RailEdge::Right;
+    qreal bestDist = rxRight;
+    if (rxLeft < bestDist) { bestDist = rxLeft; best = RailEdge::Left; }
+    if (ryBottom < bestDist) { bestDist = ryBottom; best = RailEdge::Bottom; }
+    if (ryTop < bestDist) { best = RailEdge::Top; }
+    return best;
+}
 
 QChar sectionCharFor(const QString &name)
 {
@@ -114,71 +136,182 @@ QList<LetterBucket> buildBuckets(const QList<DockAppEntry> &apps)
     return result;
 }
 
-qreal railPadding(qreal height)
+qreal railPadding(qreal span)
 {
-    return qMin(10.0, qMax(0.0, height / 6.0));
+    return qMin(10.0, qMax(0.0, span / 6.0));
 }
 
-qreal railHeight(qreal height)
+qreal railHeight(qreal span)
 {
-    return height > 0.0 ? qMax(1.0, height - 2.0 * railPadding(height)) : 1.0;
+    return span > 0.0 ? qMax(1.0, span - 2.0 * railPadding(span)) : 1.0;
 }
 
-int railBucket(qreal y, qreal height, int bucketCount)
+int railBucket(qreal pos, qreal span, int bucketCount)
 {
     if (bucketCount <= 0) return -1;
-    const qreal usable = railHeight(height);
-    const qreal rel = qBound(0.0, y - railPadding(height), usable);
+    const qreal usable = railHeight(span);
+    const qreal rel = qBound(0.0, pos - railPadding(span), usable);
     const int idx = int(std::floor(rel / (usable / bucketCount)));
     return qBound(0, idx, bucketCount - 1);
 }
 
-int railApp(qreal y, qreal height, int bucketCount, int appCount)
+int railApp(qreal pos, qreal span, int bucketCount, int appCount)
 {
     if (appCount <= 0 || bucketCount <= 0) return -1;
-    const qreal pad = railPadding(height);
-    const qreal usable = railHeight(height);
-    if (y >= pad + usable) return appCount - 1;
-    const qreal rel = qBound(0.0, y - pad, usable);
+    const qreal pad = railPadding(span);
+    const qreal usable = railHeight(span);
+    if (pos >= pad + usable) return appCount - 1;
+    const qreal rel = qBound(0.0, pos - pad, usable);
     const qreal slot = usable / bucketCount;
-    const int b = railBucket(y, height, bucketCount);
+    const int b = railBucket(pos, span, bucketCount);
     const qreal frac = qBound(0.0, (rel - b * slot) / slot, 1.0);
     return qBound(0, int(std::floor(frac * appCount)), appCount - 1);
 }
 
-int fineApp(int anchorIndex, qreal deltaY, int appCount)
+int fineApp(int anchorIndex, qreal deltaAxis, int appCount)
 {
     if (appCount <= 0) return -1;
-    const int delta = int(std::lround(deltaY / kFineStepPx));
+    const int delta = int(std::lround(deltaAxis / kFineStepPx));
     return qBound(0, anchorIndex + delta, appCount - 1);
 }
 
-// ---- WaveOverlay (full-host transient painter while scrubbing) ----
+// ---- WaveOverlay (full-host transient elastic spring painter while scrubbing / recoiling) ----
 
 WaveOverlay::WaveOverlay(QWidget *parent) : QWidget(parent)
 {
     setAttribute(Qt::WA_TransparentForMouseEvents, true);
     setAutoFillBackground(false);
+    m_tickTimer = new QTimer(this);
+    m_tickTimer->setTimerType(Qt::PreciseTimer);
+    m_tickTimer->setInterval(8); // ~120Hz silky spring integration
+    connect(m_tickTimer, &QTimer::timeout, this, &WaveOverlay::stepSprings);
     hide();
 }
 
+bool WaveOverlay::animateEnabled()
+{
+    return !MotionPreferences::reduced()
+        && QGuiApplication::platformName() != QLatin1String("offscreen");
+}
+
+void WaveOverlay::ensureTickRunning()
+{
+    if (!m_tickTimer->isActive()) {
+        m_frameClock.restart();
+        m_tickTimer->start();
+    }
+}
+
 void WaveOverlay::updateState(const QList<LetterBucket> &buckets,
-                              bool railOnLeft,
-                              int railWidth,
+                              RailEdge edge,
+                              int railThickness,
                               int activeBucketIdx,
                               int activeAppIdx,
-                              qreal touchY,
+                              qreal touchAxisPos,
                               bool locked,
                               bool cancelled)
 {
+    const bool selectionChanged = (activeBucketIdx != m_activeBucketIdx)
+        || (activeAppIdx != m_activeAppIdx)
+        || (locked != m_locked);
+    const bool wasHiddenOrReleasing = !isVisible() || m_releasing;
+
     m_buckets = buckets;
-    m_railOnLeft = railOnLeft;
-    m_railWidth = qMax(20, railWidth);
+    m_edge = edge;
+    m_railThickness = qMax(22, railThickness);
     m_activeBucketIdx = activeBucketIdx;
     m_activeAppIdx = activeAppIdx;
-    m_touchY = touchY;
+    m_touchAxisPos = touchAxisPos;
     m_locked = locked;
     m_cancelled = cancelled;
+    m_releasing = false;
+
+    const bool horiz = isHorizontalEdge(m_edge);
+    const qreal span = horiz ? qreal(width()) : qreal(height());
+    const qreal pad = railPadding(span);
+    const qreal slot = m_buckets.isEmpty() ? 1.0 : (railHeight(span) / m_buckets.size());
+    const qreal targetAxis = (m_locked && m_activeBucketIdx >= 0)
+        ? (pad + (m_activeBucketIdx + 0.5) * slot)
+        : m_touchAxisPos;
+
+    if (!animateEnabled()) {
+        m_ampSpring.snap(1.0);
+        m_axisSpring.snap(targetAxis);
+        m_pillAxisSpring.snap(targetAxis);
+        m_pillPopSpring.snap(1.0);
+        m_axisSeeded = true;
+        if (m_tickTimer->isActive()) m_tickTimer->stop();
+        update();
+        return;
+    }
+
+    if (wasHiddenOrReleasing || !m_axisSeeded) {
+        m_axisSpring.snap(targetAxis);
+        m_pillAxisSpring.snap(targetAxis);
+        m_axisSeeded = true;
+        if (!isVisible()) {
+            m_ampSpring.value = 0.0;
+            m_ampSpring.velocity = 3.2; // crisp elastic pop-out impulse
+        }
+        m_pillPopSpring.value = 0.90;
+        m_pillPopSpring.velocity = 2.8;
+    } else if (selectionChanged && !m_cancelled) {
+        // Subtle tactile Taptic-style pop on every bucket/app detent change
+        m_pillPopSpring.velocity = qMin(m_pillPopSpring.velocity + 2.2, 4.2);
+    }
+
+    m_ampSpring.target = 1.0;
+    m_axisSpring.target = targetAxis;
+    m_pillAxisSpring.target = targetAxis;
+    m_pillPopSpring.target = 1.0;
+    ensureTickRunning();
+    update();
+}
+
+void WaveOverlay::beginRelease()
+{
+    if (!isVisible()) return;
+    if (!animateEnabled()) {
+        snapHidden();
+        if (onReleaseFinished) onReleaseFinished();
+        return;
+    }
+    m_releasing = true;
+    m_ampSpring.target = 0.0;
+    m_pillPopSpring.target = 0.88;
+    ensureTickRunning();
+    update();
+}
+
+void WaveOverlay::snapHidden()
+{
+    if (m_tickTimer && m_tickTimer->isActive()) m_tickTimer->stop();
+    m_releasing = false;
+    m_axisSeeded = false;
+    m_ampSpring.snap(0.0);
+    m_pillPopSpring.snap(1.0);
+    hide();
+}
+
+void WaveOverlay::stepSprings()
+{
+    const qreal dt = m_frameClock.isValid()
+        ? qBound(0.001, m_frameClock.restart() / 1000.0, 0.033)
+        : 0.008;
+
+    const bool a = m_ampSpring.step(dt, 0.003, 0.015);
+    const bool x = m_axisSpring.step(dt, 0.25, 0.5);
+    const bool px = m_pillAxisSpring.step(dt, 0.25, 0.5);
+    const bool pop = m_pillPopSpring.step(dt, 0.002, 0.01);
+
+    if (m_releasing && !a && std::abs(m_ampSpring.value) <= 0.01) {
+        snapHidden();
+        if (onReleaseFinished) onReleaseFinished();
+        return;
+    }
+    if (!a && !x && !px && !pop) {
+        m_tickTimer->stop();
+    }
     update();
 }
 
@@ -191,15 +324,24 @@ void WaveOverlay::paintEvent(QPaintEvent *)
 
     const qreal w = width();
     const qreal h = height();
-    const qreal padTop = railPadding(h);
-    const qreal usableH = railHeight(h);
-    const qreal slotH = usableH / m_buckets.size();
-    const qreal baseX = m_railOnLeft ? (m_railWidth * 0.5) : (w - m_railWidth * 0.5);
-    const qreal dirSign = m_railOnLeft ? 1.0 : -1.0;
+    const bool horiz = isHorizontalEdge(m_edge);
+    const qreal span = horiz ? w : h;
+    const qreal pad = railPadding(span);
+    const qreal usable = railHeight(span);
+    const qreal slot = usable / m_buckets.size();
 
-    const qreal idlePx = qBound(9.0, slotH * 0.62, 12.5);
+    const qreal baseCross = (m_edge == RailEdge::Left || m_edge == RailEdge::Top)
+        ? (m_railThickness * 0.5)
+        : ((horiz ? h : w) - m_railThickness * 0.5);
+    const qreal dirSign = (m_edge == RailEdge::Left || m_edge == RailEdge::Top) ? 1.0 : -1.0;
+
+    const qreal amp = m_ampSpring.value; // may gently overshoot >1.0 or recoil slightly <0.0!
+    const qreal ampVis = qBound(0.0, amp, 1.25);
+    const qreal idlePx = qBound(8.5, slot * 0.62, 12.5);
     const qreal peakPx = idlePx * 1.78;
-    const qreal refY = m_locked ? (padTop + (m_activeBucketIdx + 0.5) * slotH) : m_touchY;
+    const qreal refAxis = m_axisSeeded ? m_axisSpring.value
+                                       : (m_locked ? (pad + (m_activeBucketIdx + 0.5) * slot) : m_touchAxisPos);
+    const qreal pillAxis = m_axisSeeded ? m_pillAxisSpring.value : refAxis;
 
     QFont railFont(QStringLiteral("monospace"));
     railFont.setStyleHint(QFont::Monospace);
@@ -207,23 +349,28 @@ void WaveOverlay::paintEvent(QPaintEvent *)
 
     for (int i = 0; i < m_buckets.size(); ++i) {
         const LetterBucket &b = m_buckets.at(i);
-        const qreal cy = padTop + (i + 0.5) * slotH;
-        const qreal dy = cy - refY;
-        const qreal wave = std::exp(-(dy * dy) / (2.0 * kWaveSigmaPx * kWaveSigmaPx));
-        const qreal cx = baseX + dirSign * (wave * kWaveMaxShiftPx);
+        const qreal cAxis = pad + (i + 0.5) * slot;
+        const qreal dAxis = cAxis - refAxis;
+        const qreal wave = std::exp(-(dAxis * dAxis) / (2.0 * kWaveSigmaPx * kWaveSigmaPx));
+        const qreal effWave = wave * amp;
+        const qreal cCross = baseCross + dirSign * (effWave * kWaveMaxShiftPx);
+        const qreal cx = horiz ? cAxis : cCross;
+        const qreal cy = horiz ? cCross : cAxis;
         const bool isActive = (i == m_activeBucketIdx);
 
-        if (isActive && !m_cancelled) {
+        if (isActive && !m_cancelled && ampVis > 0.05) {
             p.setPen(Qt::NoPen);
-            p.setBrush(QColor(94, 234, 212, 48));
-            p.drawEllipse(QPointF(cx, cy), peakPx * 0.72, peakPx * 0.72);
+            p.setBrush(QColor(94, 234, 212, qRound(48.0 * qMin(1.0, ampVis))));
+            const qreal haloR = (idlePx * 0.65) + (peakPx * 0.72 - idlePx * 0.65) * ampVis;
+            p.drawEllipse(QPointF(cx, cy), haloR, haloR);
         }
 
-        railFont.setPixelSize(qMax(9, qRound(idlePx + wave * (peakPx - idlePx))));
+        const qreal pxSize = idlePx + qMax(0.0, effWave) * (peakPx - idlePx);
+        railFont.setPixelSize(qMax(8, qRound(pxSize)));
         p.setFont(railFont);
         if (isActive) {
             p.setPen(m_cancelled ? QColor(QStringLiteral("#94a3b8")) : QColor(QStringLiteral("#ffffff")));
-        } else if (wave > 0.25) {
+        } else if (wave * ampVis > 0.25) {
             p.setPen(m_cancelled ? QColor(QStringLiteral("#64748b")) : tealAccent());
         } else if (b.letter == kSectionPinned) {
             p.setPen(QColor(QStringLiteral("#fbbf24")));
@@ -235,7 +382,10 @@ void WaveOverlay::paintEvent(QPaintEvent *)
         p.drawText(glyphRect, Qt::AlignCenter, QString(b.letter));
     }
 
-    // Floating obsidian preview pill (tracks wave peak cleanly without leaving host bounds)
+    // Floating obsidian preview pill (elastic pop-in, smooth follow-through, gentle fade-out on release)
+    const qreal pillAlpha = qBound(0.0, amp * 1.25, 1.0);
+    if (pillAlpha <= 0.02) return;
+
     const LetterBucket &bucket = m_buckets.at(m_activeBucketIdx);
     const DockAppEntry *item = (!bucket.apps.isEmpty() && m_activeAppIdx >= 0 && m_activeAppIdx < bucket.apps.size())
         ? &bucket.apps.at(m_activeAppIdx)
@@ -245,20 +395,43 @@ void WaveOverlay::paintEvent(QPaintEvent *)
         ? UiLanguage::text("取消")
         : (item ? item->name : QString(bucket.letter));
     const QString hint = m_cancelled
-        ? UiLanguage::text("松手取消")
+        ? UiLanguage::text("松手返回全部")
         : (m_locked
-               ? UiLanguage::text("已锁定 %1 · %2/%3 · 松手打开")
+               ? UiLanguage::text("已锁定 %1 · %2/%3 · 松手定位")
                      .arg(QString(bucket.letter))
                      .arg(m_activeAppIdx + 1)
                      .arg(bucket.apps.size())
-               : UiLanguage::text("松手打开 · 向内拉锁定精挑"));
+               : UiLanguage::text("%1 · %2/%3 · 松手定位 · 内拉精挑")
+                     .arg(QString(bucket.letter))
+                     .arg(qBound(1, m_activeAppIdx + 1, qMax(1, int(bucket.apps.size()))))
+                     .arg(bucket.apps.size()));
 
     const qreal pillH = 54.0;
-    const qreal railClearance = m_railWidth + kWaveMaxShiftPx + 14.0;
-    const qreal pillW = qBound(168.0, w - railClearance - 14.0, 268.0);
-    const qreal leftX = m_railOnLeft ? railClearance : qMax(10.0, w - railClearance - pillW);
-    const qreal topY = qBound(8.0, refY - pillH * 0.5, qMax(8.0, h - pillH - 8.0));
-    const QRectF pillRect(leftX, topY, pillW, pillH);
+    const qreal railClearance = m_railThickness + kWaveMaxShiftPx + 14.0;
+    QRectF pillRect;
+    if (horiz) {
+        const qreal pillW = qBound(188.0, w * 0.56, 286.0);
+        const qreal leftX = qBound(10.0, pillAxis - pillW * 0.5, qMax(10.0, w - pillW - 10.0));
+        const qreal topY = (m_edge == RailEdge::Top)
+            ? qMin(railClearance, qMax(8.0, h - pillH - 8.0))
+            : qMax(8.0, h - railClearance - pillH);
+        pillRect = QRectF(leftX, topY, pillW, pillH);
+    } else {
+        const qreal pillW = qBound(168.0, w - railClearance - 14.0, 268.0);
+        const qreal leftX = (m_edge == RailEdge::Left)
+            ? railClearance
+            : qMax(10.0, w - railClearance - pillW);
+        const qreal topY = qBound(8.0, pillAxis - pillH * 0.5, qMax(8.0, h - pillH - 8.0));
+        pillRect = QRectF(leftX, topY, pillW, pillH);
+    }
+
+    p.save();
+    p.setOpacity(pillAlpha);
+    const qreal scale = qBound(0.84, m_pillPopSpring.value * (0.90 + 0.10 * qMin(1.08, ampVis)), 1.12);
+    const QPointF pivot = pillRect.center();
+    p.translate(pivot);
+    p.scale(scale, scale);
+    p.translate(-pivot);
 
     QPainterPath pillPath;
     pillPath.addRoundedRect(pillRect, 14.0, 14.0);
@@ -303,6 +476,7 @@ void WaveOverlay::paintEvent(QPaintEvent *)
     const QString elidedHint = QFontMetricsF(hf, this).elidedText(hint, Qt::ElideRight, textW);
     p.drawText(QRectF(textLeft, pillRect.top() + 29.0, textW, 18.0),
                Qt::AlignLeft | Qt::AlignVCenter, elidedHint);
+    p.restore();
 }
 
 // ---- AlphabetWaveRail ----
@@ -310,12 +484,11 @@ void WaveOverlay::paintEvent(QPaintEvent *)
 AlphabetWaveRail::AlphabetWaveRail(QWidget *parent) : QWidget(parent)
 {
     setObjectName(QStringLiteral("launcherWaveRail"));
-    setFixedWidth(26);
-    setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Expanding);
     setCursor(Qt::PointingHandCursor);
     setAttribute(Qt::WA_Hover, true);
     setAutoFillBackground(false);
     setFocusPolicy(Qt::NoFocus);
+    setRailEdge(RailEdge::Right);
 }
 
 void AlphabetWaveRail::setOverlayHost(QWidget *host)
@@ -328,21 +501,36 @@ void AlphabetWaveRail::setOverlayHost(QWidget *host)
     if (m_overlayHost) {
         m_overlay = new WaveOverlay(m_overlayHost);
         m_overlay->setGeometry(m_overlayHost->rect());
+        QPointer<AlphabetWaveRail> self(this);
+        m_overlay->onReleaseFinished = [self] {
+            if (self) self->update();
+        };
         m_overlay->hide();
     }
 }
 
-void AlphabetWaveRail::setRailOnLeft(bool left)
+void AlphabetWaveRail::setRailEdge(RailEdge edge)
 {
-    if (m_railOnLeft == left) return;
-    m_railOnLeft = left;
+    m_railEdge = edge;
+    if (isHorizontalEdge(edge)) {
+        setMinimumWidth(0);
+        setMaximumWidth(QWIDGETSIZE_MAX);
+        setFixedHeight(kRailThicknessPx);
+        setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+    } else {
+        setMinimumHeight(0);
+        setMaximumHeight(QWIDGETSIZE_MAX);
+        setFixedWidth(kRailThicknessPx);
+        setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Expanding);
+    }
+    updateGeometry();
     update();
 }
 
 void AlphabetWaveRail::setBuckets(const QList<LetterBucket> &buckets)
 {
     const bool wasScrubbing = m_scrubbing;
-    resetScrub();
+    resetScrub(false);
     m_buckets = buckets;
     setVisible(!m_buckets.isEmpty());
     if (wasScrubbing && onScrubCancel) onScrubCancel();
@@ -358,54 +546,98 @@ void AlphabetWaveRail::setHighlightedLetter(QChar letter)
 
 void AlphabetWaveRail::cancelActiveScrub()
 {
-    if (!m_scrubbing) return;
-    resetScrub();
+    if (!m_scrubbing) {
+        if (m_overlay) m_overlay->snapHidden();
+        return;
+    }
+    resetScrub(false);
     if (onScrubCancel) onScrubCancel();
+}
+
+void AlphabetWaveRail::beginExternalScrub(const QPointF &railLocalPos)
+{
+    if (m_buckets.isEmpty()) return;
+    m_scrubbing = true;
+    m_letterLocked = false;
+    m_cancelled = false;
+    m_downTimer.restart();
+    m_downPos = m_curPos = railLocalPos;
+    m_activeBucketIdx = -1;
+    m_activeAppIdx = -1;
+    updateFromLocalPos(m_curPos);
+    syncOverlay();
+    update();
+}
+
+void AlphabetWaveRail::moveExternalScrub(const QPointF &railLocalPos)
+{
+    if (!m_scrubbing) return;
+    m_curPos = railLocalPos;
+    updateFromLocalPos(m_curPos);
+    syncOverlay();
+}
+
+void AlphabetWaveRail::endExternalScrub(const QPointF &railLocalPos)
+{
+    if (!m_scrubbing) return;
+    m_curPos = railLocalPos;
+    updateFromLocalPos(m_curPos);
+    finishScrub(m_curPos);
 }
 
 void AlphabetWaveRail::paintEvent(QPaintEvent *)
 {
-    if (m_buckets.isEmpty() || m_scrubbing) return; // WaveOverlay paints active wave letters
+    // While actively scrubbing or springing back, WaveOverlay owns the letters seamlessly.
+    if (m_buckets.isEmpty() || m_scrubbing || (m_overlay && m_overlay->isVisible())) return;
 
     QPainter p(this);
     p.setRenderHints(QPainter::Antialiasing | QPainter::TextAntialiasing, true);
 
     const qreal w = width();
     const qreal h = height();
-    const qreal padTop = railPadding(h);
-    const qreal usableH = railHeight(h);
-    const qreal slotH = usableH / m_buckets.size();
+    const bool horiz = isHorizontalEdge(m_railEdge);
+    const qreal span = horiz ? w : h;
+    const qreal pad = railPadding(span);
+    const qreal usable = railHeight(span);
+    const qreal slot = usable / m_buckets.size();
 
-    // Subtle frosted rail track
-    const QRectF track(3.0, qMax(2.0, padTop - 4.0), w - 6.0, qMax(8.0, usableH + 8.0));
+    // Subtle frosted rail track hugging the docked screen edge
+    const QRectF track = horiz
+        ? QRectF(qMax(2.0, pad - 4.0), 3.0, qMax(8.0, usable + 8.0), h - 6.0)
+        : QRectF(3.0, qMax(2.0, pad - 4.0), w - 6.0, qMax(8.0, usable + 8.0));
+    const qreal trackRad = (horiz ? track.height() : track.width()) * 0.5;
     QPainterPath trackPath;
-    trackPath.addRoundedRect(track, track.width() * 0.5, track.width() * 0.5);
-    p.setBrush(QColor(255, 255, 255, underMouse() ? 16 : 9));
-    p.setPen(QPen(QColor(255, 255, 255, underMouse() ? 32 : 16), 1.0));
+    trackPath.addRoundedRect(track, trackRad, trackRad);
+    p.setBrush(QColor(255, 255, 255, underMouse() ? 18 : 11));
+    p.setPen(QPen(QColor(255, 255, 255, underMouse() ? 36 : 20), 1.0));
     p.drawPath(trackPath);
 
     QFont railFont(QStringLiteral("monospace"));
     railFont.setStyleHint(QFont::Monospace);
     railFont.setWeight(QFont::Bold);
-    const int px = qBound(8, qRound(slotH * 0.62), 12);
+    const int px = qBound(7, qRound(slot * 0.62), 12);
     railFont.setPixelSize(px);
     p.setFont(railFont);
 
     for (int i = 0; i < m_buckets.size(); ++i) {
         const LetterBucket &b = m_buckets.at(i);
-        const qreal cy = padTop + (i + 0.5) * slotH;
+        const qreal cAxis = pad + (i + 0.5) * slot;
+        const QPointF center = horiz ? QPointF(cAxis, h * 0.5) : QPointF(w * 0.5, cAxis);
         const bool isHighlighted = !m_highlightedLetter.isNull() && b.letter == m_highlightedLetter;
         if (isHighlighted) {
             p.setPen(Qt::NoPen);
-            p.setBrush(QColor(94, 234, 212, 48));
-            p.drawEllipse(QPointF(w * 0.5, cy), 8.5, 8.5);
+            p.setBrush(QColor(94, 234, 212, 54));
+            p.drawEllipse(center, 9.0, 9.0);
             p.setPen(QColor(QStringLiteral("#ffffff")));
         } else if (b.letter == kSectionPinned) {
             p.setPen(QColor(QStringLiteral("#fbbf24")));
         } else {
-            p.setPen(QColor(203, 213, 225, underMouse() ? 220 : 165));
+            p.setPen(QColor(203, 213, 225, underMouse() ? 225 : 172));
         }
-        p.drawText(QRectF(0.0, cy - slotH * 0.5, w, slotH), Qt::AlignCenter, QString(b.letter));
+        const QRectF cell = horiz
+            ? QRectF(cAxis - slot * 0.5, 0.0, slot, h)
+            : QRectF(0.0, cAxis - slot * 0.5, w, slot);
+        p.drawText(cell, Qt::AlignCenter, QString(b.letter));
     }
 }
 
@@ -415,16 +647,7 @@ void AlphabetWaveRail::mousePressEvent(QMouseEvent *event)
         QWidget::mousePressEvent(event);
         return;
     }
-    m_scrubbing = true;
-    m_letterLocked = false;
-    m_cancelled = false;
-    m_downTimer.restart();
-    m_downPos = m_curPos = event->position();
-    m_activeBucketIdx = -1;
-    m_activeAppIdx = -1;
-    updateFromLocalPos(m_curPos);
-    syncOverlay();
-    update();
+    beginExternalScrub(event->position());
     event->accept();
 }
 
@@ -434,9 +657,7 @@ void AlphabetWaveRail::mouseMoveEvent(QMouseEvent *event)
         QWidget::mouseMoveEvent(event);
         return;
     }
-    m_curPos = event->position();
-    updateFromLocalPos(m_curPos);
-    syncOverlay();
+    moveExternalScrub(event->position());
     event->accept();
 }
 
@@ -446,48 +667,58 @@ void AlphabetWaveRail::mouseReleaseEvent(QMouseEvent *event)
         QWidget::mouseReleaseEvent(event);
         return;
     }
-    m_curPos = event->position();
-    updateFromLocalPos(m_curPos);
-    finishScrub(m_curPos);
+    endExternalScrub(event->position());
     event->accept();
 }
 
 void AlphabetWaveRail::hideEvent(QHideEvent *event)
 {
-    resetScrub();
+    resetScrub(false);
     QWidget::hideEvent(event);
 }
 
 void AlphabetWaveRail::updateFromLocalPos(const QPointF &pos)
 {
     if (m_buckets.isEmpty()) return;
-    const qreal hostW = m_overlayHost ? qreal(m_overlayHost->width()) : 380.0;
-    // Distance pulled inward from the rail toward the opposite side of the launcher
-    const qreal inwardDist = m_railOnLeft ? (pos.x() - width()) : (-pos.x());
-    const qreal cancelThreshold = qMax(kLockGearInwardPx + 120.0, hostW - 76.0);
+    const bool horiz = isHorizontalEdge(m_railEdge);
+    const qreal axisPos = horiz ? pos.x() : pos.y();
+    const qreal axisSpan = horiz ? qreal(width()) : qreal(height());
+    const qreal hostSpan = m_overlayHost
+        ? qreal(horiz ? m_overlayHost->height() : m_overlayHost->width())
+        : (horiz ? 300.0 : 380.0);
+
+    // Distance pulled inward away from the docked screen edge toward the opposite side of the launcher.
+    qreal inwardDist = 0.0;
+    switch (m_railEdge) {
+    case RailEdge::Right:  inwardDist = -pos.x(); break;
+    case RailEdge::Left:   inwardDist = pos.x() - width(); break;
+    case RailEdge::Bottom: inwardDist = -pos.y(); break;
+    case RailEdge::Top:    inwardDist = pos.y() - height(); break;
+    }
+    const qreal cancelThreshold = qMax(kLockGearInwardPx + 100.0, hostSpan - 72.0);
     const bool nowCancelled = inwardDist >= cancelThreshold;
     const bool wantLock = !nowCancelled && (inwardDist >= kLockGearInwardPx);
 
     m_cancelled = nowCancelled;
     if (!wantLock) {
         m_letterLocked = false;
-        const int bIdx = railBucket(pos.y(), height(), m_buckets.size());
+        const int bIdx = railBucket(axisPos, axisSpan, m_buckets.size());
         const LetterBucket &bucket = m_buckets.at(bIdx);
-        const int aIdx = railApp(pos.y(), height(), m_buckets.size(), bucket.apps.size());
+        const int aIdx = railApp(axisPos, axisSpan, m_buckets.size(), bucket.apps.size());
         m_activeBucketIdx = bIdx;
         m_activeAppIdx = aIdx;
     } else {
         if (!m_letterLocked || m_activeBucketIdx < 0 || m_activeBucketIdx >= m_buckets.size()) {
             if (m_activeBucketIdx < 0 || m_activeBucketIdx >= m_buckets.size()) {
-                m_activeBucketIdx = railBucket(pos.y(), height(), m_buckets.size());
+                m_activeBucketIdx = railBucket(axisPos, axisSpan, m_buckets.size());
                 m_activeAppIdx = 0;
             }
             m_letterLocked = true;
-            m_lockAnchorY = pos.y();
+            m_lockAnchorAxis = axisPos;
             m_lockAnchorAppIdx = qMax(0, m_activeAppIdx);
         }
         const LetterBucket &bucket = m_buckets.at(m_activeBucketIdx);
-        m_activeAppIdx = fineApp(m_lockAnchorAppIdx, pos.y() - m_lockAnchorY, bucket.apps.size());
+        m_activeAppIdx = fineApp(m_lockAnchorAppIdx, axisPos - m_lockAnchorAxis, bucket.apps.size());
     }
 
     if (onScrubUpdate && m_activeBucketIdx >= 0 && m_activeBucketIdx < m_buckets.size()) {
@@ -503,7 +734,7 @@ void AlphabetWaveRail::finishScrub(const QPointF &pos)
     const int bIdx = m_activeBucketIdx;
     const int aIdx = m_activeAppIdx;
     const bool wasCancelled = m_cancelled;
-    resetScrub();
+    resetScrub(true);
 
     if (wasCancelled || bIdx < 0 || bIdx >= m_buckets.size()) {
         if (onScrubCancel) onScrubCancel();
@@ -514,21 +745,23 @@ void AlphabetWaveRail::finishScrub(const QPointF &pos)
         if (onScrubQuickTap) onScrubQuickTap(bucket.letter, bucket.apps);
         return;
     }
-    if (!bucket.apps.isEmpty() && aIdx >= 0 && aIdx < bucket.apps.size()) {
-        if (onScrubCommit) onScrubCommit(bucket.apps.at(aIdx));
-    } else if (onScrubCancel) {
-        onScrubCancel();
+    // Slide-to-select & stay: never auto-launch on release; user taps the chosen app once to open.
+    if (onScrubSelect) {
+        onScrubSelect(bucket.letter, bucket.apps, aIdx);
     }
 }
 
-void AlphabetWaveRail::resetScrub()
+void AlphabetWaveRail::resetScrub(bool animatedRelease)
 {
     m_scrubbing = false;
     m_letterLocked = false;
     m_cancelled = false;
     m_activeBucketIdx = -1;
     m_activeAppIdx = -1;
-    if (m_overlay) m_overlay->hide();
+    if (m_overlay) {
+        if (animatedRelease) m_overlay->beginRelease();
+        else m_overlay->snapHidden();
+    }
     update();
 }
 
@@ -536,14 +769,15 @@ void AlphabetWaveRail::syncOverlay()
 {
     if (!m_overlay || !m_overlayHost) return;
     if (!m_scrubbing) {
-        m_overlay->hide();
+        m_overlay->snapHidden();
         return;
     }
     m_overlay->setGeometry(m_overlayHost->rect());
     const QPointF hostPt = mapTo(m_overlayHost, m_curPos);
-    m_overlay->updateState(m_buckets, m_railOnLeft, width(),
+    const bool horiz = isHorizontalEdge(m_railEdge);
+    m_overlay->updateState(m_buckets, m_railEdge, horiz ? height() : width(),
                            m_activeBucketIdx, m_activeAppIdx,
-                           hostPt.y(), m_letterLocked, m_cancelled);
+                           horiz ? hostPt.x() : hostPt.y(), m_letterLocked, m_cancelled);
     m_overlay->show();
     m_overlay->raise();
 }
