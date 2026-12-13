@@ -78,7 +78,12 @@ ClipboardBubble::ClipboardBubble(QWidget *parent) : QWidget(parent), m_reader(ne
     contentScroll->viewport()->setAutoFillBackground(false);
     contentScroll->setFrameShape(QFrame::NoFrame);
     contentScroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
-    contentScroll->setStyleSheet(QStringLiteral("QScrollArea { background:transparent; border:none; }"));
+    contentScroll->setStyleSheet(QStringLiteral(
+        "QScrollArea { background:transparent; border:none; }"
+        "QScrollBar:vertical { width:5px; background:transparent; margin:2px 0; }"
+        "QScrollBar::handle:vertical { background:rgba(255,255,255,46); border-radius:2px; min-height:24px; }"
+        "QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical { height:0; }"
+        "QScrollBar::add-page:vertical, QScrollBar::sub-page:vertical { background:transparent; }"));
     contentScroll->setWidget(card);
     outer->addWidget(contentScroll);
 
@@ -103,14 +108,17 @@ ClipboardBubble::ClipboardBubble(QWidget *parent) : QWidget(parent), m_reader(ne
         "QScrollBar:vertical { width:5px; background:transparent; margin:4px 0; }"
         "QScrollBar::handle:vertical { background:rgba(255,255,255,54); border-radius:2px; min-height:24px; }"
         "QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical { height:0; }"
+        "QScrollBar::add-page:vertical, QScrollBar::sub-page:vertical { background:transparent; }"
         "QScrollBar:horizontal { height:0px; background:transparent; }"
         "QToolButton { background:rgba(255,255,255,20); color:#f8fafc; border:1px solid rgba(255,255,255,28);"
         "              border-radius:13px; padding:6px 10px; font-weight:600; }"
         "QToolButton:hover { background:rgba(255,255,255,32); }"
         "QToolButton:pressed { background:rgba(255,255,255,44); }"
+        "QToolButton::menu-indicator { image:none; width:0px; }"
         "QToolButton#pastePrimary { background:rgba(59,130,246,185); border:1px solid rgba(147,197,253,200); color:#ffffff; font-weight:600; }"
         "QToolButton#pastePrimary:hover { background:rgba(59,130,246,220); }"
-        "QToolButton#clipClose { background:rgba(255,255,255,18); border:1px solid rgba(255,255,255,24); border-radius:16px; }");
+        "QToolButton#clipClose, QToolButton#clipKeyboard { background:rgba(255,255,255,18); border:1px solid rgba(255,255,255,24); border-radius:16px; padding:0px; }"
+        "QToolButton#clipClose:hover, QToolButton#clipKeyboard:hover { background:rgba(255,255,255,32); }");
 
     auto *layout = new QVBoxLayout(card);
     layout->setContentsMargins(14, 12, 14, 12);
@@ -128,27 +136,34 @@ ClipboardBubble::ClipboardBubble(QWidget *parent) : QWidget(parent), m_reader(ne
     AdaptiveUi::configureWrapLabel(title);
     hRow->addWidget(title, 1);
 
-    m_recordToggle = new QCheckBox(UiLanguage::text("自动收录"), header);
-    m_recordToggle->setObjectName(QStringLiteral("clipRecordToggle"));
-    m_recordToggle->setChecked(clipSettings().value("clipboard/enabled", true).toBool());
-    AdaptiveUi::fitButton(m_recordToggle);
-    headerLayout->addWidget(m_recordToggle);
     auto *keyboardBtn = new QToolButton(header);
     keyboardBtn->setObjectName(QStringLiteral("clipKeyboard"));
-    keyboardBtn->setText(UiLanguage::text("键盘操作"));
+    keyboardBtn->setAccessibleName(UiLanguage::text("键盘操作"));
+    keyboardBtn->setToolTip(keyboardBtn->accessibleName());
+    keyboardBtn->setIcon(FloatingIcons::make(FloatingIcons::Keyboard, QColor("#dce3ed"), 18));
+    keyboardBtn->setToolButtonStyle(Qt::ToolButtonIconOnly);
+    keyboardBtn->setMinimumSize(32, 32);
     AdaptiveUi::fitButton(keyboardBtn);
+    keyboardBtn->setCursor(Qt::PointingHandCursor);
     connect(keyboardBtn, &QToolButton::clicked, this, [this] { enableKeyboardMode(m_filterEdit); });
-    headerLayout->addWidget(keyboardBtn);
+    hRow->addWidget(keyboardBtn);
 
     auto *closeBtn = new QToolButton(header);
     closeBtn->setObjectName(QStringLiteral("clipClose"));
     closeBtn->setAccessibleName(UiLanguage::text("关闭剪贴板"));
     closeBtn->setIcon(FloatingIcons::make(FloatingIcons::Close, QColor("#dce3ed"), 18));
     closeBtn->setToolButtonStyle(Qt::ToolButtonIconOnly);
+    closeBtn->setMinimumSize(32, 32);
     AdaptiveUi::fitButton(closeBtn);
     closeBtn->setCursor(Qt::PointingHandCursor);
     connect(closeBtn, &QToolButton::clicked, this, &QWidget::hide);
     hRow->addWidget(closeBtn);
+
+    m_recordToggle = new QCheckBox(UiLanguage::text("自动收录"), header);
+    m_recordToggle->setObjectName(QStringLiteral("clipRecordToggle"));
+    m_recordToggle->setChecked(clipSettings().value("clipboard/enabled", true).toBool());
+    AdaptiveUi::fitButton(m_recordToggle);
+    headerLayout->addWidget(m_recordToggle);
     layout->addWidget(header);
 
     // Hero Touch Action Row

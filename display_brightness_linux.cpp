@@ -242,22 +242,26 @@ private:
     }
     void solidFallback()
     {
-        // Solid's API is global: use it only for one unambiguous internal
-        // brightness control, never an external display or multiple panels.
-        if (m_work.size() != 1 || !m_work.first().solidEligible || m_work.first().info.controllable) {
+        // Solid's API controls the built-in panel backlight: use it only when
+        // there is one unambiguous internal panel eligible for Solid fallback.
+        int targetIndex = -1, eligibleCount = 0;
+        for (int i = 0; i < m_work.size(); ++i) {
+            if (m_work[i].solidEligible) { targetIndex = i; ++eligibleCount; }
+        }
+        if (eligibleCount != 1 || targetIndex < 0 || m_work[targetIndex].info.controllable) {
             finishQuery(); return;
         }
-        dbus("brightnessMax", {}, [this](bool ok, const QVariant &value) {
+        dbus("brightnessMax", {}, [this, targetIndex](bool ok, const QVariant &value) {
             bool converted = false;
             const qlonglong maximum = value.toLongLong(&converted);
             if (!ok || !converted || maximum <= 0 || maximum > std::numeric_limits<int>::max()) {
                 finishQuery(); return;
             }
-            dbus("brightness", {}, [this, maximum](bool success, const QVariant &v) {
+            dbus("brightness", {}, [this, targetIndex, maximum](bool success, const QVariant &v) {
                 bool valid = false;
                 const qlonglong current = v.toLongLong(&valid);
-                if (success && valid && current >= 0 && current <= maximum) {
-                    BrightnessDevice &d = m_work.first();
+                if (success && valid && current >= 0 && current <= maximum && targetIndex < m_work.size()) {
+                    BrightnessDevice &d = m_work[targetIndex];
                     d.control = BrightnessDevice::Solid;
                     d.minimum = 0;
                     d.maximum = int(maximum);
@@ -330,10 +334,15 @@ private:
             });
         } else if (d.control == BrightnessDevice::Solid) {
             scan([this, d, value](const QList<BrightnessDevice> &current) {
-                if (current.size() != 1 || current.first().info.id != d.info.id
-                    || !current.first().solidEligible || current.first().info.controllable
-                    || current.first().connector != d.connector || current.first().path != d.path
-                    || current.first().identity != d.identity || current.first().controlPath != d.controlPath) {
+                const BrightnessDevice *matched = nullptr;
+                int eligibleCount = 0;
+                for (const BrightnessDevice &candidate : current) {
+                    if (candidate.solidEligible) { matched = &candidate; ++eligibleCount; }
+                }
+                if (eligibleCount != 1 || !matched || matched->info.id != d.info.id
+                    || matched->info.controllable
+                    || matched->connector != d.connector || matched->path != d.path
+                    || matched->identity != d.identity || matched->controlPath != d.controlPath) {
                     finishWrite(d, value, false); return;
                 }
                 dbus("brightnessMax", {}, [this, d, value](bool ok, const QVariant &maximum) {

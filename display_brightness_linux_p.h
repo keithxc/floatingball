@@ -108,6 +108,9 @@ inline QList<BrightnessDevice> inventory(const QList<ScreenMetadata> &screens)
     for (const QString &entry : entries) {
         if (++examined > 256 || displays.size() >= 64) { complete = false; break; }
         if (!QRegularExpression("^card[0-9]{1,4}-[A-Za-z0-9-]{1,80}$").match(entry).hasMatch()) continue;
+        const QString port = entry.mid(entry.indexOf('-') + 1);
+        // Virtual DRM writeback connectors are compositor capture planes whose status is always "unknown".
+        if (port.startsWith("Writeback-")) continue;
         const QString path = QFileInfo("/sys/class/drm/" + entry).canonicalFilePath();
         if (!sysPath(path)) { solidComplete = false; continue; }
         const QByteArray status = read(path + "/status", 32).trimmed();
@@ -119,7 +122,6 @@ inline QList<BrightnessDevice> inventory(const QList<ScreenMetadata> &screens)
         d.identity = edid(path);
         d.bus = busNumber(path);
         d.info.percent = 0;
-        const QString port = entry.mid(entry.indexOf('-') + 1);
         d.info.isBuiltIn = builtInPort(port);
         d.info.isPrimary = false;
         d.info.controllable = false;
@@ -232,8 +234,8 @@ inline QList<BrightnessDevice> inventory(const QList<ScreenMetadata> &screens)
         d.minimum = b.minimum;
         d.maximum = b.maximum;
         d.control = BrightnessDevice::Sysfs;
-        d.solidEligible = solidComplete && displays.size() == 1 && backlights.size() == 1
-            && controls.size() == 1 && screens.size() <= 1 && d.info.isBuiltIn && b.readable
+        d.solidEligible = solidComplete && internalCount == 1 && backlights.size() == 1
+            && controls.size() == 1 && d.info.isBuiltIn && b.readable
             && !d.path.isEmpty();
         d.info.percent = b.readable ? percent(b.current, b.minimum, b.maximum) : 0;
         d.info.controllable = b.writable && (d.info.isBuiltIn || !d.identity.isEmpty());

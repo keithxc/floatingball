@@ -82,7 +82,7 @@ QHBoxLayout *SystemPopover::buildHomeSliders(QWidget *page)
     dqv->addWidget(makeMiniTile(FloatingIcons::Overview, QColor("#93c5fd"), UiLanguage::text("调度"),
                                 UiLanguage::text("打开调度中心 / 多任务视图"),
                                 [this] { hide(); DesktopActions::showOverview(); }), 1);
-    dqv->addWidget(makeMiniTile(FloatingIcons::Sun, QColor("#fde68a"), UiLanguage::text("显示"),
+    dqv->addWidget(makeMiniTile(FloatingIcons::Sun, QColor("#fde68a"), UiLanguage::text("显示器"),
                                 UiLanguage::text("打开显示器设置"),
                                 [this] { hide(); if (m_monitor) m_monitor->openKdeModule(QStringLiteral("display")); }), 1);
     m_desktopQuickCol->hide();

@@ -50,6 +50,7 @@ QToolButton *makeHeaderButton(QWidget *parent, const QString &objName, FloatingI
     b->setIcon(FloatingIcons::make(icon, ink, 14));
     b->setIconSize(QSize(14, 14));
     b->setToolTip(tip);
+    b->setMinimumSize(26, 26);
     AdaptiveUi::fitButton(b);
     b->setAccessibleName(tip);
     b->setCursor(Qt::PointingHandCursor);
@@ -108,9 +109,10 @@ QScrollArea *makeTouchScrollArea(QWidget *parent, QVBoxLayout **outInnerLayout)
     scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
     scroll->setStyleSheet(QStringLiteral(
         "QScrollArea { background: transparent; border: none; }"
-        "QScrollBar:vertical { width: 6px; background: transparent; margin: 2px 0; }"
-        "QScrollBar::handle:vertical { background: rgba(255,255,255,46); border-radius: 3px; min-height: 24px; }"
-        "QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical { height: 0; }"));
+        "QScrollBar:vertical { width: 5px; background: transparent; margin: 2px 0; }"
+        "QScrollBar::handle:vertical { background: rgba(255,255,255,46); border-radius: 2px; min-height: 24px; }"
+        "QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical { height: 0; }"
+        "QScrollBar::add-page:vertical, QScrollBar::sub-page:vertical { background: transparent; }"));
     auto *container = new QWidget(scroll);
     container->setObjectName(QStringLiteral("systemPopoverListContent"));
     container->setStyleSheet(QStringLiteral("QWidget#systemPopoverListContent { background: transparent; }"));
@@ -215,7 +217,8 @@ void setDataButtonText(QAbstractButton *button, const QString &text)
 void fitPageControls(QWidget *page)
 {
     for (auto *button : page->findChildren<QAbstractButton *>()) {
-        if (auto *tool = qobject_cast<QToolButton *>(button); tool && !tool->text().isEmpty()) {
+        if (auto *tool = qobject_cast<QToolButton *>(button);
+            tool && !tool->text().isEmpty() && tool->toolButtonStyle() != Qt::ToolButtonTextUnderIcon) {
             tool->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
         }
         if (!button->layout()) AdaptiveUi::fitButton(button);
@@ -249,7 +252,12 @@ QWidget *scrollablePage(QWidget *page)
     scroll->setMinimumSize(0, 0);
     scroll->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Ignored);
     scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
-    scroll->setStyleSheet(QStringLiteral("QScrollArea { background:transparent; border:none; }"));
+    scroll->setStyleSheet(QStringLiteral(
+        "QScrollArea { background:transparent; border:none; }"
+        "QScrollBar:vertical { width:5px; background:transparent; margin:2px 0; }"
+        "QScrollBar::handle:vertical { background:rgba(255,255,255,46); border-radius:2px; min-height:24px; }"
+        "QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical { height:0; }"
+        "QScrollBar::add-page:vertical, QScrollBar::sub-page:vertical { background:transparent; }"));
     page->setMinimumWidth(0);
     page->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
     scroll->setWidget(page);

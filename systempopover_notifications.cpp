@@ -195,6 +195,7 @@ void SystemPopover::rebuildNotificationsView()
         dismissBtn->setObjectName(QStringLiteral("notifDismissBtn"));
         dismissBtn->setIcon(FloatingIcons::make(FloatingIcons::Close, QColor("#cbd5e1"), 12));
         dismissBtn->setIconSize(QSize(12, 12));
+        dismissBtn->setMinimumSize(24, 24);
         AdaptiveUi::fitButton(dismissBtn);
         dismissBtn->setCursor(Qt::PointingHandCursor);
         dismissBtn->setToolTip(UiLanguage::text("清除此通知"));

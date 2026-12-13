@@ -17,6 +17,7 @@ void SystemPopover::initializePowerPill(QWidget *parent)
     m_powerPill->setObjectName(QStringLiteral("powerPill"));
     m_powerPill->setToolButtonStyle(Qt::ToolButtonTextOnly);
     m_powerPill->setText(UiLanguage::text("平衡"));
+    m_powerPill->setMinimumHeight(26);
     AdaptiveUi::fitButton(m_powerPill);
     m_powerPill->setToolTip(UiLanguage::text("点击切换功耗模式（节能 / 平衡 / 性能）"));
     m_powerPill->setCursor(Qt::PointingHandCursor);

@@ -52,6 +52,7 @@ void SystemPopover::buildMediaCard(QWidget *page)
         auto *b = new QToolButton(m_mprisCard);
         b->setObjectName(QStringLiteral("mediaBtn"));
         b->setIcon(FloatingIcons::make(icon, QColor("#f1f5f9"), 14));
+        b->setMinimumSize(28, 28);
         AdaptiveUi::fitButton(b);
         const QString label = method == QLatin1String("Previous") ? UiLanguage::text("上一首")
             : method == QLatin1String("Next") ? UiLanguage::text("下一首") : UiLanguage::text("播放或暂停");

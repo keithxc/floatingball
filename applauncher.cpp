@@ -117,7 +117,12 @@ AppLauncherPopover::AppLauncherPopover(AppDockModel *dockModel, QWidget *parent)
     contentScroll->viewport()->setAutoFillBackground(false);
     contentScroll->setFrameShape(QFrame::NoFrame);
     contentScroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
-    contentScroll->setStyleSheet(QStringLiteral("QScrollArea { background:transparent; border:none; }"));
+    contentScroll->setStyleSheet(QStringLiteral(
+        "QScrollArea { background:transparent; border:none; }"
+        "QScrollBar:vertical { width:5px; background:transparent; margin:2px 0; }"
+        "QScrollBar::handle:vertical { background:rgba(255,255,255,46); border-radius:2px; min-height:24px; }"
+        "QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical { height:0; }"
+        "QScrollBar::add-page:vertical, QScrollBar::sub-page:vertical { background:transparent; }"));
     contentScroll->setWidget(card);
     outer->addWidget(contentScroll);
 
@@ -185,6 +190,7 @@ AppLauncherPopover::AppLauncherPopover(AppDockModel *dockModel, QWidget *parent)
     m_clearBtn->setIcon(FloatingIcons::make(FloatingIcons::Close, QColor("#cbd5e1"), 12));
     m_clearBtn->setToolButtonStyle(Qt::ToolButtonIconOnly);
     m_clearBtn->setAccessibleName(UiLanguage::text("清空搜索"));
+    m_clearBtn->setMinimumSize(28, 28);
     AdaptiveUi::fitButton(m_clearBtn);
     m_clearBtn->setCursor(Qt::PointingHandCursor);
     m_clearBtn->hide();
@@ -197,6 +203,7 @@ AppLauncherPopover::AppLauncherPopover(AppDockModel *dockModel, QWidget *parent)
     closeBtn->setIcon(FloatingIcons::make(FloatingIcons::Close, QColor("#cbd5e1"), 14));
     closeBtn->setToolButtonStyle(Qt::ToolButtonIconOnly);
     closeBtn->setAccessibleName(UiLanguage::text("关闭应用启动器"));
+    closeBtn->setMinimumSize(28, 28);
     AdaptiveUi::fitButton(closeBtn);
     closeBtn->setCursor(Qt::PointingHandCursor);
     connect(closeBtn, &QToolButton::clicked, this, &QWidget::hide);
@@ -219,9 +226,10 @@ AppLauncherPopover::AppLauncherPopover(AppDockModel *dockModel, QWidget *parent)
     m_gridScroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
     m_gridScroll->setStyleSheet(QStringLiteral(
         "QScrollArea { background: transparent; border: none; }"
-        "QScrollBar:vertical { width: 6px; background: transparent; margin: 2px 0; }"
-        "QScrollBar::handle:vertical { background: rgba(255,255,255,46); border-radius: 3px; min-height: 28px; }"
-        "QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical { height: 0; }"));
+        "QScrollBar:vertical { width: 5px; background: transparent; margin: 2px 0; }"
+        "QScrollBar::handle:vertical { background: rgba(255,255,255,46); border-radius: 2px; min-height: 28px; }"
+        "QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical { height: 0; }"
+        "QScrollBar::add-page:vertical, QScrollBar::sub-page:vertical { background: transparent; }"));
 
     auto *gridContainer = new QWidget(m_gridScroll);
     gridContainer->setStyleSheet(QStringLiteral("background: transparent;"));

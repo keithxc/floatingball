@@ -55,6 +55,7 @@ AdaptiveOverflowBar::AdaptiveOverflowBar(QWidget *parent, const QString &moreAct
     d->menu = new QMenu(d->more);
     d->more->setMenu(d->menu);
     d->more->setPopupMode(QToolButton::InstantPopup);
+    d->more->setMinimumSize(20, 26);
     fitButton(d->more);
     d->more->hide();
     setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);

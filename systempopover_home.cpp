@@ -39,7 +39,14 @@ public:
         // The page can always scroll vertically.
         return QSize(0, result.height());
     }
-    QSize sizeHint() const override { return QSize(440, heightForWidth(440)); }
+    QSize sizeHint() const override
+    {
+        if (count() != 2) return QSize(360, 0);
+        const int natural = itemAt(0)->sizeHint().expandedTo(itemAt(0)->minimumSize()).width()
+            + spacing() + itemAt(1)->sizeHint().expandedTo(itemAt(1)->minimumSize()).width();
+        const int w = qMax(340, natural);
+        return QSize(w, heightForWidth(w));
+    }
     bool hasHeightForWidth() const override { return true; }
     int heightForWidth(int width) const override { return arrange(QRect(0, 0, width, 0), false); }
     void setGeometry(const QRect &rect) override { QLayout::setGeometry(rect); arrange(rect, true); }
@@ -53,24 +60,34 @@ private:
         const int leftNeed = qMax(1, itemAt(0)->sizeHint().expandedTo(itemAt(0)->minimumSize()).width());
         const int rightNeed = qMax(1, itemAt(1)->sizeHint().expandedTo(itemAt(1)->minimumSize()).width());
         const bool split = width >= leftNeed + spacing() + rightNeed;
+        auto itemHeight = [](QLayoutItem *item, int w) {
+            return qMax(item->minimumSize().height(), item->hasHeightForWidth()
+                ? item->heightForWidth(w) : item->sizeHint().height());
+        };
+        if (split) {
+            const int leftWidth = qBound(leftNeed, (width - spacing()) * 3 / 5, width - spacing() - rightNeed);
+            const int rightWidth = width - spacing() - leftWidth;
+            const int tallest = qMax(itemHeight(itemAt(0), leftWidth), itemHeight(itemAt(1), rightWidth));
+            if (apply) {
+                const QRect parentRect(rect.x(), rect.y(), width, tallest);
+                const Qt::LayoutDirection dir = parentWidget() ? parentWidget()->layoutDirection() : Qt::LeftToRight;
+                itemAt(0)->setGeometry(QStyle::visualRect(dir, parentRect, QRect(rect.x(), rect.y(), leftWidth, tallest)));
+                itemAt(1)->setGeometry(QStyle::visualRect(dir, parentRect, QRect(rect.x() + leftWidth + spacing(), rect.y(), rightWidth, tallest)));
+            }
+            return tallest;
+        }
         int y = 0;
-        int tallest = 0;
-        const int leftWidth = split
-            ? qBound(leftNeed, (width - spacing()) * 3 / 5, width - spacing() - rightNeed) : width;
         for (int i = 0; i < count(); ++i) {
             auto *item = itemAt(i);
-            const int w = split && i == 1 ? width - spacing() - leftWidth : leftWidth;
-            const int h = qMax(item->minimumSize().height(), item->hasHeightForWidth()
-                ? item->heightForWidth(w) : item->sizeHint().height());
+            const int h = itemHeight(item, width);
             if (apply) {
-                const QRect logical(rect.x() + (split && i ? leftWidth + spacing() : 0), rect.y() + y, w, h);
+                const QRect logical(rect.x(), rect.y() + y, width, h);
                 item->setGeometry(QStyle::visualRect(parentWidget() ? parentWidget()->layoutDirection()
                     : Qt::LeftToRight, QRect(rect.x(), rect.y(), width, h), logical));
             }
-            tallest = qMax(tallest, h);
-            if (!split) y += h + spacing();
+            y += h + spacing();
         }
-        return split ? tallest : y - spacing();
+        return qMax(0, y - spacing());
     }
     QList<QLayoutItem *> m_items;
 };

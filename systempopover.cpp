@@ -16,6 +16,7 @@
 #include <QPointer>
 #include <QPushButton>
 #include <QScreen>
+#include <QScrollArea>
 #include <QStackedWidget>
 #include <QTimer>
 #include <QToolButton>
@@ -31,7 +32,7 @@ SystemPopover::SystemPopover(SystemStatusMonitor *monitor, QWidget *parent)
     setWindowFlags(Qt::Tool | Qt::FramelessWindowHint | Qt::WindowStaysOnTopHint);
     setAttribute(Qt::WA_MacAlwaysShowToolWindow);
     setAttribute(Qt::WA_TranslucentBackground);
-    resize(360, 396);
+    resize(396, 360);
     setMinimumSize(0, 0);
     setProperty("panelBlurInset", 10);
     setProperty("panelBlurRadius", 24);
@@ -132,7 +133,14 @@ void SystemPopover::positionNear(const QPoint &anchorGlobal)
     setProperty("floatingballAssignedScreen", QVariant::fromValue(screen));
     const QRect b = screen->availableGeometry();
     const int margin = 12;
-    resize(qMin(qMax(360, width()), qMax(1, b.width() - 2 * margin)),
+    int naturalW = 396;
+    if (m_stack && m_stack->count() > PageHome) {
+        if (auto *scroll = qobject_cast<QScrollArea *>(m_stack->widget(PageHome))) {
+            if (QWidget *page = scroll->widget())
+                naturalW = qMax(naturalW, qMin(460, page->sizeHint().width() + 40));
+        }
+    }
+    resize(qMin(qMax(naturalW, width()), qMax(1, b.width() - 2 * margin)),
            qMin(height(), qMax(1, b.height() - 2 * margin)));
     updatePopoverHeight();
     const int h = height();
@@ -197,8 +205,30 @@ void SystemPopover::updatePopoverHeight()
     if (!FloatingWindow::isValidScreen(scr)) scr = screen();
     const int available = FloatingWindow::isValidScreen(scr)
         ? qMax(1, scr->availableGeometry().height() - 24) : 600;
-    const int preferred = m_currentPage == PageHome ? 440 : 500;
-    const int targetH = qMin(available, qMax(preferred, fontMetrics().height() * 22));
+    int preferred = m_currentPage == PageHome ? 340 : 500;
+    if (m_currentPage == PageHome && m_stack && m_stack->currentWidget()) {
+        if (auto *scroll = qobject_cast<QScrollArea *>(m_stack->currentWidget())) {
+            if (QWidget *page = scroll->widget()) {
+                if (QLayout *l = page->layout()) l->activate();
+                const int contentW = qMax(1, width() - 36);
+                const int contentH = page->hasHeightForWidth()
+                    ? page->heightForWidth(contentW) : page->sizeHint().height();
+                int chromeH = 44; // outer(20) + card top/bottom(22) + rounding(2)
+                if (auto *card = findChild<QWidget *>(QStringLiteral("ccCard"), Qt::FindDirectChildrenOnly)) {
+                    if (auto *cardLayout = card->layout()) {
+                        for (int i = 0; i < cardLayout->count(); ++i) {
+                            QWidget *w = cardLayout->itemAt(i)->widget();
+                            if (!w || w == m_stack || w->isHidden()) continue;
+                            chromeH += qMax(w->minimumSizeHint().height(), w->sizeHint().height()) + cardLayout->spacing();
+                        }
+                    }
+                }
+                preferred = qMax(300, contentH + chromeH);
+            }
+        }
+    }
+    const int targetH = qMin(available, m_currentPage == PageHome
+        ? preferred : qMax(preferred, fontMetrics().height() * 22));
     resize(width(), targetH);
     if (m_statusBanner && m_statusBanner->isVisible()) positionStatusBanner();
     if (isVisible()) {

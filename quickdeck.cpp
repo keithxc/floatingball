@@ -69,7 +69,12 @@ QuickDeck::QuickDeck(QWidget *parent) : QWidget(parent)
     contentScroll->viewport()->setAutoFillBackground(false);
     contentScroll->setFrameShape(QFrame::NoFrame);
     contentScroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
-    contentScroll->setStyleSheet(QStringLiteral("QScrollArea { background:transparent; border:none; }"));
+    contentScroll->setStyleSheet(QStringLiteral(
+        "QScrollArea { background:transparent; border:none; }"
+        "QScrollBar:vertical { width:5px; background:transparent; margin:2px 0; }"
+        "QScrollBar::handle:vertical { background:rgba(255,255,255,46); border-radius:2px; min-height:24px; }"
+        "QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical { height:0; }"
+        "QScrollBar::add-page:vertical, QScrollBar::sub-page:vertical { background:transparent; }"));
     contentScroll->setWidget(card);
     outer->addWidget(contentScroll);
 
@@ -83,11 +88,12 @@ QuickDeck::QuickDeck(QWidget *parent) : QWidget(parent)
         "              border-radius:14px; padding:6px 4px; font-weight:500; }"
         "QToolButton:hover { background:rgba(255,255,255,22); border:1px solid rgba(255,255,255,36); }"
         "QToolButton:pressed { background:rgba(255,255,255,32); }"
+        "QToolButton::menu-indicator { image:none; width:0px; }"
         "QToolButton#dangerTile { background:rgba(244,63,94,24); border:1px solid rgba(251,113,133,65); color:#ffdce2; }"
         "QToolButton#dangerTile:hover { background:rgba(244,63,94,46); }"
         "QToolButton#deckMuteBtn[muted=\"true\"] { background:rgba(244,63,94,38); border:1px solid rgba(251,113,133,95); }"
-        "QToolButton#deckClose { background:rgba(255,255,255,10); border:1px solid rgba(255,255,255,20); border-radius:15px; }"
-        "QToolButton#deckClose:hover { background:rgba(255,255,255,22); }"
+        "QToolButton#deckClose, QToolButton#deckKeyboard { background:rgba(255,255,255,10); border:1px solid rgba(255,255,255,20); border-radius:15px; padding:0px; }"
+        "QToolButton#deckClose:hover, QToolButton#deckKeyboard:hover { background:rgba(255,255,255,22); }"
         "QSlider::groove:horizontal { height:8px; background:rgba(255,255,255,16); border-radius:4px; }"
         "QSlider::sub-page:horizontal { background:rgba(124,200,255,195); border-radius:4px; }"
         "QSlider[muted=\"true\"]::sub-page:horizontal { background:rgba(148,163,184,95); border-radius:4px; }"
@@ -119,6 +125,7 @@ QuickDeck::QuickDeck(QWidget *parent) : QWidget(parent)
     closeBtn->setAccessibleName(UiLanguage::text("关闭触控甲板"));
     closeBtn->setIcon(FloatingIcons::make(FloatingIcons::Close, QColor("#dce3ed"), 18));
     closeBtn->setToolButtonStyle(Qt::ToolButtonIconOnly);
+    closeBtn->setMinimumSize(30, 30);
     AdaptiveUi::fitButton(closeBtn);
     closeBtn->setCursor(Qt::PointingHandCursor);
     connect(closeBtn, &QToolButton::clicked, this, &QWidget::hide);
@@ -128,7 +135,9 @@ QuickDeck::QuickDeck(QWidget *parent) : QWidget(parent)
     keyboardBtn->setToolTip(keyboardBtn->accessibleName());
     keyboardBtn->setIcon(FloatingIcons::make(FloatingIcons::Keyboard, QColor("#dce3ed"), 18));
     keyboardBtn->setToolButtonStyle(Qt::ToolButtonIconOnly);
+    keyboardBtn->setMinimumSize(30, 30);
     AdaptiveUi::fitButton(keyboardBtn);
+    keyboardBtn->setCursor(Qt::PointingHandCursor);
     connect(keyboardBtn, &QToolButton::clicked, this, [this] { PanelKeyboard::begin(this); });
     hRow->addWidget(keyboardBtn);
     hRow->addWidget(closeBtn);
@@ -310,8 +319,11 @@ void QuickDeck::reveal(const QPoint &anchor, bool toggle, ForegroundAction::Targ
     m_closeWindow->setToolTip(m_target.canClose() ? UiLanguage::text("关闭打开甲板前的目标窗口")
                                                   : UiLanguage::text("无法确认目标窗口"));
     m_paste->setEnabled(m_target.canPaste());
-    m_paste->setText(m_target.canPaste() ? UiLanguage::text("粘贴") : UiLanguage::text("请手动粘贴"));
+    m_paste->setText(UiLanguage::text("粘贴"));
     m_paste->setAccessibleName(m_paste->text());
+    const QString pasteHint = m_target.canPaste() ? QString() : UiLanguage::text("请手动粘贴");
+    m_paste->setToolTip(pasteHint);
+    m_paste->setAccessibleDescription(pasteHint);
     m_anchor = anchor;
     // Injected backends may complete synchronously and signal receivers may
     // delete the deck. Check the guard between both syncs and before layout.
