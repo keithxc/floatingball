@@ -92,8 +92,10 @@ int LayoutButton::heightForWidth(int width) const
 SmoothCircleButton::SmoothCircleButton(QWidget *parent) : QToolButton(parent)
 {
     setAttribute(Qt::WA_Hover, true);
+    setAttribute(Qt::WA_MacShowFocusRect, false);
     setAutoFillBackground(false);
-    setStyleSheet(QStringLiteral("QToolButton { background:transparent; border:none; }"));
+    setProperty("panelKeyboardFocusStyle", true);
+    setStyleSheet(QStringLiteral("QToolButton { background:transparent; border:none; outline:none; }"));
 }
 
 void SmoothCircleButton::setCircleColors(const QColor &bg, const QColor &border,
@@ -184,7 +186,9 @@ void SmoothCircleButton::paintEvent(QPaintEvent *)
 SmoothPillButton::SmoothPillButton(QWidget *parent) : QToolButton(parent)
 {
     setAttribute(Qt::WA_Hover, true);
+    setAttribute(Qt::WA_MacShowFocusRect, false);
     setAutoFillBackground(false);
+    setProperty("panelKeyboardFocusStyle", true);
 }
 
 void SmoothPillButton::setVectorIcon(FloatingIcons::Icon icon, const QColor &ink, int px)

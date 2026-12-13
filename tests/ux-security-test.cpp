@@ -178,7 +178,7 @@ class UxSecurityTest {
         check(FloatingIcons::make(FloatingIcons::Orb, Qt::white, 0).isNull(), "zero icon size rejected");
         check(FloatingIcons::make(FloatingIcons::Orb, Qt::white, std::numeric_limits<int>::max()).isNull(),
               "oversized icon rejected before multiplication");
-        for (int icon = FloatingIcons::Orb; icon <= FloatingIcons::Refresh; ++icon)
+        for (int icon = FloatingIcons::Orb; icon <= FloatingIcons::Gamepad; ++icon)
             check(!FloatingIcons::make(static_cast<FloatingIcons::Icon>(icon), Qt::white, 24).isNull(),
                   "split renderer preserves supported icons");
         CapsuleSlider slider(FloatingIcons::Volume, Qt::blue, Qt::gray);

@@ -11,6 +11,7 @@
 
 namespace AdaptiveUi { class AdaptiveFlowLayout; }
 class QLabel;
+class QLayout;
 class QLineEdit;
 class QScrollArea;
 class QTimer;
@@ -69,7 +70,7 @@ private:
     QToolButton *m_clearBtn = nullptr;
     AdaptiveUi::AdaptiveFlowLayout *m_catLayout = nullptr;
     QScrollArea *m_gridScroll = nullptr;
-    AdaptiveUi::AdaptiveFlowLayout *m_gridLayout = nullptr;
+    QLayout *m_gridLayout = nullptr;
     QLabel *m_footerLbl = nullptr;
 
     QString m_activeCategory = QStringLiteral("all");

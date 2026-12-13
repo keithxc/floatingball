@@ -64,6 +64,17 @@ static QStringList desktopLocaleKeys()
     return keys;
 }
 
+static QStringList currentDesktopEnvs()
+{
+    const QString raw = qEnvironmentVariable("XDG_CURRENT_DESKTOP");
+    QStringList out;
+    for (const QString &part : raw.split(QLatin1Char(':'), Qt::SkipEmptyParts)) {
+        const QString clean = part.trimmed().toLower();
+        if (!clean.isEmpty() && !out.contains(clean)) out.append(clean);
+    }
+    return out;
+}
+
 bool parseDesktopFile(const QString &path, DesktopFileInfo *out, bool *explicitlyHiddenOut)
 {
     if (explicitlyHiddenOut) *explicitlyHiddenOut = false;
@@ -92,6 +103,8 @@ bool parseDesktopFile(const QString &path, DesktopFileInfo *out, bool *explicitl
     QString workingDir;
     QString icon;
     QString wmClass;
+    QString onlyShowIn;
+    QString notShowIn;
 
     while (!f.atEnd()) {
         const QByteArray raw = f.readLine(maxLine + 2);
@@ -111,6 +124,8 @@ bool parseDesktopFile(const QString &path, DesktopFileInfo *out, bool *explicitl
         if (key == QLatin1String("Type")) type = val;
         else if (key == QLatin1String("NoDisplay")) noDisplay = (val == QLatin1String("true"));
         else if (key == QLatin1String("Hidden")) hidden = (val == QLatin1String("true"));
+        else if (key == QLatin1String("OnlyShowIn")) onlyShowIn = val;
+        else if (key == QLatin1String("NotShowIn")) notShowIn = val;
         else if (key == QLatin1String("Name") || key.startsWith(QLatin1String("Name[")) ||
                  key == QLatin1String("GenericName") || key.startsWith(QLatin1String("GenericName[")) ||
                  key == QLatin1String("Keywords") || key.startsWith(QLatin1String("Keywords[")))
@@ -125,6 +140,23 @@ bool parseDesktopFile(const QString &path, DesktopFileInfo *out, bool *explicitl
     if (noDisplay || hidden) {
         if (explicitlyHiddenOut) *explicitlyHiddenOut = true;
         return false;
+    }
+    const QStringList desktops = currentDesktopEnvs();
+    if (!desktops.isEmpty() && (!onlyShowIn.isEmpty() || !notShowIn.isEmpty())) {
+        auto matchesDesktop = [&](const QString &listRaw) {
+            for (const QString &item : listRaw.split(QLatin1Char(';'), Qt::SkipEmptyParts)) {
+                if (desktops.contains(item.trimmed().toLower())) return true;
+            }
+            return false;
+        };
+        if (!notShowIn.isEmpty() && matchesDesktop(notShowIn)) {
+            if (explicitlyHiddenOut) *explicitlyHiddenOut = true;
+            return false;
+        }
+        if (!onlyShowIn.isEmpty() && !matchesDesktop(onlyShowIn)) {
+            if (explicitlyHiddenOut) *explicitlyHiddenOut = true;
+            return false;
+        }
     }
     if (type != QLatin1String("Application") || exec.isEmpty())
         return false;
@@ -203,6 +235,7 @@ static QString linuxDesktopCatalogFingerprint(bool *complete)
     *complete = true;
     QCryptographicHash hash(QCryptographicHash::Blake2b_256);
     hash.addData(desktopMessageLocale().toUtf8());
+    hash.addData(qEnvironmentVariable("XDG_CURRENT_DESKTOP").toUtf8());
     QElapsedTimer deadline;
     deadline.start();
     int visited = 0;

@@ -66,7 +66,13 @@ enum Icon {
     ChevronLeft,
     Hotspot,
     Cellular,
-    Refresh
+    Refresh,
+    Star,
+    Code,
+    Film,
+    Briefcase,
+    Wrench,
+    Gamepad
 };
 
 } // namespace FloatingIcons

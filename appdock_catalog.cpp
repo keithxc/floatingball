@@ -271,9 +271,9 @@ QList<DockAppEntry> AppDockModel::installedApps(int maxCount) const
     return AppDockMac::installedApps(maxCount);
 #else
     QList<DockAppEntry> list;
+    QHash<QString, int> seenNameExec;
     const QList<DesktopFileInfo> &all = cachedLinuxDesktopCatalog(true);
     for (const DesktopFileInfo &info : all) {
-        if (list.size() >= maxCount) break;
         DockAppEntry e;
         e.id = info.id;
         e.name = info.name;
@@ -283,6 +283,18 @@ QList<DockAppEntry> AppDockModel::installedApps(int maxCount) const
         e.launchTarget = info.desktopPath;
         e.icon = resolveLinuxIcon(info.iconName);
         e.pinned = isPinned(info.desktopPath);
+
+        // Collapse duplicate .desktop aliases pointing at the exact same app & Exec
+        // (e.g. md.obsidian.Obsidian.desktop alongside obsidian.desktop), preserving pinned state.
+        const QString dupKey = info.name.trimmed().toLower() + QLatin1Char('\0') + info.execCmd.trimmed().toLower();
+        const auto existing = seenNameExec.constFind(dupKey);
+        if (existing != seenNameExec.cend()) {
+            const int idx = existing.value();
+            if (e.pinned && !list[idx].pinned) list[idx] = e;
+            continue;
+        }
+        if (list.size() >= maxCount) break;
+        seenNameExec.insert(dupKey, list.size());
         list.append(e);
     }
     return list;

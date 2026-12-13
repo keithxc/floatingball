@@ -277,7 +277,7 @@ void SystemPopover::initializeLayout()
         "QMenu { background:rgba(24,30,42,248); color:#e2e8f0; border:1px solid rgba(255,255,255,30); padding:4px; }"
         "QMenu::item { padding:6px 12px; }"
         "QMenu::item:selected { background:rgba(56,152,255,125); }"
-        "QToolButton#powerPill { background:transparent; color:#e2e8f0; border:none; padding:0 10px; font-weight:600; }"
+        "QToolButton#powerPill { background:transparent; color:#e2e8f0; border:none; outline:none; padding:0 10px; font-weight:600; }"
         "QToolButton#hdrIconBtn { background:rgba(255,255,255,11); color:#e2e8f0; border:1px solid rgba(255,255,255,22); border-radius:15px; }"
         "QToolButton#hdrIconBtn:hover { background:rgba(255,255,255,24); border:1px solid rgba(255,255,255,46); }"
         "QToolButton#hdrIconBtn[unread=\"true\"] { background:rgba(255,77,109,46); color:#ffe4e6; border:1px solid rgba(255,107,138,150); }"

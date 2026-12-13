@@ -8,6 +8,7 @@
 #include <QComboBox>
 #include <QEvent>
 #include <QDynamicPropertyChangeEvent>
+#include <QFocusFrame>
 #include <QGroupBox>
 #include <QHash>
 #include <QKeyEvent>
@@ -246,6 +247,15 @@ protected:
     {
         auto *w = qobject_cast<QWidget *>(watched);
         if (!panel || !w || w->window() != panel) return false;
+        // Floating Liquid Glass panels paint shape-matched rounded/circular focus rings directly;
+        // suppress external OS rectangular QFocusFrame overlays (e.g. KDE Breeze / macOS).
+        if (auto *ff = qobject_cast<QFocusFrame *>(w)) {
+            if (event->type() == QEvent::Show || event->type() == QEvent::Paint
+                || event->type() == QEvent::Resize || event->type() == QEvent::Move) {
+                ff->hide();
+                return true;
+            }
+        }
         const QPointer<QWidget> live(w);
         const QPointer<Controller> self(this);
         if (watched == panel && event->type() == QEvent::WindowActivate && keyboard && requestedFocus)

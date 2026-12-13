@@ -225,6 +225,39 @@ void runDrillDownSuite(QApplication &app, FloatingBall &ball, const QRect &bound
             check(!ball.appLauncher()->visibleAppIds().contains(QStringLiteral("gamma-app")),
                   "AppLauncher removes uninstalled app automatically");
 
+            // Duplicate Name+Exec aliases collapse into one entry, and NotShowIn=KDE hides on KDE
+            {
+                const QByteArray prevDesktop = qgetenv("XDG_CURRENT_DESKTOP");
+                qputenv("XDG_CURRENT_DESKTOP", "KDE");
+                auto writeRaw = [](const QString &path, const QByteArray &content) {
+                    QFile f(path);
+                    if (f.open(QIODevice::WriteOnly | QIODevice::Truncate)) f.write(content);
+                };
+                writeRaw(localDir + QStringLiteral("/md.obsidian.Obsidian.desktop"),
+                         "[Desktop Entry]\nType=Application\nName=Obsidian\nExec=obsidian %u\n");
+                writeRaw(localDir + QStringLiteral("/obsidian.desktop"),
+                         "[Desktop Entry]\nType=Application\nName=Obsidian\nExec=obsidian %u\n");
+                writeRaw(localDir + QStringLiteral("/kdesystemsettings.desktop"),
+                         "[Desktop Entry]\nType=Application\nName=KDE System Settings\nExec=systemsettings\nNotShowIn=KDE;\n");
+                writeRaw(localDir + QStringLiteral("/systemsettings.desktop"),
+                         "[Desktop Entry]\nType=Application\nName=System Settings\nExec=systemsettings\nOnlyShowIn=KDE;\n");
+                check(ball.dockModel()->refreshInstalledCatalog(true),
+                      "AppDockModel refreshes catalog after adding alias and NotShowIn entries");
+                app.processEvents();
+                const QStringList ids = ball.appLauncher()->visibleAppIds();
+                int obsidianCount = 0;
+                for (const QString &id : ids) {
+                    if (id.contains(QStringLiteral("obsidian"), Qt::CaseInsensitive)) ++obsidianCount;
+                }
+                check(obsidianCount == 1,
+                      "AppLauncher collapses duplicate Name+Exec desktop aliases (e.g. Obsidian) to one tile");
+                check(ids.contains(QStringLiteral("systemsettings"))
+                          && !ids.contains(QStringLiteral("kdesystemsettings")),
+                      "AppLauncher honors XDG OnlyShowIn/NotShowIn (hides kdesystemsettings under KDE)");
+                if (prevDesktop.isNull()) qunsetenv("XDG_CURRENT_DESKTOP");
+                else qputenv("XDG_CURRENT_DESKTOP", prevDesktop);
+            }
+
             ball.appLauncher()->hide();
             ball.appLauncher()->setAutoDismissEnabled(true);
             ball.dockModel()->clearDesktopSearchDirsForTest();

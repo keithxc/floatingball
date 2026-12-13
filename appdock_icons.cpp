@@ -138,6 +138,7 @@ QIcon resolveLinuxIconOrNull(const QString &iconName)
             QDir::homePath() + QStringLiteral("/.local/share/icons"),
             QDir::homePath() + QStringLiteral("/.local/share/flatpak/exports/share/icons"),
             QStringLiteral("/var/lib/flatpak/exports/share/icons"),
+            QDir::homePath() + QStringLiteral("/.nix-profile/share/icons"),
             QStringLiteral("/etc/profiles/per-user/") + user + QStringLiteral("/share/icons"),
             QStringLiteral("/run/current-system/sw/share/icons"),
             QStringLiteral("/run/current-system/sw/share/pixmaps"),
@@ -171,7 +172,7 @@ QIcon resolveLinuxIconOrNull(const QString &iconName)
             QStringLiteral("/breeze/places/48"),
             QStringLiteral("/Adwaita/scalable/apps")
         };
-        static const QStringList exts{QStringLiteral(".svg"), QStringLiteral(".png"), QStringLiteral(".xpm")};
+        static const QStringList exts{QStringLiteral(".svg"), QStringLiteral(".svgz"), QStringLiteral(".png"), QStringLiteral(".xpm")};
         for (const QString &root : roots) {
             if (!QDir(root).exists()) continue;
             for (const QString &sub : subpaths) {
@@ -204,7 +205,7 @@ QIcon resolveLinuxIcon(const QString &iconName)
 {
     QIcon found = resolveLinuxIconOrNull(iconName);
     if (!found.isNull()) return found;
-    return FloatingIcons::make(FloatingIcons::Orb, QColor("#dce8f8"), 32);
+    return FloatingIcons::make(FloatingIcons::Overview, QColor("#cbd5e1"), 32);
 }
 #endif
 

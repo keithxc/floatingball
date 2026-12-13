@@ -1,3 +1,4 @@
+#include "applauncher.h"
 #include "floatingball.h"
 #include "orbfacestudio.h"
 #include "statusorbrenderer.h"
@@ -295,6 +296,13 @@ int main(int argc, char **argv)
         check(orbSettingsSignalCount == 1 && !ball.systemPopover()->isVisible(),
               "clicking Control Center orb settings button hides popover and emits orbSettingsRequested");
         QObject::connect(ball.systemPopover(), &SystemPopover::orbSettingsRequested, &ball, &FloatingBall::showSettings);
+
+        ball.executeAction(QStringLiteral("launcher"));
+        app.processEvents();
+        if (ball.appLauncher() && ball.appLauncher()->isVisible()) {
+            ball.appLauncher()->grab().save(outDir + QStringLiteral("/app-launcher-preview.png"));
+            ball.appLauncher()->hide();
+        }
 
         check(ball.findChildren<QSystemTrayIcon *>().isEmpty(),
               "FloatingBall does not create a system tray icon");
