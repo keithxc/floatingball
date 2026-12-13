@@ -1,4 +1,5 @@
 #include "systempopover.h"
+#include "systempopover_ui.h"
 #include "panelkeyboard.h"
 #include "uilanguage.h"
 #include "adaptive_ui.h"
@@ -180,6 +181,7 @@ void SystemPopover::hideEvent(QHideEvent *event)
     removeOutsideDismissMonitor();
     if (m_netStatsTimer) m_netStatsTimer->stop();
     m_hasLastStats = false;
+    if (m_statusBanner && m_statusBanner->isVisible()) m_statusBanner->hide();
     if (m_hsPassRevealed) {
         m_hsPassRevealed = false;
         rebuildHotspotView();
@@ -190,7 +192,6 @@ void SystemPopover::hideEvent(QHideEvent *event)
 void SystemPopover::resizeEvent(QResizeEvent *event)
 {
     QWidget::resizeEvent(event);
-    if (m_statusBanner && m_statusBanner->isVisible()) positionStatusBanner();
 }
 
 void SystemPopover::paintEvent(QPaintEvent *)
@@ -207,12 +208,12 @@ void SystemPopover::updatePopoverHeight()
     if (!FloatingWindow::isValidScreen(scr)) scr = screen();
     const int available = FloatingWindow::isValidScreen(scr)
         ? qMax(1, scr->availableGeometry().height() - 24) : 600;
+    const int contentW = qMax(1, width() - 38);
     int preferred = m_currentPage == PageHome ? 340 : 500;
     if (m_currentPage == PageHome && m_stack && m_stack->currentWidget()) {
         if (auto *scroll = qobject_cast<QScrollArea *>(m_stack->currentWidget())) {
             if (QWidget *page = scroll->widget()) {
                 if (QLayout *l = page->layout()) l->activate();
-                const int contentW = qMax(1, width() - 38);
                 const int contentH = page->hasHeightForWidth()
                     ? page->heightForWidth(contentW) : page->sizeHint().height();
                 int chromeH = 42; // outer(20) + card top/bottom(20) + rounding(2)
@@ -221,9 +222,9 @@ void SystemPopover::updatePopoverHeight()
                         for (int i = 0; i < cardLayout->count(); ++i) {
                             QWidget *w = cardLayout->itemAt(i)->widget();
                             if (!w || w == m_stack || w->isHidden()) continue;
-                            const int wh = w->hasHeightForWidth()
+                            const int wh = qMax(w->minimumHeight(), w->hasHeightForWidth()
                                 ? w->heightForWidth(contentW)
-                                : qMax(w->minimumSizeHint().height(), w->sizeHint().height());
+                                : qMax(w->minimumSizeHint().height(), w->sizeHint().height()));
                             chromeH += wh + cardLayout->spacing();
                         }
                     }
@@ -232,10 +233,16 @@ void SystemPopover::updatePopoverHeight()
             }
         }
     }
+    int subpageBannerExtra = 0;
+    if (m_currentPage != PageHome && m_statusBanner && !m_statusBanner->isHidden()) {
+        const int bh = qMax(m_statusBanner->minimumHeight(), m_statusBanner->hasHeightForWidth()
+            ? m_statusBanner->heightForWidth(contentW)
+            : qMax(m_statusBanner->minimumSizeHint().height(), m_statusBanner->sizeHint().height()));
+        subpageBannerExtra = bh + 8;
+    }
     const int targetH = qMin(available, m_currentPage == PageHome
-        ? preferred : qMax(preferred, fontMetrics().height() * 22));
+        ? preferred : qMax(preferred, fontMetrics().height() * 22) + subpageBannerExtra);
     resize(width(), targetH);
-    if (m_statusBanner && m_statusBanner->isVisible()) positionStatusBanner();
     if (isVisible()) {
         QScreen *scr = QGuiApplication::screenAt(geometry().center());
         if (!FloatingWindow::isValidScreen(scr)) scr = screen();
@@ -250,38 +257,41 @@ void SystemPopover::updatePopoverHeight()
 
 void SystemPopover::positionStatusBanner()
 {
-    if (!m_statusBanner) return;
-    const int w = qMax(1, width() - 40);
-    const int h = qMax(26, m_statusBanner->heightForWidth(w));
-    m_statusBanner->setGeometry((width() - w) / 2, qMax(0, height() - h - 18), w, h);
-    m_statusBanner->raise();
+    // Managed by ccCard's bottom QVBoxLayout slot so the popover extends downward without covering content.
 }
 
 void SystemPopover::showStatusBanner(const QString &msg, bool isError)
 {
     if (!m_statusBanner) return;
     if (msg.trimmed().isEmpty()) {
-        m_statusBanner->hide();
+        if (m_statusBanner->isVisible()) {
+            m_statusBanner->hide();
+            updatePopoverHeight();
+        }
         return;
     }
     const quint64 seq = ++m_statusBannerSeq;
-    m_statusBanner->setStyleSheet(isError
-        ? QStringLiteral("QLabel#floatingStatusPill { background:rgba(44,16,24,242); color:#fda4af;"
-                         " border:1px solid rgba(251,113,133,130); border-radius:13px;"
-                         " padding:4px 12px; font-weight:600; }")
-        : QStringLiteral("QLabel#floatingStatusPill { background:rgba(16,20,28,240); color:#93d5ff;"
-                         " border:1px solid rgba(124,200,255,105); border-radius:13px;"
-                         " padding:4px 12px; font-weight:600; }"));
+    if (auto *pill = dynamic_cast<SystemPopoverUi::SmoothStatusPill *>(m_statusBanner)) {
+        pill->setErrorTone(isError);
+    } else {
+        m_statusBanner->setStyleSheet(isError
+            ? QStringLiteral("QLabel#floatingStatusPill { background:rgba(44,16,24,242); color:#fda4af;"
+                             " border:1px solid rgba(251,113,133,130); border-radius:13px;"
+                             " padding:5px 14px; font-weight:600; }")
+            : QStringLiteral("QLabel#floatingStatusPill { background:rgba(16,20,28,240); color:#93d5ff;"
+                             " border:1px solid rgba(124,200,255,105); border-radius:13px;"
+                             " padding:5px 14px; font-weight:600; }"));
+    }
     m_statusBanner->setTextFormat(Qt::PlainText);
     m_statusBanner->setText(msg.simplified());
     m_statusBanner->ensurePolished();
-    positionStatusBanner();
     m_statusBanner->show();
-    m_statusBanner->raise();
+    updatePopoverHeight();
     QPointer<SystemPopover> self(this);
     QTimer::singleShot(2200, this, [self, seq] {
         if (self && self->m_statusBanner && self->m_statusBannerSeq == seq) {
             self->m_statusBanner->hide();
+            self->updatePopoverHeight();
         }
     });
 }

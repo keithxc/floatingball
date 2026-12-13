@@ -277,12 +277,7 @@ void SystemPopover::initializeLayout()
         "QMenu { background:rgba(24,30,42,248); color:#e2e8f0; border:1px solid rgba(255,255,255,30); padding:4px; }"
         "QMenu::item { padding:6px 12px; }"
         "QMenu::item:selected { background:rgba(56,152,255,125); }"
-        "QToolButton#powerPill { background:rgba(255,255,255,11); color:#e2e8f0; border:1px solid rgba(255,255,255,24);"
-        "                        border-radius:15px; padding:0 9px; font-weight:600; }"
-        "QToolButton#powerPill:hover { background:rgba(255,255,255,22); }"
-        "QToolButton#powerPill[accent=\"green\"] { background:rgba(110,219,160,24); border:1px solid rgba(110,219,160,92); color:#d1fae5; }"
-        "QToolButton#powerPill[accent=\"blue\"]  { background:rgba(124,200,255,24); border:1px solid rgba(124,200,255,92); color:#dbeafe; }"
-        "QToolButton#powerPill[accent=\"rose\"]  { background:rgba(255,82,114,28);  border:1px solid rgba(255,107,138,105); color:#ffe4e6; }"
+        "QToolButton#powerPill { background:transparent; color:#e2e8f0; border:none; padding:0 10px; font-weight:600; }"
         "QToolButton#hdrIconBtn { background:rgba(255,255,255,11); color:#e2e8f0; border:1px solid rgba(255,255,255,22); border-radius:15px; }"
         "QToolButton#hdrIconBtn:hover { background:rgba(255,255,255,24); border:1px solid rgba(255,255,255,46); }"
         "QToolButton#hdrIconBtn[unread=\"true\"] { background:rgba(255,77,109,46); color:#ffe4e6; border:1px solid rgba(255,107,138,150); }"
@@ -301,9 +296,7 @@ void SystemPopover::initializeLayout()
         "QPushButton#notifCardBtn[unread=\"true\"]:hover { background:rgba(255,77,109,38); }"
         "QToolButton#notifDismissBtn { background:rgba(255,255,255,10); color:#cbd5e1; border:1px solid rgba(255,255,255,18); border-radius:12px; }"
         "QToolButton#notifDismissBtn:hover { background:rgba(244,63,94,75); color:#ffffff; }"
-        "QToolButton#backPill { background:rgba(255,255,255,12); color:#f2f6fc; border:1px solid rgba(255,255,255,24);"
-        "                       border-radius:15px; padding:0 12px 0 8px; font-weight:600; }"
-        "QToolButton#backPill:hover { background:rgba(255,255,255,24); }"
+        "QToolButton#backPill { background:transparent; color:#f2f6fc; border:none; padding:0 12px 0 10px; font-weight:600; }"
         "QPushButton#connRow { background:transparent; border:none; border-radius:11px; text-align:left; }"
         "QPushButton#connRow:hover { background:rgba(255,255,255,14); }"
         "QPushButton#connRow:pressed { background:rgba(255,255,255,24); }"
@@ -345,10 +338,10 @@ void SystemPopover::initializeLayout()
     header->setObjectName(QStringLiteral("ccHeader"));
     header->setCursor(Qt::OpenHandCursor);
 
-    m_backBtn = new QToolButton(header);
+    auto *backPill = new SmoothPillButton(header);
+    backPill->setVectorIcon(FloatingIcons::ChevronLeft, QColor("#f2f6fc"), 15);
+    m_backBtn = backPill;
     m_backBtn->setObjectName(QStringLiteral("backPill"));
-    m_backBtn->setIcon(FloatingIcons::make(FloatingIcons::ChevronLeft, QColor("#f2f6fc"), 15));
-    m_backBtn->setIconSize(QSize(15, 15));
     m_backBtn->setText(UiLanguage::text("返回"));
     m_backBtn->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
     applyFontScale(m_backBtn, 0.94, QFont::DemiBold);
@@ -391,14 +384,8 @@ void SystemPopover::initializeLayout()
     m_headerUtilities->addButton(m_hdrSettingsBtn, 10);
     initializeHeaderPowerButtons(header, m_headerUtilities);
 
-    m_refreshBtn = new QToolButton(header);
-    m_refreshBtn->setObjectName(QStringLiteral("hdrIconBtn"));
-    m_refreshBtn->setText(QStringLiteral("↻"));
-    m_refreshBtn->setToolTip(UiLanguage::text("刷新列表"));
-    m_refreshBtn->setAccessibleName(UiLanguage::text("刷新列表"));
-    m_refreshBtn->setMinimumSize(hdrDim, hdrDim);
-    AdaptiveUi::fitButton(m_refreshBtn);
-    m_refreshBtn->setCursor(Qt::PointingHandCursor);
+    m_refreshBtn = makeHeaderButton(header, QStringLiteral("hdrIconBtn"), FloatingIcons::Refresh,
+                                    QColor("#e2e8f0"), UiLanguage::text("刷新列表"));
     m_refreshBtn->hide();
     connect(m_refreshBtn, &QToolButton::clicked, this, [this] {
         if (m_currentPage == PageWifi) refreshWifi(true);
@@ -415,14 +402,6 @@ void SystemPopover::initializeLayout()
                              m_refreshBtn, m_closeBtn, m_titleLbl);
     root->addWidget(header);
     root->addWidget(new ReleaseUpdateUi::CriticalBanner(card));
-
-    // ---- Floating Overlay Action Status Pill (NEVER inserted into layout -> zero layout shift!) ----
-    m_statusBanner = new QLabel(this);
-    m_statusBanner->setObjectName(QStringLiteral("floatingStatusPill"));
-    m_statusBanner->setAttribute(Qt::WA_TransparentForMouseEvents, true);
-    m_statusBanner->setAlignment(Qt::AlignCenter);
-    AdaptiveUi::configureWrapLabel(m_statusBanner);
-    m_statusBanner->hide();
 
     loadHotspotPrefs();
 
@@ -441,4 +420,14 @@ void SystemPopover::initializeLayout()
     m_stack->addWidget(scrollablePage(buildDisplayPage(m_stack), swipeHome));
     m_stack->addWidget(scrollablePage(buildTailscalePage(m_stack), swipeHome));
     root->addWidget(m_stack, 1);
+
+    // ---- Bottom-Expanding Action Status Pill (extends card downward, never covers Bento content) ----
+    m_statusBanner = new SmoothStatusPill(card);
+    m_statusBanner->setObjectName(QStringLiteral("floatingStatusPill"));
+    m_statusBanner->setAttribute(Qt::WA_TransparentForMouseEvents, true);
+    m_statusBanner->setAlignment(Qt::AlignCenter);
+    m_statusBanner->setMinimumHeight(30);
+    AdaptiveUi::configureWrapLabel(m_statusBanner);
+    m_statusBanner->hide();
+    root->addWidget(m_statusBanner);
 }

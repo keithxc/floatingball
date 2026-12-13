@@ -12,7 +12,9 @@ using namespace SystemPopoverUi;
 void SystemPopover::initializePowerPill(QWidget *parent)
 {
     // Clickable Battery + Power Profile Pill (cycles power-saver / balanced / performance)
-    m_powerPill = new QToolButton(parent);
+    auto *pill = new SmoothPillButton(parent);
+    pill->setAccentAware(true);
+    m_powerPill = pill;
     m_powerPill->setObjectName(QStringLiteral("powerPill"));
     m_powerPill->setToolButtonStyle(Qt::ToolButtonTextOnly);
     m_powerPill->setText(UiLanguage::text("平衡"));

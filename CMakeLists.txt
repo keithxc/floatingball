@@ -91,6 +91,8 @@ set(FLOATINGBALL_CORE_SOURCES
     floatingwindow_menu.cpp
     touchscroll.h
     uiicons.h
+    uiicons_lucide_data.cpp
+    uiicons_lucide_data.h
 )
 
 qt_add_executable(FloatingBall MANUAL_FINALIZATION

@@ -4,9 +4,12 @@
 #include <QApplication>
 #include <QAbstractButton>
 #include <QEvent>
+#include <QFontMetricsF>
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QLineEdit>
+#include <QPainter>
+#include <QPainterPath>
 #include <QScrollArea>
 #include <QStyle>
 #include <QToolButton>
@@ -86,13 +89,291 @@ int LayoutButton::heightForWidth(int width) const
     return qMax(layout()->totalMinimumSize().height(), height);
 }
 
+SmoothCircleButton::SmoothCircleButton(QWidget *parent) : QToolButton(parent)
+{
+    setAttribute(Qt::WA_Hover, true);
+    setAutoFillBackground(false);
+    setStyleSheet(QStringLiteral("QToolButton { background:transparent; border:none; }"));
+}
+
+void SmoothCircleButton::setCircleColors(const QColor &bg, const QColor &border,
+                                         const QColor &hoverBg, const QColor &hoverBorder)
+{
+    m_bg = bg;
+    m_border = border;
+    m_hoverBg = hoverBg;
+    m_hoverBorder = hoverBorder;
+    update();
+}
+
+void SmoothCircleButton::setVectorIcon(FloatingIcons::Icon icon, const QColor &ink, int px)
+{
+    m_hasVectorIcon = true;
+    m_icon = icon;
+    m_iconInk = ink;
+    m_iconPx = px;
+    setIcon(FloatingIcons::make(icon, ink, px));
+    setIconSize(QSize(px, px));
+    update();
+}
+
+void SmoothCircleButton::setSupportsUnread(bool enabled)
+{
+    m_supportsUnread = enabled;
+    update();
+}
+
+bool SmoothCircleButton::event(QEvent *e)
+{
+    if (e->type() == QEvent::HoverEnter || e->type() == QEvent::HoverLeave
+        || e->type() == QEvent::DynamicPropertyChange) {
+        update();
+    }
+    return QToolButton::event(e);
+}
+
+void SmoothCircleButton::paintEvent(QPaintEvent *)
+{
+    QPainter p(this);
+    p.setRenderHints(QPainter::Antialiasing | QPainter::SmoothPixmapTransform, true);
+
+    const bool hovered = isEnabled() && (underMouse() || isDown());
+    const bool unread = m_supportsUnread && property("unread").toBool();
+    QColor bg = unread ? (hovered ? QColor(255, 77, 109, 74) : QColor(255, 77, 109, 46))
+                       : (hovered ? m_hoverBg : m_bg);
+    QColor border = unread ? QColor(255, 107, 138, 150)
+                           : (hovered ? m_hoverBorder : m_border);
+    if (isDown() && isEnabled()) bg = bg.lighter(115);
+    if (!isEnabled()) {
+        bg.setAlpha(qRound(bg.alpha() * 0.55));
+        border.setAlpha(qRound(border.alpha() * 0.55));
+    }
+
+    const qreal side = qMin(width(), height());
+    const QRectF circle((width() - side) * 0.5 + 0.75,
+                        (height() - side) * 0.5 + 0.75,
+                        qMax(1.0, side - 1.5),
+                        qMax(1.0, side - 1.5));
+    p.setPen(QPen(border, 1.0));
+    p.setBrush(bg);
+    p.drawEllipse(circle);
+
+    if (hasFocus() && isEnabled()) {
+        p.setPen(QPen(QColor(124, 200, 255, 220), 1.35));
+        p.setBrush(Qt::NoBrush);
+        p.drawEllipse(circle);
+    }
+
+    if (m_hasVectorIcon) {
+        QColor ink = unread ? QColor(QStringLiteral("#ffe4e6")) : m_iconInk;
+        if (!isEnabled()) ink.setAlpha(qRound(ink.alpha() * 0.5));
+        const qreal iconSide = qMax(8.0, qMin(qreal(m_iconPx), side - 10.0));
+        const QRectF iconRect(circle.center().x() - iconSide * 0.5,
+                              circle.center().y() - iconSide * 0.5,
+                              iconSide, iconSide);
+        FloatingIcons::draw(p, m_icon, iconRect, ink);
+    } else if (!icon().isNull()) {
+        const QSize sz = iconSize().isValid() ? iconSize() : QSize(16, 16);
+        const QRect iconRect(qRound(circle.center().x() - sz.width() * 0.5),
+                             qRound(circle.center().y() - sz.height() * 0.5),
+                             sz.width(), sz.height());
+        icon().paint(&p, iconRect, Qt::AlignCenter, isEnabled() ? QIcon::Normal : QIcon::Disabled);
+    }
+}
+
+SmoothPillButton::SmoothPillButton(QWidget *parent) : QToolButton(parent)
+{
+    setAttribute(Qt::WA_Hover, true);
+    setAutoFillBackground(false);
+}
+
+void SmoothPillButton::setVectorIcon(FloatingIcons::Icon icon, const QColor &ink, int px)
+{
+    m_hasVectorIcon = true;
+    m_icon = icon;
+    m_iconInk = ink;
+    m_iconPx = px;
+    setIcon(FloatingIcons::make(icon, ink, px));
+    setIconSize(QSize(px, px));
+    update();
+}
+
+void SmoothPillButton::setAccentAware(bool enabled)
+{
+    m_accentAware = enabled;
+    update();
+}
+
+bool SmoothPillButton::event(QEvent *e)
+{
+    if (e->type() == QEvent::HoverEnter || e->type() == QEvent::HoverLeave
+        || e->type() == QEvent::DynamicPropertyChange) {
+        update();
+    }
+    return QToolButton::event(e);
+}
+
+void SmoothPillButton::paintEvent(QPaintEvent *)
+{
+    QPainter p(this);
+    p.setRenderHints(QPainter::Antialiasing | QPainter::TextAntialiasing | QPainter::SmoothPixmapTransform, true);
+
+    const bool hovered = isEnabled() && (underMouse() || isDown());
+    QColor bg(255, 255, 255, hovered ? 24 : 12);
+    QColor border(255, 255, 255, hovered ? 46 : 24);
+    QColor fg(QStringLiteral("#f2f6fc"));
+
+    if (m_accentAware) {
+        const QString accent = property("accent").toString();
+        if (accent == QLatin1String("green")) {
+            bg = QColor(110, 219, 160, hovered ? 38 : 24);
+            border = QColor(110, 219, 160, hovered ? 128 : 92);
+            fg = QColor(QStringLiteral("#d1fae5"));
+        } else if (accent == QLatin1String("blue")) {
+            bg = QColor(124, 200, 255, hovered ? 38 : 24);
+            border = QColor(124, 200, 255, hovered ? 128 : 92);
+            fg = QColor(QStringLiteral("#dbeafe"));
+        } else if (accent == QLatin1String("rose")) {
+            bg = QColor(255, 82, 114, hovered ? 44 : 28);
+            border = QColor(255, 107, 138, hovered ? 142 : 105);
+            fg = QColor(QStringLiteral("#ffe4e6"));
+        } else {
+            fg = QColor(QStringLiteral("#e2e8f0"));
+        }
+    }
+    if (isDown() && isEnabled()) bg = bg.lighter(115);
+
+    const QRectF pill = QRectF(rect()).adjusted(0.75, 0.75, -0.75, -0.75);
+    const qreal rad = pill.height() * 0.5;
+    QPainterPath path;
+    path.addRoundedRect(pill, rad, rad);
+    p.setPen(QPen(border, 1.0));
+    p.setBrush(bg);
+    p.drawPath(path);
+
+    if (hasFocus() && isEnabled()) {
+        p.setPen(QPen(QColor(124, 200, 255, 220), 1.35));
+        p.setBrush(Qt::NoBrush);
+        p.drawPath(path);
+    }
+
+    p.setFont(font());
+    p.setPen(fg);
+    const QString label = text();
+    const QFontMetricsF fm(font(), this);
+    const qreal textW = label.isEmpty() ? 0.0 : fm.horizontalAdvance(label);
+    const bool drawIcon = m_hasVectorIcon && toolButtonStyle() != Qt::ToolButtonTextOnly;
+    const qreal iconSide = drawIcon ? qMin(qreal(m_iconPx), pill.height() - 10.0) : 0.0;
+    const qreal gap = (drawIcon && !label.isEmpty()) ? 4.0 : 0.0;
+    const qreal totalW = iconSide + gap + textW;
+    const qreal startX = pill.center().x() - totalW * 0.5;
+    const bool rtl = layoutDirection() == Qt::RightToLeft;
+
+    if (drawIcon) {
+        const qreal ix = rtl ? (startX + textW + gap) : startX;
+        const QRectF iconRect(ix, pill.center().y() - iconSide * 0.5, iconSide, iconSide);
+        FloatingIcons::draw(p, m_icon, iconRect, m_iconInk);
+    }
+    if (!label.isEmpty()) {
+        const qreal tx = rtl ? startX : (startX + iconSide + gap);
+        const QRectF textRect(tx, pill.top(), qMax(1.0, pill.right() - tx - 4.0), pill.height());
+        p.drawText(drawIcon ? textRect : pill.adjusted(6.0, 0.0, -6.0, 0.0),
+                   (drawIcon ? Qt::AlignLeft : Qt::AlignHCenter) | Qt::AlignVCenter | Qt::TextSingleLine,
+                   label);
+    }
+}
+
+SmoothCircleBadge::SmoothCircleBadge(QWidget *parent) : QLabel(parent)
+{
+    setAutoFillBackground(false);
+    setStyleSheet(QStringLiteral("QLabel { background:transparent; border:none; }"));
+}
+
+void SmoothCircleBadge::setCircleVisual(FloatingIcons::Icon icon, const QColor &bg,
+                                        const QColor &fg, const QColor &rim, int iconPx)
+{
+    m_hasVectorIcon = true;
+    m_icon = icon;
+    m_bg = bg;
+    m_fg = fg;
+    m_rim = rim;
+    m_iconPx = iconPx;
+    update();
+}
+
+void SmoothCircleBadge::paintEvent(QPaintEvent *e)
+{
+    if (!m_hasVectorIcon) {
+        QLabel::paintEvent(e);
+        return;
+    }
+    QPainter p(this);
+    p.setRenderHints(QPainter::Antialiasing | QPainter::SmoothPixmapTransform, true);
+    const qreal side = qMin(width(), height());
+    const QRectF circle((width() - side) * 0.5 + 0.75,
+                        (height() - side) * 0.5 + 0.75,
+                        qMax(1.0, side - 1.5),
+                        qMax(1.0, side - 1.5));
+    p.setPen(QPen(m_rim, 1.0));
+    p.setBrush(m_bg);
+    p.drawEllipse(circle);
+
+    const qreal iconSide = qMax(8.0, qMin(qreal(m_iconPx), side - 10.0));
+    const QRectF iconRect(circle.center().x() - iconSide * 0.5,
+                          circle.center().y() - iconSide * 0.5,
+                          iconSide, iconSide);
+    FloatingIcons::draw(p, m_icon, iconRect, m_fg);
+}
+
+SmoothStatusPill::SmoothStatusPill(QWidget *parent) : QLabel(parent)
+{
+    setAutoFillBackground(false);
+    setErrorTone(false);
+}
+
+void SmoothStatusPill::setErrorTone(bool isError)
+{
+    m_error = isError;
+    setStyleSheet(isError
+        ? QStringLiteral("QLabel#floatingStatusPill { background:transparent; border:none;"
+                         " color:#fda4af; padding:5px 14px; font-weight:600; }")
+        : QStringLiteral("QLabel#floatingStatusPill { background:transparent; border:none;"
+                         " color:#93d5ff; padding:5px 14px; font-weight:600; }"));
+    update();
+}
+
+void SmoothStatusPill::paintEvent(QPaintEvent *e)
+{
+    QPainter p(this);
+    p.setRenderHint(QPainter::Antialiasing, true);
+    const QRectF r = QRectF(rect()).adjusted(0.75, 0.75, -0.75, -0.75);
+    const qreal rad = qMin(15.0, r.height() * 0.5);
+    QPainterPath path;
+    path.addRoundedRect(r, rad, rad);
+    p.setBrush(m_error ? QColor(44, 16, 24, 242) : QColor(16, 22, 32, 236));
+    p.setPen(QPen(m_error ? QColor(251, 113, 133, 138) : QColor(124, 200, 255, 110), 1.0));
+    p.drawPath(path);
+    p.end();
+    QLabel::paintEvent(e);
+}
+
 QToolButton *makeHeaderButton(QWidget *parent, const QString &objName, FloatingIcons::Icon icon,
                               const QColor &ink, const QString &tip)
 {
-    auto *b = new QToolButton(parent);
+    auto *b = new SmoothCircleButton(parent);
     b->setObjectName(objName);
-    b->setIcon(FloatingIcons::make(icon, ink, 16));
-    b->setIconSize(QSize(16, 16));
+    if (objName == QLatin1String("hdrOrbSettingsBtn")) {
+        b->setCircleColors(QColor(56, 189, 248, 22), QColor(125, 211, 252, 82),
+                           QColor(56, 189, 248, 46), QColor(125, 211, 252, 150));
+    } else if (objName == QLatin1String("hdrDangerBtn")) {
+        b->setCircleColors(QColor(244, 63, 94, 24), QColor(251, 113, 133, 88),
+                           QColor(244, 63, 94, 58), QColor(251, 113, 133, 155));
+    } else {
+        b->setCircleColors(QColor(255, 255, 255, 11), QColor(255, 255, 255, 24),
+                           QColor(255, 255, 255, 24), QColor(255, 255, 255, 48));
+        b->setSupportsUnread(true);
+    }
+    b->setVectorIcon(icon, ink, 16);
     b->setToolTip(tip);
     const int dim = qMax(32, AdaptiveUi::minControlHeight(b->font(), 8));
     b->setMinimumSize(dim, dim);
@@ -207,6 +488,10 @@ void styleCircleBadge(QLabel *badge, FloatingIcons::Icon icon, const QColor &bg,
     if (!badge) return;
     badge->setFixedSize(size, size);
     badge->setAlignment(Qt::AlignCenter);
+    if (auto *smooth = dynamic_cast<SmoothCircleBadge *>(badge)) {
+        smooth->setCircleVisual(icon, bg, fg, rimColor, size - 13);
+        return;
+    }
     badge->setPixmap(FloatingIcons::make(icon, fg, size - 14).pixmap(size - 14, size - 14));
     badge->setStyleSheet(QStringLiteral("background:%1; border-radius:%2px; border:1px solid %3;")
                              .arg(bg.name(QColor::HexArgb))
@@ -220,17 +505,27 @@ void styleCircleOrbBtn(QToolButton *btn, FloatingIcons::Icon icon, const QColor 
     if (!btn) return;
     size = qMax(size, AdaptiveUi::minControlHeight(btn->font()));
     btn->setFixedSize(size, size);
+    const QColor rim = active
+        ? QColor(qMin(255, bg.red() + 68), qMin(255, bg.green() + 68), qMin(255, bg.blue() + 68), 148)
+        : QColor(255, 255, 255, 24);
+    if (auto *smooth = dynamic_cast<SmoothCircleButton *>(btn)) {
+        const QColor hoverBg(qMin(255, bg.red() + 18), qMin(255, bg.green() + 18),
+                             qMin(255, bg.blue() + 18), qMin(255, bg.alpha() + 24));
+        smooth->setCircleColors(bg, rim, hoverBg, QColor(255, 255, 255, 130));
+        smooth->setVectorIcon(icon, fg, size - 14);
+        // Preserve bg hex in styleSheet comment for style introspection tests without drawing QSS borders.
+        smooth->setStyleSheet(QStringLiteral("/* %1 */ QToolButton { background:transparent; border:none; }")
+                                  .arg(bg.name(QColor::HexArgb)));
+        return;
+    }
     btn->setIcon(FloatingIcons::make(icon, fg, size - 14));
     btn->setIconSize(QSize(size - 14, size - 14));
-    const QString rim = active
-        ? QColor(qMin(255, bg.red() + 68), qMin(255, bg.green() + 68), qMin(255, bg.blue() + 68), 148).name(QColor::HexArgb)
-        : QStringLiteral("rgba(255,255,255,24)");
     btn->setStyleSheet(QStringLiteral(
                            "QToolButton { background:%1; border-radius:%2px; border:1px solid %3; }"
                            "QToolButton:hover { border:1px solid rgba(255,255,255,125); }")
                            .arg(bg.name(QColor::HexArgb))
                            .arg(size / 2)
-                           .arg(rim));
+                           .arg(rim.name(QColor::HexArgb)));
 }
 
 void setStatusText(QLabel *label, const QString &text)

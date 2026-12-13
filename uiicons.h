@@ -12,7 +12,8 @@ inline QIcon make(Icon icon, const QColor &color = QColor("#dce3ed"), int logica
     pixmap.setDevicePixelRatio(2);
     pixmap.fill(Qt::transparent);
     QPainter p(&pixmap);
-    draw(p, icon, QRectF(0, 0, logicalSize, logicalSize), color);
+    const qreal inset = logicalSize >= 12 ? 0.5 : 0.0;
+    draw(p, icon, QRectF(inset, inset, logicalSize - inset * 2.0, logicalSize - inset * 2.0), color);
     return QIcon(pixmap);
 }
 

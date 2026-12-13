@@ -191,10 +191,11 @@ void SystemPopover::rebuildNotificationsView()
         });
         outerRow->addWidget(cardBtn, 1);
 
-        auto *dismissBtn = new QToolButton(rowWrap);
+        auto *dismissBtn = new SmoothCircleButton(rowWrap);
         dismissBtn->setObjectName(QStringLiteral("notifDismissBtn"));
-        dismissBtn->setIcon(FloatingIcons::make(FloatingIcons::Close, QColor("#cbd5e1"), 12));
-        dismissBtn->setIconSize(QSize(12, 12));
+        dismissBtn->setCircleColors(QColor(255, 255, 255, 10), QColor(255, 255, 255, 18),
+                                    QColor(244, 63, 94, 75), QColor(251, 113, 133, 130));
+        dismissBtn->setVectorIcon(FloatingIcons::Close, QColor("#cbd5e1"), 12);
         dismissBtn->setMinimumSize(24, 24);
         AdaptiveUi::fitButton(dismissBtn);
         dismissBtn->setCursor(Qt::PointingHandCursor);

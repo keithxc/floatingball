@@ -261,6 +261,29 @@ int main(int argc, char **argv)
         check(orbSetBtn != nullptr && orbSetBtn->isVisible() && orbSetBtn->toolTip() == QStringLiteral("悬浮球设置"),
               "Control Center header exposes dedicated FloatingBall Settings button on Home page");
         ball.systemPopover()->grab().save(outDir + QStringLiteral("/desktop-control-center-preview.png"));
+        {
+            auto *pop = ball.systemPopover();
+            auto *dndCard = pop->findChild<QPushButton *>(QStringLiteral("dndCard"));
+            auto *banner = pop->findChild<QLabel *>(QStringLiteral("floatingStatusPill"));
+            auto *stack = pop->findChild<QWidget *>(QStringLiteral("adaptiveSystemPageScroll"));
+            const int beforeH = pop->height();
+            const QPoint dndPosBefore = dndCard ? dndCard->pos() : QPoint();
+            pop->showStatusBanner(QStringLiteral("✓ 已关闭勿扰模式"));
+            app.processEvents();
+            const QRect stackGlobal = stack
+                ? QRect(stack->mapTo(pop, QPoint(0, 0)), stack->size()) : QRect();
+            const QRect bannerGlobal = banner
+                ? QRect(banner->mapTo(pop, QPoint(0, 0)), banner->size()) : QRect();
+            check(banner != nullptr && banner->isVisible() && pop->height() > beforeH
+                      && (!dndCard || dndCard->pos() == dndPosBefore)
+                      && (!stack || !bannerGlobal.intersects(stackGlobal)),
+                  "Control Center transient toast extends bottom cleanly without covering or shifting Bento content");
+            pop->grab().save(outDir + QStringLiteral("/desktop-control-center-toast-preview.png"));
+            pop->showStatusBanner(QString());
+            app.processEvents();
+            check(banner != nullptr && !banner->isVisible() && pop->height() == beforeH,
+                  "hiding transient toast restores original Control Center height");
+        }
         int orbSettingsSignalCount = 0;
         QObject::connect(ball.systemPopover(), &SystemPopover::orbSettingsRequested, &app, [&] {
             ++orbSettingsSignalCount;

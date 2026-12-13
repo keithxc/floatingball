@@ -122,7 +122,7 @@ QWidget *SystemPopover::buildHomePage(QWidget *parent)
         hl->setSpacing(5);
 
         // Left circular Liquid Glass orb: direct 1-tap toggle!
-        auto *orbBtn = new QToolButton(rowHost);
+        auto *orbBtn = new SmoothCircleButton(rowHost);
         orbBtn->setCursor(Qt::PointingHandCursor);
         orbBtn->setToolTip(orbTip);
         styleCircleOrbBtn(orbBtn, icon, badgeBg, QColor("#e2e8f0"), false, 30);
@@ -245,7 +245,7 @@ QWidget *SystemPopover::buildHomePage(QWidget *parent)
     auto *dndRow = new QHBoxLayout(m_dndTile);
     dndRow->setContentsMargins(8, 5, 8, 5);
     dndRow->setSpacing(6);
-    m_dndBadge = new QLabel(m_dndTile);
+    m_dndBadge = new SmoothCircleBadge(m_dndTile);
     m_dndBadge->setAttribute(Qt::WA_TransparentForMouseEvents);
     styleCircleBadge(m_dndBadge, FloatingIcons::Moon, QColor(255, 255, 255, 12), QColor("#cbd5e1"), 28);
     dndRow->addWidget(m_dndBadge);

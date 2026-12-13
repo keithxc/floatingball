@@ -65,7 +65,8 @@ enum Icon {
     ChevronRight,
     ChevronLeft,
     Hotspot,
-    Cellular
+    Cellular,
+    Refresh
 };
 
 } // namespace FloatingIcons

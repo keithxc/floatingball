@@ -321,27 +321,26 @@ int main(int argc, char **argv)
         ball.systemPopover()->showPage(SystemPopover::PageHome);
         app.processEvents();
 
-        // Trigger transient status pill via powerPill click -> ZERO vertical shift of Bento controls or height!
+        // Trigger transient status pill -> extends bottom cleanly without shifting Bento controls!
         auto *dndCard = ball.systemPopover()->findChild<QPushButton *>(QStringLiteral("dndCard"));
         auto *powerPill = ball.systemPopover()->findChild<QToolButton *>(QStringLiteral("powerPill"));
         auto *pillLbl = ball.systemPopover()->findChild<QLabel *>(QStringLiteral("floatingStatusPill"));
         check(dndCard != nullptr && powerPill != nullptr && pillLbl != nullptr,
-              "located Control Center dndCard, powerPill, and floatingStatusPill overlay");
+              "located Control Center dndCard, powerPill, and bottom floatingStatusPill");
         const QPoint dndPosBefore = dndCard->pos();
         const int popHeightBefore = ball.systemPopover()->height();
         ball.systemPopover()->showStatusBanner(QStringLiteral("✓ 已开启 Wi-Fi"));
         app.processEvents();
         check(pillLbl->isVisible() &&
-                  pillLbl->parentWidget() == ball.systemPopover() &&
                   pillLbl->testAttribute(Qt::WA_TransparentForMouseEvents) &&
                   dndCard->pos() == dndPosBefore &&
-                  ball.systemPopover()->height() == popHeightBefore,
-              "showStatusBanner renders click-through floating pill with 0px layout shift and 0px height jump");
+                  ball.systemPopover()->height() > popHeightBefore,
+              "showStatusBanner extends bottom cleanly without shifting or covering Bento controls");
         ball.systemPopover()->showStatusBanner(QString());
         app.processEvents();
         check(!pillLbl->isVisible() && dndCard->pos() == dndPosBefore &&
                   ball.systemPopover()->height() == popHeightBefore,
-              "hiding floating status pill keeps 0px layout shift");
+              "hiding status pill restores original popover height with 0px shift");
         // Verify clicking close X hides Control Center
         closeBtn->click();
         app.processEvents();
@@ -559,14 +558,14 @@ int main(int argc, char **argv)
         ball.systemPopover()->grab().save(outDir + QStringLiteral("/live-macos-control-center.png"));
         captureCompositedWindow(ball.systemPopover(), outDir + QStringLiteral("/composited-control-center.png"));
 
-        // Verify live floating status pill overlays cleanly without shifting any Bento button
+        // Verify live status pill extends bottom cleanly without shifting any Bento button
         if (auto *dndCard = ball.systemPopover()->findChild<QPushButton *>(QStringLiteral("dndCard"))) {
             const QPoint beforePos = dndCard->pos();
             const int beforeH = ball.systemPopover()->height();
             ball.systemPopover()->showStatusBanner(QStringLiteral("✓ 已开启 Wi-Fi"));
             waitMs(120);
-            check(dndCard->pos() == beforePos && ball.systemPopover()->height() == beforeH,
-                  "live floating status toast causes 0px shift on Control Center controls");
+            check(dndCard->pos() == beforePos && ball.systemPopover()->height() > beforeH,
+                  "live status toast extends bottom cleanly with 0px shift on Control Center controls");
             captureCompositedWindow(ball.systemPopover(), outDir + QStringLiteral("/composited-control-center-toast.png"));
             ball.systemPopover()->showStatusBanner(QString());
         }

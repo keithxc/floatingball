@@ -33,7 +33,7 @@ void SystemPopover::buildMediaCard(QWidget *page)
     mRow->setContentsMargins(9, 8, 9, 8);
     mRow->setSpacing(8);
 
-    auto *artBadge = new QLabel(m_mprisCard);
+    auto *artBadge = new SmoothCircleBadge(m_mprisCard);
     styleCircleBadge(artBadge, FloatingIcons::Music, QColor(59, 130, 246, 75), QColor("#bae6fd"), 34);
     mRow->addWidget(artBadge);
 
@@ -49,10 +49,11 @@ void SystemPopover::buildMediaCard(QWidget *page)
     mRow->addLayout(mText, 1);
 
     auto makeMediaBtn = [&](FloatingIcons::Icon icon, const QString &method) {
-        auto *b = new QToolButton(m_mprisCard);
+        auto *b = new SmoothCircleButton(m_mprisCard);
         b->setObjectName(QStringLiteral("mediaBtn"));
-        b->setIcon(FloatingIcons::make(icon, QColor("#f1f5f9"), 15));
-        b->setIconSize(QSize(15, 15));
+        b->setCircleColors(QColor(255, 255, 255, 12), QColor(255, 255, 255, 22),
+                           QColor(255, 255, 255, 24), QColor(255, 255, 255, 46));
+        b->setVectorIcon(icon, QColor("#f1f5f9"), 15);
         b->setMinimumSize(32, 32);
         AdaptiveUi::fitButton(b);
         const QString label = method == QLatin1String("Previous") ? UiLanguage::text("上一首")
@@ -88,9 +89,14 @@ void SystemPopover::applyMprisVisuals()
         AdaptiveUi::configureElidedDataLabel(m_mprisTitleLbl, m_mprisTitle);
         if (m_mprisArtist.isEmpty()) setStatusText(m_mprisArtistLbl, UiLanguage::text("正在播放"));
         else AdaptiveUi::configureElidedDataLabel(m_mprisArtistLbl, m_mprisArtist);
-        m_mprisPlayBtn->setIcon(FloatingIcons::make(
-            m_mprisPlaying ? FloatingIcons::MediaPause : FloatingIcons::MediaPlay,
-            QColor("#ffffff"), 14));
+        if (auto *sb = dynamic_cast<SmoothCircleButton *>(m_mprisPlayBtn)) {
+            sb->setVectorIcon(m_mprisPlaying ? FloatingIcons::MediaPause : FloatingIcons::MediaPlay,
+                              QColor("#ffffff"), 14);
+        } else {
+            m_mprisPlayBtn->setIcon(FloatingIcons::make(
+                m_mprisPlaying ? FloatingIcons::MediaPause : FloatingIcons::MediaPlay,
+                QColor("#ffffff"), 14));
+        }
     }
     updatePopoverHeight();
 }
