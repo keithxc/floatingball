@@ -30,8 +30,6 @@ public:
 
 QToolButton *makeHeaderButton(QWidget *parent, const QString &objName, FloatingIcons::Icon icon,
                               const QColor &ink, const QString &tip);
-QToolButton *makeDockButton(QWidget *parent, const QString &objName, FloatingIcons::Icon icon,
-                            const QColor &ink, const QString &label, const QString &tip);
 void applyFontScale(QWidget *widget, qreal factor, QFont::Weight weight = QFont::Normal);
 QWidget *makeIosSwitchCard(QWidget *parent, const QString &label, IosToggleSwitch **outToggle,
                            const QColor &onColor = QColor(QStringLiteral("#34c759")));

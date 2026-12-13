@@ -922,7 +922,7 @@ QWidget *SystemPopover::buildTailscalePage(QWidget *parent)
         const bool good = running && (!exit || status.exitOnline);
         styleCircleOrbBtn(m_homeTsBadge, FloatingIcons::Globe,
             good ? (exit ? QColor(99, 102, 241, 64) : QColor(20, 184, 166, 56)) : QColor(255, 255, 255, 12),
-            good ? (exit ? QColor("#c7d2fe") : QColor("#99f6e4")) : QColor("#94a3b8"), good, 32);
+            good ? (exit ? QColor("#c7d2fe") : QColor("#99f6e4")) : QColor("#94a3b8"), good, 30);
         QString summary = stateText(status.state);
         if (running) summary = exit ? UiLanguage::text("已连接 · 出口：%1").arg(exitName(status)) : UiLanguage::text("已连接 · 直连");
         if (running && exit && !status.exitOnline) summary += UiLanguage::text(" · 离线");

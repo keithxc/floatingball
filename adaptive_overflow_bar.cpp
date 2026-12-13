@@ -41,6 +41,7 @@ struct AdaptiveOverflowBar::Private
     QList<Entry> entries;
     QToolButton *more;
     QMenu *menu;
+    int gap = 6;
     bool pending = false, refreshing = false;
     QSize lastHint;
 };
@@ -55,7 +56,7 @@ AdaptiveOverflowBar::AdaptiveOverflowBar(QWidget *parent, const QString &moreAct
     d->menu = new QMenu(d->more);
     d->more->setMenu(d->menu);
     d->more->setPopupMode(QToolButton::InstantPopup);
-    d->more->setMinimumSize(20, 26);
+    d->more->setMinimumSize(24, 26);
     fitButton(d->more);
     d->more->hide();
     setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
@@ -108,6 +109,13 @@ void AdaptiveOverflowBar::setButtonVisible(QAbstractButton *button, bool visible
         return;
     }
 }
+void AdaptiveOverflowBar::setSpacing(int spacing)
+{
+    const int clamped = std::max(0, spacing);
+    if (d->gap == clamped) return;
+    d->gap = clamped;
+    schedule();
+}
 QSize AdaptiveOverflowBar::sizeHint() const
 {
     qint64 width = 0;
@@ -122,7 +130,7 @@ QSize AdaptiveOverflowBar::sizeHint() const
     }
     if (count) height = std::max(height, buttonSize(d->more).height());
     const auto margins = contentsMargins();
-    return QSize(dimension(width + qint64(std::max(0, count - 1)) * 6 + margins.left() + margins.right()),
+    return QSize(dimension(width + qint64(std::max(0, count - 1)) * d->gap + margins.left() + margins.right()),
                  dimension(qint64(height) + margins.top() + margins.bottom()));
 }
 QSize AdaptiveOverflowBar::minimumSizeHint() const
@@ -152,7 +160,7 @@ void AdaptiveOverflowBar::refresh()
         entry.overflow = false;
         if (entry.requested) {
             order.append(i);
-            total += qint64(buttonSize(entry.button).width()) + (order.size() > 1 ? 6 : 0);
+            total += qint64(buttonSize(entry.button).width()) + (order.size() > 1 ? d->gap : 0);
         }
     }
     const bool needsMenu = total > std::max(0, area.width());
@@ -160,11 +168,11 @@ void AdaptiveOverflowBar::refresh()
         return d->entries[a].priority > d->entries[b].priority;
     });
     qint64 remaining = std::max<qint64>(0, qint64(area.width())
-        - (needsMenu ? qint64(buttonSize(d->more).width()) + 6 : 0));
+        - (needsMenu ? qint64(buttonSize(d->more).width()) + d->gap : 0));
     bool first = true;
     for (int index : order) {
         auto &entry = d->entries[index];
-        const qint64 required = qint64(buttonSize(entry.button).width()) + (first ? 0 : 6);
+        const qint64 required = qint64(buttonSize(entry.button).width()) + (first ? 0 : d->gap);
         entry.overflow = needsMenu && required > remaining;
         if (!entry.overflow) { remaining -= required; first = false; }
     }
@@ -187,7 +195,7 @@ void AdaptiveOverflowBar::refresh()
         const QSize size = buttonSize(button);
         button->setGeometry(QStyle::visualRect(layoutDirection(), area,
             QRect(x, area.y(), size.width(), std::max(area.height(), size.height()))));
-        x += size.width() + 6;
+        x += size.width() + d->gap;
     }
     d->more->setVisible(needsMenu);
     if (needsMenu) {

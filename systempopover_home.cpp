@@ -20,11 +20,7 @@ namespace {
 class BentoLayout final : public QLayout
 {
 public:
-    explicit BentoLayout(bool equalSplit = false) : m_equalSplit(equalSplit)
-    {
-        setContentsMargins(0, 0, 0, 0);
-        setSpacing(10);
-    }
+    BentoLayout() { setContentsMargins(0, 0, 0, 0); setSpacing(9); }
     ~BentoLayout() override { while (auto *item = takeAt(0)) delete item; }
     void addItem(QLayoutItem *item) override { m_items.append(item); invalidate(); }
     int count() const override { return int(m_items.size()); }
@@ -45,10 +41,10 @@ public:
     }
     QSize sizeHint() const override
     {
-        if (count() != 2) return QSize(370, 0);
+        if (count() != 2) return QSize(346, 0);
         const int natural = itemAt(0)->sizeHint().expandedTo(itemAt(0)->minimumSize()).width()
             + spacing() + itemAt(1)->sizeHint().expandedTo(itemAt(1)->minimumSize()).width();
-        const int w = qMax(368, natural);
+        const int w = qMax(340, natural);
         return QSize(w, heightForWidth(w));
     }
     bool hasHeightForWidth() const override { return true; }
@@ -70,8 +66,7 @@ private:
         };
         if (split) {
             const int avail = width - spacing();
-            const int targetLeft = m_equalSplit ? (avail / 2) : (avail * 56 / 100);
-            const int leftWidth = qBound(leftNeed, targetLeft, avail - rightNeed);
+            const int leftWidth = qBound(leftNeed, avail * 57 / 100, avail - rightNeed);
             const int rightWidth = avail - leftWidth;
             const int tallest = qMax(itemHeight(itemAt(0), leftWidth), itemHeight(itemAt(1), rightWidth));
             if (apply) {
@@ -95,7 +90,6 @@ private:
         }
         return qMax(0, y - spacing());
     }
-    bool m_equalSplit = false;
     QList<QLayoutItem *> m_items;
 };
 } // namespace
@@ -105,24 +99,33 @@ QWidget *SystemPopover::buildHomePage(QWidget *parent)
     auto *page = new QWidget(parent);
     auto *v = new QVBoxLayout(page);
     v->setContentsMargins(0, 0, 0, 0);
-    v->setSpacing(10);
+    v->setSpacing(9);
 
-    auto makeConnRow = [&](QWidget *hostParent, const QString &title, const QString &initSub,
-                           FloatingIcons::Icon icon, const QColor &badgeBg,
-                           QToolButton **outBadge, QLabel **outSub,
+    // ---- Upper Bento Row: Slim Vertical Connectivity Card + Tall Right Sliders Column ----
+    auto *upper = new BentoLayout();
+    upper->setSpacing(9);
+
+    auto *connCard = new QWidget(page);
+    connCard->setObjectName(QStringLiteral("bentoGroup"));
+    auto *connCol = new QVBoxLayout(connCard);
+    connCol->setContentsMargins(7, 6, 7, 6);
+    connCol->setSpacing(2);
+
+    auto makeConnRow = [&](const QString &title, const QString &initSub, FloatingIcons::Icon icon,
+                           const QColor &badgeBg, QToolButton **outBadge, QLabel **outSub,
                            const QString &orbTip, std::function<void()> onOrbToggle,
                            std::function<void()> onOpenDetail) {
-        auto *rowHost = new QWidget(hostParent);
-        rowHost->setMinimumHeight(40);
+        auto *rowHost = new QWidget(connCard);
+        rowHost->setMinimumHeight(38);
         auto *hl = new QHBoxLayout(rowHost);
-        hl->setContentsMargins(3, 2, 2, 2);
-        hl->setSpacing(7);
+        hl->setContentsMargins(2, 1, 1, 1);
+        hl->setSpacing(5);
 
         // Left circular Liquid Glass orb: direct 1-tap toggle!
         auto *orbBtn = new QToolButton(rowHost);
         orbBtn->setCursor(Qt::PointingHandCursor);
         orbBtn->setToolTip(orbTip);
-        styleCircleOrbBtn(orbBtn, icon, badgeBg, QColor("#e2e8f0"), false, 32);
+        styleCircleOrbBtn(orbBtn, icon, badgeBg, QColor("#e2e8f0"), false, 30);
         connect(orbBtn, &QToolButton::clicked, this, [onOrbToggle] { onOrbToggle(); });
         hl->addWidget(orbBtn);
 
@@ -131,14 +134,14 @@ QWidget *SystemPopover::buildHomePage(QWidget *parent)
         detailBtn->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Minimum);
         detailBtn->setObjectName(QStringLiteral("connRow"));
         detailBtn->setCursor(Qt::PointingHandCursor);
-        detailBtn->setMinimumHeight(36);
+        detailBtn->setMinimumHeight(35);
         auto *dl = new QHBoxLayout(detailBtn);
-        dl->setContentsMargins(4, 2, 3, 2);
-        dl->setSpacing(3);
+        dl->setContentsMargins(3, 1, 2, 1);
+        dl->setSpacing(2);
 
         auto *textCol = new QVBoxLayout();
         textCol->setContentsMargins(0, 0, 0, 0);
-        textCol->setSpacing(1);
+        textCol->setSpacing(0);
         auto *tLbl = new QLabel(title, detailBtn);
         tLbl->setObjectName(QStringLiteral("rowTitle"));
         tLbl->setAttribute(Qt::WA_TransparentForMouseEvents);
@@ -162,23 +165,13 @@ QWidget *SystemPopover::buildHomePage(QWidget *parent)
         return rowHost;
     };
 
-    // ---- Upper Bento Row: Hardware Connectivity Card + Right DND & Sliders ----
-    auto *upper = new BentoLayout(false);
-    upper->setSpacing(10);
-
-    auto *connCard = new QWidget(page);
-    connCard->setObjectName(QStringLiteral("bentoGroup"));
-    auto *connCol = new QVBoxLayout(connCard);
-    connCol->setContentsMargins(8, 7, 8, 7);
-    connCol->setSpacing(3);
-
-    connCol->addWidget(makeConnRow(connCard, QStringLiteral("Wi-Fi"), UiLanguage::text("检测中…"),
+    connCol->addWidget(makeConnRow(QStringLiteral("Wi-Fi"), UiLanguage::text("检测中…"),
                                    FloatingIcons::Wifi, QColor("#2563eb"),
                                    &m_homeWifiBadge, &m_homeWifiSub,
                                    UiLanguage::text("点击圆标一键开关 Wi-Fi"),
                                    [this] { toggleWifiRadio(); },
                                    [this] { showPage(PageWifi); }));
-    m_homeWwanRow = makeConnRow(connCard, UiLanguage::text("4G 网络"), UiLanguage::text("已关闭"),
+    m_homeWwanRow = makeConnRow(UiLanguage::text("4G 网络"), UiLanguage::text("已关闭"),
                                 FloatingIcons::Cellular, QColor(255, 255, 255, 28),
                                 &m_homeWwanBadge, &m_homeWwanSub,
                                 UiLanguage::text("点击圆标一键开关 4G 网络"),
@@ -186,7 +179,7 @@ QWidget *SystemPopover::buildHomePage(QWidget *parent)
                                 [this] { showPage(PageCellular); });
     m_homeWwanRow->hide();
     connCol->addWidget(m_homeWwanRow);
-    connCol->addWidget(makeConnRow(connCard,
+    connCol->addWidget(makeConnRow(
 #ifdef Q_OS_MACOS
                                    UiLanguage::text("互联网共享"), UiLanguage::text("未开启"),
                                    FloatingIcons::Hotspot, QColor(255, 255, 255, 28),
@@ -203,15 +196,42 @@ QWidget *SystemPopover::buildHomePage(QWidget *parent)
                                    [this] { showPage(PageHotspot); }
 #endif
                                    ));
-    connCol->addWidget(makeConnRow(connCard, UiLanguage::text("蓝牙"), UiLanguage::text("检测中…"),
+    connCol->addWidget(makeConnRow(UiLanguage::text("蓝牙"), UiLanguage::text("检测中…"),
                                    FloatingIcons::Bluetooth, QColor("#3b82f6"),
                                    &m_homeBtBadge, &m_homeBtSub,
                                    UiLanguage::text("点击圆标一键开关蓝牙"),
                                    [this] { toggleBluetoothPower(); },
                                    [this] { showPage(PageBluetooth); }));
+    connCol->addWidget(makeConnRow(QStringLiteral("Mihomo"), UiLanguage::text("规则 · 检测中"),
+                                   FloatingIcons::Proxy, QColor("#10b981"),
+                                   &m_homeMhBadge, &m_homeMhSub,
+                                   UiLanguage::text("点击圆标轮切 规则 / 全局 / 直连"),
+                                   [this] {
+                                       const QString next = (m_mhMode == QLatin1String("rule"))
+                                           ? QStringLiteral("global")
+                                           : (m_mhMode == QLatin1String("global")
+                                                  ? QStringLiteral("direct")
+                                                  : QStringLiteral("rule"));
+                                       setMihomoMode(next);
+                                   },
+                                   [this] { showPage(PageMihomo); }));
+    auto *tsRow = makeConnRow(UiLanguage::text("Tailscale"), UiLanguage::text("检测中…"),
+                              FloatingIcons::Globe, QColor(255, 255, 255, 28),
+                              &m_homeTsBadge, &m_homeTsSub,
+                              UiLanguage::text("打开 Tailscale 出口节点"),
+                              [this] { showPage(PageTailscale); },
+                              [this] { showPage(PageTailscale); });
+    tsRow->setObjectName(QStringLiteral("tailscaleHomeRow"));
+    m_homeTsBadge->setObjectName(QStringLiteral("tailscaleHomeBadge"));
+    m_homeTsBadge->setAccessibleName(UiLanguage::text("打开 Tailscale 出口节点"));
+    m_homeTsSub->setObjectName(QStringLiteral("tailscaleHomeSummary"));
+    m_homeTsSub->setProperty("systemPopoverDataLabel", true);
+    AdaptiveUi::configureElidedDataLabel(m_homeTsSub, UiLanguage::text("检测中…"));
+    m_homeTsSub->parentWidget()->setAccessibleName(UiLanguage::text("打开 Tailscale 出口节点"));
+    connCol->addWidget(tsRow);
     upper->addWidget(connCard);
 
-    // Right Bento Column: DND wide pill on top + two slender iOS-style vertical sliders below
+    // Right Bento Column: DND pill on top + two tall slender vertical sliders below
     auto *rightHost = new QWidget(page);
     auto *rightCol = new QVBoxLayout(rightHost);
     rightCol->setContentsMargins(0, 0, 0, 0);
@@ -221,13 +241,13 @@ QWidget *SystemPopover::buildHomePage(QWidget *parent)
     m_dndTile = new LayoutButton(page);
     m_dndTile->setObjectName(QStringLiteral("dndCard"));
     m_dndTile->setCursor(Qt::PointingHandCursor);
-    m_dndTile->setMinimumHeight(AdaptiveUi::minControlHeight(font(), 24));
+    m_dndTile->setMinimumHeight(AdaptiveUi::minControlHeight(font(), 22));
     auto *dndRow = new QHBoxLayout(m_dndTile);
-    dndRow->setContentsMargins(9, 6, 9, 6);
-    dndRow->setSpacing(8);
+    dndRow->setContentsMargins(8, 5, 8, 5);
+    dndRow->setSpacing(6);
     m_dndBadge = new QLabel(m_dndTile);
     m_dndBadge->setAttribute(Qt::WA_TransparentForMouseEvents);
-    styleCircleBadge(m_dndBadge, FloatingIcons::Moon, QColor(255, 255, 255, 12), QColor("#cbd5e1"), 30);
+    styleCircleBadge(m_dndBadge, FloatingIcons::Moon, QColor(255, 255, 255, 12), QColor("#cbd5e1"), 28);
     dndRow->addWidget(m_dndBadge);
     auto *dndText = new QVBoxLayout();
     dndText->setContentsMargins(0, 0, 0, 0);
@@ -253,52 +273,6 @@ QWidget *SystemPopover::buildHomePage(QWidget *parent)
 
     upper->addWidget(rightHost);
     v->addLayout(upper);
-
-    // ---- Network Routing & Overlay Strip (Mihomo + Tailscale side-by-side Bento cards) ----
-    auto *netStrip = new BentoLayout(true);
-    netStrip->setSpacing(10);
-
-    auto *mhCard = new QWidget(page);
-    mhCard->setObjectName(QStringLiteral("bentoGroup"));
-    auto *mhLay = new QVBoxLayout(mhCard);
-    mhLay->setContentsMargins(7, 5, 7, 5);
-    mhLay->setSpacing(0);
-    mhLay->addWidget(makeConnRow(mhCard, QStringLiteral("Mihomo"), UiLanguage::text("规则 · 检测中"),
-                                 FloatingIcons::Proxy, QColor("#10b981"),
-                                 &m_homeMhBadge, &m_homeMhSub,
-                                 UiLanguage::text("点击圆标轮切 规则 / 全局 / 直连"),
-                                 [this] {
-                                     const QString next = (m_mhMode == QLatin1String("rule"))
-                                         ? QStringLiteral("global")
-                                         : (m_mhMode == QLatin1String("global")
-                                                ? QStringLiteral("direct")
-                                                : QStringLiteral("rule"));
-                                     setMihomoMode(next);
-                                 },
-                                 [this] { showPage(PageMihomo); }));
-    netStrip->addWidget(mhCard);
-
-    auto *tsCard = new QWidget(page);
-    tsCard->setObjectName(QStringLiteral("bentoGroup"));
-    auto *tsLay = new QVBoxLayout(tsCard);
-    tsLay->setContentsMargins(7, 5, 7, 5);
-    tsLay->setSpacing(0);
-    auto *tsRow = makeConnRow(tsCard, UiLanguage::text("Tailscale"), UiLanguage::text("检测中…"),
-                              FloatingIcons::Globe, QColor(255, 255, 255, 28),
-                              &m_homeTsBadge, &m_homeTsSub,
-                              UiLanguage::text("打开 Tailscale 出口节点"),
-                              [this] { showPage(PageTailscale); },
-                              [this] { showPage(PageTailscale); });
-    tsRow->setObjectName(QStringLiteral("tailscaleHomeRow"));
-    m_homeTsBadge->setObjectName(QStringLiteral("tailscaleHomeBadge"));
-    m_homeTsBadge->setAccessibleName(UiLanguage::text("打开 Tailscale 出口节点"));
-    m_homeTsSub->setObjectName(QStringLiteral("tailscaleHomeSummary"));
-    m_homeTsSub->setProperty("systemPopoverDataLabel", true);
-    AdaptiveUi::configureElidedDataLabel(m_homeTsSub, UiLanguage::text("检测中…"));
-    m_homeTsSub->parentWidget()->setAccessibleName(UiLanguage::text("打开 Tailscale 出口节点"));
-    tsLay->addWidget(tsRow);
-    netStrip->addWidget(tsCard);
-    v->addLayout(netStrip);
 
     // ---- Auto-Hiding Unread Notification Banner (replaces system notification bar) ----
     m_notifHomeCard = new LayoutButton(page);
@@ -340,9 +314,6 @@ QWidget *SystemPopover::buildHomePage(QWidget *parent)
 
     buildMediaCard(page);
     v->addWidget(m_mprisCard);
-
-    // ---- Bottom System Action Dock (generous tactile Settings / Lock / Power buttons) ----
-    v->addWidget(buildHomeActionDock(page));
     v->addStretch(1);
 
     return page;
@@ -359,7 +330,7 @@ void SystemPopover::syncHomeFromSnapshot()
     const bool wifiOn = !m_cachedWifiSsid.isEmpty() && m_wifiRadioEnabled && !m_hsActive;
     styleCircleOrbBtn(m_homeWifiBadge, FloatingIcons::Wifi,
                       wifiOn ? QColor(56, 152, 255, 62) : QColor(255, 255, 255, 12),
-                      wifiOn ? QColor("#bae6fd") : QColor("#94a3b8"), wifiOn, 32);
+                      wifiOn ? QColor("#bae6fd") : QColor("#94a3b8"), wifiOn, 30);
     if (m_hsActive) {
         setStatusText(m_homeWifiSub, UiLanguage::text("热点共享中"));
     } else if (wifiOn) {
@@ -373,7 +344,7 @@ void SystemPopover::syncHomeFromSnapshot()
         m_homeWwanRow->setVisible(m_wwanAvailable);
         styleCircleOrbBtn(m_homeWwanBadge, FloatingIcons::Cellular,
                           m_wwanEnabled ? QColor(52, 211, 153, 56) : QColor(255, 255, 255, 12),
-                          m_wwanEnabled ? QColor("#a7f3d0") : QColor("#94a3b8"), m_wwanEnabled, 32);
+                          m_wwanEnabled ? QColor("#a7f3d0") : QColor("#94a3b8"), m_wwanEnabled, 30);
         if (!m_wwanEnabled) setStatusText(m_homeWwanSub, UiLanguage::text("已关闭"));
         else if (m_wwanConnected) {
             const QString tech = m_cellTech.isEmpty() ? QStringLiteral("4G") : m_cellTech;
@@ -386,7 +357,7 @@ void SystemPopover::syncHomeFromSnapshot()
     // Home Hotspot row
     styleCircleOrbBtn(m_homeHotspotBadge, FloatingIcons::Hotspot,
                       m_hsActive ? QColor(52, 211, 153, 56) : QColor(255, 255, 255, 12),
-                      m_hsActive ? QColor("#a7f3d0") : QColor("#94a3b8"), m_hsActive, 32);
+                      m_hsActive ? QColor("#a7f3d0") : QColor("#94a3b8"), m_hsActive, 30);
 #ifdef Q_OS_MACOS
     setStatusText(m_homeHotspotSub, m_hsActive ? UiLanguage::text("共享中") : UiLanguage::text("未开启"));
 #else
@@ -405,7 +376,7 @@ void SystemPopover::syncHomeFromSnapshot()
     const bool btOn = st.bluetoothPowered || m_btPowered;
     styleCircleOrbBtn(m_homeBtBadge, FloatingIcons::Bluetooth,
                       btOn ? QColor(56, 152, 255, 62) : QColor(255, 255, 255, 12),
-                      btOn ? QColor("#bae6fd") : QColor("#94a3b8"), btOn, 32);
+                      btOn ? QColor("#bae6fd") : QColor("#94a3b8"), btOn, 30);
     if (!btOn) setStatusText(m_homeBtSub, UiLanguage::text("已关闭"));
     else if (!m_cachedBtSummary.isEmpty()) AdaptiveUi::configureElidedDataLabel(m_homeBtSub, m_cachedBtSummary);
     else setStatusText(m_homeBtSub, UiLanguage::text("已开启"));
@@ -419,7 +390,7 @@ void SystemPopover::syncHomeFromSnapshot()
                         : (m_mhMode == QLatin1String("direct") ? QColor("#fde68a")
                            : (m_mhMode == QLatin1String("global") ? QColor("#bae6fd")
                                                                   : QColor("#a7f3d0")));
-    styleCircleOrbBtn(m_homeMhBadge, FloatingIcons::Proxy, mhBg, mhFg, m_mhReachable, 32);
+    styleCircleOrbBtn(m_homeMhBadge, FloatingIcons::Proxy, mhBg, mhFg, m_mhReachable, 30);
     if (m_mhReachable) {
         const QString modeCn = (m_mhMode == QLatin1String("global")) ? UiLanguage::text("全局")
                              : (m_mhMode == QLatin1String("direct") ? UiLanguage::text("直连") : UiLanguage::text("规则"));
@@ -434,7 +405,7 @@ void SystemPopover::syncHomeFromSnapshot()
     repolish(m_dndTile);
     styleCircleBadge(m_dndBadge, FloatingIcons::Moon,
                      st.dndEnabled ? QColor(139, 92, 246, 68) : QColor(255, 255, 255, 12),
-                     st.dndEnabled ? QColor("#ede9fe") : QColor("#94a3b8"), 30,
+                     st.dndEnabled ? QColor("#ede9fe") : QColor("#94a3b8"), 28,
                      st.dndEnabled ? QColor(167, 139, 250, 150) : QColor(255, 255, 255, 24));
     setStatusText(m_dndSub, st.dndEnabled ? UiLanguage::text("已开启") : UiLanguage::text("已关闭"));
 

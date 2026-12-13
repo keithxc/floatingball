@@ -27,6 +27,7 @@ public:
     void addButton(QAbstractButton *button, int priority = 0);
     // Reliable even when the original button is already hidden by overflow.
     void setButtonVisible(QAbstractButton *button, bool visible);
+    void setSpacing(int spacing);
     QSize sizeHint() const override;
     QSize minimumSizeHint() const override;
 

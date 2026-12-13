@@ -102,26 +102,6 @@ QToolButton *makeHeaderButton(QWidget *parent, const QString &objName, FloatingI
     return b;
 }
 
-QToolButton *makeDockButton(QWidget *parent, const QString &objName, FloatingIcons::Icon icon,
-                            const QColor &ink, const QString &label, const QString &tip)
-{
-    auto *b = new QToolButton(parent);
-    b->setObjectName(objName);
-    b->setIcon(FloatingIcons::make(icon, ink, 16));
-    b->setIconSize(QSize(16, 16));
-    b->setText(label);
-    b->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
-    b->setToolTip(tip);
-    b->setAccessibleName(label);
-    b->setAccessibleDescription(tip);
-    applyFontScale(b, 0.94, QFont::DemiBold);
-    b->setMinimumHeight(qMax(38, AdaptiveUi::minControlHeight(b->font(), 14)));
-    b->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
-    AdaptiveUi::fitButton(b);
-    b->setCursor(Qt::PointingHandCursor);
-    return b;
-}
-
 void applyFontScale(QWidget *widget, qreal factor, QFont::Weight weight)
 {
     if (!widget) return;

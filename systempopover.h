@@ -134,7 +134,7 @@ private:
 
     void initializeLayout();
     void initializePowerPill(QWidget *parent);
-    QWidget *buildHomeActionDock(QWidget *parent);
+    void initializeHeaderPowerButtons(QWidget *parent, AdaptiveUi::AdaptiveOverflowBar *bar);
     void syncPowerPill(const SystemStatusSnapshot &st);
     QHBoxLayout *buildHomeSliders(QWidget *page);
     void buildMediaCard(QWidget *page);
