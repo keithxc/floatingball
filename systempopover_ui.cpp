@@ -1,16 +1,60 @@
 #include "systempopover_ui.h"
 #include "systempopover_widgets.h"
 #include "touchscroll.h"
-#include <QHBoxLayout>
+#include <QApplication>
 #include <QAbstractButton>
-#include <QLineEdit>
+#include <QEvent>
+#include <QHBoxLayout>
 #include <QLabel>
+#include <QLineEdit>
 #include <QScrollArea>
 #include <QStyle>
 #include <QToolButton>
 #include <QVBoxLayout>
+#include <cmath>
 
 namespace SystemPopoverUi {
+namespace {
+void applyScaledFontNow(QWidget *widget, qreal factor, QFont::Weight weight)
+{
+    QFont f = QApplication::font();
+    if (f.pointSizeF() > 0.0) {
+        f.setPointSizeF(qMax(8.5, f.pointSizeF() * factor));
+    } else if (f.pixelSize() > 0) {
+        f.setPixelSize(qMax(10, qRound(f.pixelSize() * factor)));
+    }
+    if (weight != QFont::Normal) f.setWeight(weight);
+    if (widget->font() != f) widget->setFont(f);
+}
+
+class RelativeFontBinding final : public QObject
+{
+public:
+    RelativeFontBinding(QWidget *target, qreal factor, QFont::Weight weight)
+        : QObject(target), m_target(target), m_factor(factor), m_weight(weight)
+    {
+        if (qApp) qApp->installEventFilter(this);
+        applyScaledFontNow(target, factor, weight);
+    }
+    void updateSpec(qreal factor, QFont::Weight weight)
+    {
+        m_factor = factor;
+        m_weight = weight;
+        if (m_target) applyScaledFontNow(m_target, m_factor, m_weight);
+    }
+protected:
+    bool eventFilter(QObject *, QEvent *event) override
+    {
+        if (event->type() == QEvent::ApplicationFontChange && m_target)
+            applyScaledFontNow(m_target, m_factor, m_weight);
+        return false;
+    }
+private:
+    QWidget *m_target;
+    qreal m_factor;
+    QFont::Weight m_weight;
+};
+} // namespace
 
 LayoutButton::LayoutButton(QWidget *parent) : QPushButton(parent)
 {
@@ -43,18 +87,51 @@ int LayoutButton::heightForWidth(int width) const
 }
 
 QToolButton *makeHeaderButton(QWidget *parent, const QString &objName, FloatingIcons::Icon icon,
-                            const QColor &ink, const QString &tip)
+                              const QColor &ink, const QString &tip)
 {
     auto *b = new QToolButton(parent);
     b->setObjectName(objName);
-    b->setIcon(FloatingIcons::make(icon, ink, 14));
-    b->setIconSize(QSize(14, 14));
+    b->setIcon(FloatingIcons::make(icon, ink, 16));
+    b->setIconSize(QSize(16, 16));
     b->setToolTip(tip);
-    b->setMinimumSize(26, 26);
+    const int dim = qMax(32, AdaptiveUi::minControlHeight(b->font(), 8));
+    b->setMinimumSize(dim, dim);
     AdaptiveUi::fitButton(b);
     b->setAccessibleName(tip);
     b->setCursor(Qt::PointingHandCursor);
     return b;
+}
+
+QToolButton *makeDockButton(QWidget *parent, const QString &objName, FloatingIcons::Icon icon,
+                            const QColor &ink, const QString &label, const QString &tip)
+{
+    auto *b = new QToolButton(parent);
+    b->setObjectName(objName);
+    b->setIcon(FloatingIcons::make(icon, ink, 16));
+    b->setIconSize(QSize(16, 16));
+    b->setText(label);
+    b->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+    b->setToolTip(tip);
+    b->setAccessibleName(label);
+    b->setAccessibleDescription(tip);
+    applyFontScale(b, 0.94, QFont::DemiBold);
+    b->setMinimumHeight(qMax(38, AdaptiveUi::minControlHeight(b->font(), 14)));
+    b->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+    AdaptiveUi::fitButton(b);
+    b->setCursor(Qt::PointingHandCursor);
+    return b;
+}
+
+void applyFontScale(QWidget *widget, qreal factor, QFont::Weight weight)
+{
+    if (!widget) return;
+    for (QObject *child : widget->children()) {
+        if (auto *existing = dynamic_cast<RelativeFontBinding *>(child)) {
+            existing->updateSpec(factor, weight);
+            return;
+        }
+    }
+    new RelativeFontBinding(widget, factor, weight);
 }
 
 QWidget *makeIosSwitchCard(QWidget *parent, const QString &label, IosToggleSwitch **outToggle,
@@ -216,6 +293,22 @@ void setDataButtonText(QAbstractButton *button, const QString &text)
 
 void fitPageControls(QWidget *page)
 {
+    for (auto *label : page->findChildren<QLabel *>()) {
+        const QString name = label->objectName();
+        if (name == QLatin1String("ccTitle"))
+            applyFontScale(label, 1.10, QFont::Bold);
+        else if (name == QLatin1String("rowTitle"))
+            applyFontScale(label, 1.00, QFont::DemiBold);
+        else if (name == QLatin1String("rowSub") || name == QLatin1String("ccSub")
+                 || name == QLatin1String("ccMeta") || name == QLatin1String("sliderTag")
+                 || name == QLatin1String("tailscaleHomeSummary")
+                 || name == QLatin1String("tailscaleIp")
+                 || name == QLatin1String("tailscaleTailnet")
+                 || name == QLatin1String("tailscaleCurrentExit")
+                 || name == QLatin1String("tailscaleLanHint")
+                 || name == QLatin1String("tailscalePeersSummary"))
+            applyFontScale(label, 0.86, QFont::Normal);
+    }
     for (auto *button : page->findChildren<QAbstractButton *>()) {
         if (auto *tool = qobject_cast<QToolButton *>(button);
             tool && !tool->text().isEmpty() && tool->toolButtonStyle() != Qt::ToolButtonTextUnderIcon) {
@@ -242,7 +335,7 @@ void fitPageControls(QWidget *page)
     }
 }
 
-QWidget *scrollablePage(QWidget *page)
+QWidget *scrollablePage(QWidget *page, std::function<void()> onSwipeBack)
 {
     fitPageControls(page);
     auto *scroll = new QScrollArea(page->parentWidget());
@@ -264,7 +357,11 @@ QWidget *scrollablePage(QWidget *page)
     scroll->setAutoFillBackground(false);
     scroll->viewport()->setAutoFillBackground(false);
     page->setAutoFillBackground(false);
-    TouchScrollController::install(scroll);
+    if (auto *ts = TouchScrollController::install(scroll); ts && onSwipeBack) {
+        ts->onHorizontalSwipe = [cb = std::move(onSwipeBack)](int d) {
+            if (d < 0) cb();
+        };
+    }
     return scroll;
 }
 

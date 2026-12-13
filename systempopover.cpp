@@ -32,7 +32,7 @@ SystemPopover::SystemPopover(SystemStatusMonitor *monitor, QWidget *parent)
     setWindowFlags(Qt::Tool | Qt::FramelessWindowHint | Qt::WindowStaysOnTopHint);
     setAttribute(Qt::WA_MacAlwaysShowToolWindow);
     setAttribute(Qt::WA_TranslucentBackground);
-    resize(396, 360);
+    resize(412, 396);
     setMinimumSize(0, 0);
     setProperty("panelBlurInset", 10);
     setProperty("panelBlurRadius", 24);
@@ -133,11 +133,11 @@ void SystemPopover::positionNear(const QPoint &anchorGlobal)
     setProperty("floatingballAssignedScreen", QVariant::fromValue(screen));
     const QRect b = screen->availableGeometry();
     const int margin = 12;
-    int naturalW = 396;
+    int naturalW = 412;
     if (m_stack && m_stack->count() > PageHome) {
         if (auto *scroll = qobject_cast<QScrollArea *>(m_stack->widget(PageHome))) {
             if (QWidget *page = scroll->widget())
-                naturalW = qMax(naturalW, qMin(460, page->sizeHint().width() + 40));
+                naturalW = qMax(naturalW, qMin(460, page->sizeHint().width() + 48));
         }
     }
     resize(qMin(qMax(naturalW, width()), qMax(1, b.width() - 2 * margin)),
@@ -210,20 +210,23 @@ void SystemPopover::updatePopoverHeight()
         if (auto *scroll = qobject_cast<QScrollArea *>(m_stack->currentWidget())) {
             if (QWidget *page = scroll->widget()) {
                 if (QLayout *l = page->layout()) l->activate();
-                const int contentW = qMax(1, width() - 36);
+                const int contentW = qMax(1, width() - 44);
                 const int contentH = page->hasHeightForWidth()
                     ? page->heightForWidth(contentW) : page->sizeHint().height();
-                int chromeH = 44; // outer(20) + card top/bottom(22) + rounding(2)
+                int chromeH = 46; // outer(20) + card top/bottom(24) + rounding(2)
                 if (auto *card = findChild<QWidget *>(QStringLiteral("ccCard"), Qt::FindDirectChildrenOnly)) {
                     if (auto *cardLayout = card->layout()) {
                         for (int i = 0; i < cardLayout->count(); ++i) {
                             QWidget *w = cardLayout->itemAt(i)->widget();
                             if (!w || w == m_stack || w->isHidden()) continue;
-                            chromeH += qMax(w->minimumSizeHint().height(), w->sizeHint().height()) + cardLayout->spacing();
+                            const int wh = w->hasHeightForWidth()
+                                ? w->heightForWidth(contentW)
+                                : qMax(w->minimumSizeHint().height(), w->sizeHint().height());
+                            chromeH += wh + cardLayout->spacing();
                         }
                     }
                 }
-                preferred = qMax(300, contentH + chromeH);
+                preferred = qMax(320, contentH + chromeH);
             }
         }
     }
@@ -350,6 +353,8 @@ void SystemPopover::syncHeaderForPage()
     else if (m_currentPage == PageNotifications) m_titleLbl->setText(UiLanguage::text("通知中心"));
     else if (m_currentPage == PageDisplay) m_titleLbl->setText(UiLanguage::text("多显示器亮度"));
     else if (m_currentPage == PageTailscale) m_titleLbl->setText(QStringLiteral("Tailscale"));
+    if (m_titleLbl && m_titleLbl->parentWidget() && m_titleLbl->parentWidget()->layout())
+        m_titleLbl->parentWidget()->layout()->invalidate();
 }
 
 void SystemPopover::refreshCurrentPage()

@@ -100,6 +100,11 @@ struct Fake {
     bool onlineAvailable = true;
     bool secondOnline = false;
     bool error = false;
+    bool setError = false;
+    bool advertiseExit = false;
+    bool richPrefs = false;
+    bool acceptRoutes = true;
+    bool shieldsUp = false;
     bool holdStatus = false;
     bool holdSet = false;
     QList<QStringList> commands;
@@ -115,12 +120,19 @@ struct Fake {
                 {"HostName", online ? exitHost : QStringLiteral("Offline exit")},
                 {"DNSName", online ? "online.fixture.ts.net." : "offline.fixture.ts.net."},
                 {"TailscaleIPs", QJsonArray{ip}}, {"Online", online ? onlineAvailable : secondOnline}, {"Active", online ? onlineAvailable : secondOnline},
+                {"CurAddr", richPrefs && online ? QStringLiteral("192.168.1.2:41641") : QString()},
+                {"Relay", richPrefs ? QStringLiteral("headscale") : QString()},
+                {"RxBytes", richPrefs && online ? 2048 : 0},
+                {"TxBytes", richPrefs && online ? 4096 : 0},
                 {"ExitNodeOption", true}, {"ExitNode", exitIp == ip},
                 {"Location", noLocation ? QJsonObject{} : cityOnly ? QJsonObject{{"City", "Taipei"}}
                     : QJsonObject{{"CountryCode", "TW"}, {"City", "Taipei"}}}};
         };
+        QJsonObject self{{"HostName", host}, {"TailscaleIPs", QJsonArray{"100.64.0.1"}}, {"Online", true}};
+        if (advertiseExit) self.insert("ExitNodeOption", true);
+        if (richPrefs) self.insert("Relay", "headscale");
         QJsonObject root{{"BackendState", backend},
-            {"Self", QJsonObject{{"HostName", host}, {"TailscaleIPs", QJsonArray{"100.64.0.1"}}, {"Online", true}}},
+            {"Self", self},
             {"CurrentTailnet", QJsonObject{{"Name", "fixture.ts.net"}, {"MagicDNSSuffix", "fixture.ts.net"}}},
             {"Peer", noNodes ? QJsonObject{} : QJsonObject{{"peer-online", peer(true)}, {"peer-offline", peer(false)}}}};
         if (!exitIp.isEmpty()) root.insert("ExitNodeStatus", QJsonObject{
@@ -155,15 +167,33 @@ struct Fake {
                 if (holdStatus) reads.append({std::move(done), std::move(result)});
                 else done(std::move(result));
             } else if (args == QStringList{QStringLiteral("debug"), QStringLiteral("prefs")}) {
-                const auto prefs = unknownLan ? QJsonObject{} : QJsonObject{{"ExitNodeAllowLANAccess", allowLan}};
+                QJsonObject prefs = unknownLan ? QJsonObject{} : QJsonObject{{"ExitNodeAllowLANAccess", allowLan}};
+                if (richPrefs) {
+                    prefs.insert("AdvertiseRoutes", advertiseExit ? QJsonArray{"0.0.0.0/0", "::/0"} : QJsonArray{});
+                    prefs.insert("RouteAll", acceptRoutes);
+                    prefs.insert("ShieldsUp", shieldsUp);
+                }
                 done({0, QJsonDocument(prefs).toJson(), {}});
             } else if (args.value(0) == QLatin1String("set")) {
+                if (setError) {
+                    done({1, {}, "Access denied: checkprefs access denied"});
+                    return;
+                }
                 for (const auto &arg : args) {
                     if (arg.startsWith(QLatin1String("--exit-node="))) exitIp = arg.mid(12);
                     if (arg.startsWith(QLatin1String("--exit-node-allow-lan-access="))) allowLan = arg.endsWith(QLatin1String("true"));
+                    if (arg.startsWith(QLatin1String("--advertise-exit-node="))) advertiseExit = arg.endsWith(QLatin1String("true"));
+                    if (arg.startsWith(QLatin1String("--accept-routes="))) acceptRoutes = arg.endsWith(QLatin1String("true"));
+                    if (arg.startsWith(QLatin1String("--shields-up="))) shieldsUp = arg.endsWith(QLatin1String("true"));
                 }
                 if (holdSet) writeDone = std::move(done);
                 else done({0, {}, {}});
+            } else if (args == QStringList{QStringLiteral("down")}) {
+                backend = QStringLiteral("Stopped");
+                done({0, {}, {}});
+            } else if (args == QStringList{QStringLiteral("up")}) {
+                backend = QStringLiteral("Running");
+                done({0, {}, {}});
             } else throw std::runtime_error("unexpected fake command");
         };
     }
@@ -484,6 +514,55 @@ void exercise()
             }
         }
     }
+
+    // Exercise power toggle (down/up), advertise-exit-node auto-clear, quick toggles, peer link tab, and error banner.
+    fake.richPrefs = true;
+    fake.advertiseExit = true;
+    fake.exitIp.clear();
+    pop.refreshCurrentPage();
+    check(eventually([&] { return direct->isEnabled() && named<QWidget>(pop, "tailscaleQuickBar")->isVisible(); }),
+          "rich prefs reveal quick feature toggles");
+    click(node(pop, QStringLiteral("100.64.0.2")));
+    check(eventually([&] { return lan->isEnabled() && !fake.advertiseExit; }),
+          "selecting remote exit automatically disables local exit advertising");
+    check(fake.lastWrite().contains(QStringLiteral("--advertise-exit-node=false"))
+          && fake.lastWrite().contains(QStringLiteral("--exit-node=100.64.0.2")),
+          "exit selection sends atomic --advertise-exit-node=false alongside --exit-node");
+
+    // Permission failure displays floating status banner and styled error message.
+    fake.setError = true;
+    click(direct);
+    check(eventually([&] {
+        auto *msg = named<QLabel>(pop, "tailscaleMessage");
+        auto *banner = named<QLabel>(pop, "floatingStatusPill");
+        return msg->isVisible() && msg->property("error").toBool() && banner->isVisible();
+    }), "failed Tailscale write surfaces both styled alert and floating status banner");
+    fake.setError = false;
+
+    // Master power switch toggles down -> Stopped -> up -> Running.
+    auto *power = named<IosToggleSwitch>(pop, "tailscalePowerToggle");
+    check(power->isEnabled() && power->isChecked(), "power switch reflects Running state");
+    click(power);
+    check(eventually([&] { return power->isEnabled() && !power->isChecked() && !direct->isEnabled(); }),
+          "power switch down pauses Tailscale and stays enabled to reconnect");
+    click(power);
+    check(eventually([&] { return power->isEnabled() && power->isChecked() && direct->isEnabled(); }),
+          "power switch up reconnects Tailscale");
+
+    // Switch to Peers link-status tab and verify direct/offline summary and peer cards.
+    auto *tabs = named<QWidget>(pop, "tailscaleViewTabs");
+    QToolButton *peersTab = nullptr;
+    for (auto *btn : tabs->findChildren<QToolButton *>())
+        if (btn->property("tailscaleFocusKey").toString() == QLatin1String("tab:peers")) peersTab = btn;
+    check(peersTab != nullptr && peersTab->isVisible(), "peers link-status tab visible");
+    click(peersTab);
+    drain();
+    auto *peersSummary = named<QLabel>(pop, "tailscalePeersSummary");
+    check(peersSummary->isVisible() && peersSummary->text().contains(QStringLiteral("DERP headscale")),
+          "peers tab displays direct/relay summary and home DERP");
+    check(pop.findChildren<QPushButton *>(QStringLiteral("tailscalePeerCard")).size() == 2,
+          "peers tab renders all tailnet peers with link badges");
+
     check(pop.findChildren<QProcess *>().isEmpty(), "all captures and clicks stayed on fake runner");
 }
 } // namespace

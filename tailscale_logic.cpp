@@ -126,6 +126,20 @@ QString Node::label() const
     return id;
 }
 
+LinkMode Node::linkMode() const
+{
+    if (!online) return LinkMode::Offline;
+    if (!curAddr.isEmpty()) return LinkMode::Direct;
+    if (!peerRelay.isEmpty()) return LinkMode::PeerRelay;
+    if (active && !relay.isEmpty()) return LinkMode::Relay;
+    return LinkMode::Idle;
+}
+
+bool Status::isAdvertisingExitNode() const
+{
+    return advertiseExitNode.value_or(selfExitNodeOption);
+}
+
 Status parseStatusJson(const QByteArray &json)
 {
     if (json.size() > statusStdoutLimit)
@@ -164,6 +178,8 @@ Status parseStatusJson(const QByteArray &json)
     result.dnsName = self.value("DNSName").toString();
     result.ip = firstIp(addresses(self.value("TailscaleIPs")), false);
     if (result.ip.isEmpty()) result.ip = firstIp(addresses(root.value("TailscaleIPs")), false);
+    result.selfRelay = self.value("Relay").toString();
+    result.selfExitNodeOption = self.value("ExitNodeOption").toBool();
     result.magicDnsSuffix = root.value("MagicDNSSuffix").toString();
     const auto tailnet = root.value("CurrentTailnet").toObject();
     if (result.magicDnsSuffix.isEmpty())
@@ -200,7 +216,7 @@ Status parseStatusJson(const QByteArray &json)
         const QString id = peer.value("ID").toString();
         const QString ip = firstIp(addresses(peer.value("TailscaleIPs")));
         const bool selected = !selectedKey.isEmpty() && it.key() == selectedKey;
-        if (!peer.value("ExitNodeOption").toBool() && !selected) continue;
+        const bool exitOption = peer.value("ExitNodeOption").toBool();
         Node node;
         node.id = id.isEmpty() ? it.key() : id;
         node.hostName = peer.value("HostName").toString();
@@ -211,9 +227,17 @@ Status parseStatusJson(const QByteArray &json)
         node.countryCode = location.value("CountryCode").toString();
         node.city = location.value("City").toString();
         node.os = peer.value("OS").toString();
+        node.curAddr = peer.value("CurAddr").toString().trimmed();
+        node.relay = peer.value("Relay").toString().trimmed();
+        node.peerRelay = peer.value("PeerRelay").toString().trimmed();
+        node.rxBytes = quint64(qMax<qint64>(0, peer.value("RxBytes").toInteger()));
+        node.txBytes = quint64(qMax<qint64>(0, peer.value("TxBytes").toInteger()));
         node.online = peer.value("Online").toBool();
         node.active = peer.value("Active").toBool();
         node.selected = selected;
+        node.exitOption = exitOption;
+        result.peers.append(node);
+        if (!exitOption && !selected) continue;
         result.nodes.append(node);
         if (selected) {
             result.exitLabel = node.label();
@@ -228,25 +252,70 @@ Status parseStatusJson(const QByteArray &json)
             < std::tuple(!b.selected, !b.online, b.label().toCaseFolded(), b.label(),
                          b.id, b.dnsName, b.ip);
     });
+    auto linkRank = [](LinkMode m) {
+        switch (m) {
+        case LinkMode::Direct: return 0;
+        case LinkMode::PeerRelay: return 1;
+        case LinkMode::Relay: return 2;
+        case LinkMode::Idle: return 3;
+        case LinkMode::Offline: return 4;
+        }
+        return 4;
+    };
+    std::stable_sort(result.peers.begin(), result.peers.end(), [&](const Node &a, const Node &b) {
+        return std::tuple(!a.selected, linkRank(a.linkMode()), a.label().toCaseFolded(), a.label(),
+                          a.id, a.dnsName, a.ip)
+            < std::tuple(!b.selected, linkRank(b.linkMode()), b.label().toCaseFolded(), b.label(),
+                         b.id, b.dnsName, b.ip);
+    });
     if (result.exitLabel.isEmpty()) result.exitLabel = result.exitIp;
     if (result.exitLabel.isEmpty()) result.exitLabel = result.exitId;
     return result;
 }
 
-std::optional<bool> parseAllowLanPrefs(const QByteArray &json)
+Prefs parsePrefsJson(const QByteArray &json)
 {
-    if (json.size() > commandStdoutLimit) return std::nullopt;
+    Prefs prefs;
+    if (json.size() > commandStdoutLimit) return prefs;
     const auto document = QJsonDocument::fromJson(json);
-    if (!document.isObject()) return std::nullopt;
+    if (!document.isObject()) return prefs;
     const auto root = document.object();
     for (const auto *key : {"Err", "Error"}) {
         const auto error = root.value(QLatin1String(key));
         if (!error.isUndefined() && !error.isNull() && error != QJsonValue(false)
-            && error != QJsonValue(QString())) return std::nullopt;
+            && error != QJsonValue(QString())) return prefs;
     }
-    const auto value = root.value("ExitNodeAllowLANAccess");
-    if (!value.isBool()) return std::nullopt;
-    return value.toBool();
+    prefs.available = true;
+    if (const auto v = root.value("ExitNodeAllowLANAccess"); v.isBool())
+        prefs.allowLan = v.toBool();
+    if (const auto v = root.value("RouteAll"); v.isBool())
+        prefs.acceptRoutes = v.toBool();
+    if (const auto v = root.value("ShieldsUp"); v.isBool())
+        prefs.shieldsUp = v.toBool();
+    if (const auto v = root.value("OperatorUser"); v.isString())
+        prefs.operatorUser = v.toString().trimmed();
+    if (root.contains("AdvertiseRoutes")) {
+        const auto v = root.value("AdvertiseRoutes");
+        if (v.isNull()) {
+            prefs.advertiseExitNode = false;
+        } else if (v.isArray()) {
+            bool advertises = false;
+            for (const auto &route : v.toArray()) {
+                const auto r = route.toString();
+                if (r == QLatin1String("0.0.0.0/0") || r == QLatin1String("::/0")) {
+                    advertises = true;
+                    break;
+                }
+            }
+            prefs.advertiseExitNode = advertises;
+        }
+    }
+    return prefs;
+}
+
+std::optional<bool> parseAllowLanPrefs(const QByteArray &json)
+{
+    return parsePrefsJson(json).allowLan;
 }
 
 bool isValidExitNodeTarget(const QString &target)
@@ -271,22 +340,54 @@ bool isValidExitNodeTarget(const QString &target)
     return true;
 }
 
-QStringList buildSetExitNodeArgs(const QString &target, std::optional<bool> allowLan, QString *error)
+QStringList buildSetExitNodeArgs(const QString &target, std::optional<bool> allowLan,
+                                 bool disableAdvertiseExitNode, QString *error)
 {
     if (error) error->clear();
     if (!isValidExitNodeTarget(target)) {
         if (error) *error = UiLanguage::text("出口节点地址无效，请使用有效的 IP 地址或主机名。");
         return {};
     }
-    QStringList args{QStringLiteral("set"), QStringLiteral("--exit-node=") + target};
+    QStringList args{QStringLiteral("set")};
+    if (disableAdvertiseExitNode && !target.isEmpty())
+        args.append(QStringLiteral("--advertise-exit-node=false"));
+    args.append(QStringLiteral("--exit-node=") + target);
     if (!target.isEmpty() && allowLan.has_value())
         args.append(QStringLiteral("--exit-node-allow-lan-access=")
                     + (*allowLan ? QStringLiteral("true") : QStringLiteral("false")));
     return args;
 }
 
+QStringList buildSetExitNodeArgs(const QString &target, std::optional<bool> allowLan, QString *error)
+{
+    return buildSetExitNodeArgs(target, allowLan, false, error);
+}
+
 QStringList buildSetExitNodeArgs(const QString &target, bool allowLan, QString *error)
 {
-    return buildSetExitNodeArgs(target, std::optional<bool>(allowLan), error);
+    return buildSetExitNodeArgs(target, std::optional<bool>(allowLan), false, error);
+}
+
+QStringList buildSetRunningArgs(bool up)
+{
+    return {up ? QStringLiteral("up") : QStringLiteral("down")};
+}
+
+QStringList buildSetAdvertiseExitNodeArgs(bool advertise, bool clearExitNode)
+{
+    QStringList args{QStringLiteral("set")};
+    if (advertise && clearExitNode)
+        args.append(QStringLiteral("--exit-node="));
+    args.append(QStringLiteral("--advertise-exit-node=")
+                + (advertise ? QStringLiteral("true") : QStringLiteral("false")));
+    return args;
+}
+
+QStringList buildSetBoolPrefArgs(BoolPref pref, bool enabled)
+{
+    const QString flag = (pref == BoolPref::AcceptRoutes)
+        ? QStringLiteral("--accept-routes=")
+        : QStringLiteral("--shields-up=");
+    return {QStringLiteral("set"), flag + (enabled ? QStringLiteral("true") : QStringLiteral("false"))};
 }
 } // namespace Tailscale

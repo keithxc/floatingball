@@ -59,7 +59,7 @@ QString executable()
     return {};
 }
 
-enum class Diagnostic { Other, Permission, LoggedOut, Stopped };
+enum class Diagnostic { Other, Permission, LoggedOut, Stopped, ExitNodeConflict };
 
 Diagnostic diagnostic(const QByteArray &stderrBytes)
 {
@@ -67,6 +67,9 @@ Diagnostic diagnostic(const QByteArray &stderrBytes)
     const auto error = stderrBytes.toLower();
     if (error.contains("permission") || error.contains("access denied") || error.contains("not permitted"))
         return Diagnostic::Permission;
+    if (error.contains("cannot advertise") || error.contains("advertise an exit node")
+        || error.contains("exit node while advertising") || error.contains("cannot use an exit node"))
+        return Diagnostic::ExitNodeConflict;
     if (error.contains("login") || error.contains("logged out") || error.contains("not logged in"))
         return Diagnostic::LoggedOut;
     if (error.contains("connect") || error.contains("daemon") || error.contains("tailscaled")
@@ -93,6 +96,8 @@ QString commandError(const Tailscale::CommandResult &result)
 #else
         return UiLanguage::text("Tailscale 权限不足，请在客户端授权当前用户后重试。");
 #endif
+    case Diagnostic::ExitNodeConflict:
+        return UiLanguage::text("本机正在提供出口节点，无法同时使用其他出口节点，请先关闭本机出口宣告。");
     case Diagnostic::LoggedOut:
         return UiLanguage::text("Tailscale 尚未登录，请打开客户端登录后重试。");
     case Diagnostic::Stopped:
@@ -240,8 +245,16 @@ void Service::refreshStatus(std::function<void(Status)> completion)
                    [guard, status = std::move(status), completion = std::move(completion)]
                    (CommandResult prefs) mutable {
             if (!guard) return;
-            if (prefs.exitCode == 0) status.allowLan = parseAllowLanPrefs(prefs.out);
-            prefs = {}; // Only the optional boolean survives the private prefs result.
+            if (prefs.exitCode == 0) {
+                const auto parsed = parsePrefsJson(prefs.out);
+                status.prefsLoaded = parsed.available;
+                status.allowLan = parsed.allowLan;
+                status.advertiseExitNode = parsed.advertiseExitNode;
+                status.acceptRoutes = parsed.acceptRoutes;
+                status.shieldsUp = parsed.shieldsUp;
+                status.operatorUser = parsed.operatorUser;
+            }
+            prefs = {}; // Only sanitized fields survive the private prefs result.
             if (completion) completion(std::move(status));
         });
     });
@@ -250,14 +263,21 @@ void Service::refreshStatus(std::function<void(Status)> completion)
 void Service::selectExitNode(const QString &target, bool allowLan,
                              std::function<void(bool, QString)> completion)
 {
-    selectExitNode(target, std::optional<bool>(allowLan), std::move(completion));
+    selectExitNode(target, std::optional<bool>(allowLan), false, std::move(completion));
 }
 
 void Service::selectExitNode(const QString &target, std::optional<bool> allowLan,
                              std::function<void(bool, QString)> completion)
 {
+    selectExitNode(target, allowLan, false, std::move(completion));
+}
+
+void Service::selectExitNode(const QString &target, std::optional<bool> allowLan,
+                             bool disableAdvertiseExitNode,
+                             std::function<void(bool, QString)> completion)
+{
     QString error;
-    const auto args = buildSetExitNodeArgs(target, allowLan, &error);
+    const auto args = buildSetExitNodeArgs(target, allowLan, disableAdvertiseExitNode, &error);
     if (args.isEmpty()) {
         QTimer::singleShot(0, this, [completion = std::move(completion), error] {
             if (completion) completion(false, error);
@@ -265,6 +285,40 @@ void Service::selectExitNode(const QString &target, std::optional<bool> allowLan
         return;
     }
     run(args, [completion = std::move(completion)](CommandResult result) {
+        const bool success = result.exitCode == 0;
+        const auto error = success ? QString() : commandError(result);
+        result = {};
+        if (completion) completion(success, error);
+    });
+}
+
+void Service::setRunning(bool up, std::function<void(bool, QString)> completion)
+{
+    run(buildSetRunningArgs(up), [completion = std::move(completion)](CommandResult result) {
+        const bool success = result.exitCode == 0;
+        const auto error = success ? QString() : commandError(result);
+        result = {};
+        if (completion) completion(success, error);
+    });
+}
+
+void Service::setAdvertiseExitNode(bool advertise, bool clearExitNode,
+                                   std::function<void(bool, QString)> completion)
+{
+    run(buildSetAdvertiseExitNodeArgs(advertise, clearExitNode),
+        [completion = std::move(completion)](CommandResult result) {
+        const bool success = result.exitCode == 0;
+        const auto error = success ? QString() : commandError(result);
+        result = {};
+        if (completion) completion(success, error);
+    });
+}
+
+void Service::setBoolPref(BoolPref pref, bool enabled,
+                          std::function<void(bool, QString)> completion)
+{
+    run(buildSetBoolPrefArgs(pref, enabled),
+        [completion = std::move(completion)](CommandResult result) {
         const bool success = result.exitCode == 0;
         const auto error = success ? QString() : commandError(result);
         result = {};

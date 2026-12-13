@@ -2261,5 +2261,221 @@
       <source>直连（不使用出口节点）</source>
       <translation>直接接続（出口ノードなし）</translation>
     </message>
+    <message>
+      <source>悬浮球</source>
+      <translation>オーブ</translation>
+    </message>
+    <message>
+      <source>设置</source>
+      <translation>設定</translation>
+    </message>
+    <message>
+      <source>电源</source>
+      <translation>電源</translation>
+    </message>
+    <message>
+      <source>Tailscale 已停止，可点击右上角开关重新连接。</source>
+      <translation>Tailscale は停止しています。右上のスイッチで再接続できます。</translation>
+    </message>
+    <message>
+      <source>Tailscale 已暂停</source>
+      <translation>Tailscale を一時停止しました</translation>
+    </message>
+    <message>
+      <source>Tailscale 已连接</source>
+      <translation>Tailscale に接続しました</translation>
+    </message>
+    <message>
+      <source>Tailscale 连接开关</source>
+      <translation>Tailscale 接続スイッチ</translation>
+    </message>
+    <message>
+      <source>快速开启或暂停 Tailscale 连接</source>
+      <translation>Tailscale 接続をすばやく開始・一時停止</translation>
+    </message>
+    <message>
+      <source>正在连接 Tailscale…</source>
+      <translation>Tailscale に接続中…</translation>
+    </message>
+    <message>
+      <source>正在暂停 Tailscale…</source>
+      <translation>Tailscale を一時停止中…</translation>
+    </message>
+    <message>
+      <source>提供出口</source>
+      <translation>出口を提供</translation>
+    </message>
+    <message>
+      <source>允许其他设备将本机作为出口节点</source>
+      <translation>この端末を出口ノードとして他の機器に公開</translation>
+    </message>
+    <message>
+      <source>正在开启本机出口宣告…</source>
+      <translation>出口ノード公開を有効化中…</translation>
+    </message>
+    <message>
+      <source>正在关闭本机出口宣告…</source>
+      <translation>出口ノード公開を無効化中…</translation>
+    </message>
+    <message>
+      <source>已开启本机出口宣告</source>
+      <translation>出口ノード公開を有効にしました</translation>
+    </message>
+    <message>
+      <source>已关闭本机出口宣告</source>
+      <translation>出口ノード公開を無効にしました</translation>
+    </message>
+    <message>
+      <source>已切回直连并开启本机出口宣告</source>
+      <translation>直接接続に戻し、出口ノード公開を有効にしました</translation>
+    </message>
+    <message>
+      <source>子网路由</source>
+      <translation>サブネット</translation>
+    </message>
+    <message>
+      <source>接受其他节点宣告的子网路由</source>
+      <translation>他ノードが公開するサブネットルートを受け入れる</translation>
+    </message>
+    <message>
+      <source>正在更新子网路由设置…</source>
+      <translation>サブネットルート設定を更新中…</translation>
+    </message>
+    <message>
+      <source>已开启接受子网路由</source>
+      <translation>サブネットルート受け入れを有効にしました</translation>
+    </message>
+    <message>
+      <source>已关闭接受子网路由</source>
+      <translation>サブネットルート受け入れを無効にしました</translation>
+    </message>
+    <message>
+      <source>拒绝入站</source>
+      <translation>着信遮断</translation>
+    </message>
+    <message>
+      <source>屏蔽来自 Tailnet 的主动入站连接（Shields Up）</source>
+      <translation>Tailnet からの着信接続を遮断（Shields Up）</translation>
+    </message>
+    <message>
+      <source>正在更新入站防护…</source>
+      <translation>着信遮断設定を更新中…</translation>
+    </message>
+    <message>
+      <source>已开启拒绝入站连接</source>
+      <translation>着信遮断を有効にしました</translation>
+    </message>
+    <message>
+      <source>已允许入站连接</source>
+      <translation>着信接続を許可しました</translation>
+    </message>
+    <message>
+      <source>出口节点 (%1)</source>
+      <translation>出口ノード (%1)</translation>
+    </message>
+    <message>
+      <source>设备联机</source>
+      <translation>端末一覧</translation>
+    </message>
+    <message>
+      <source>设备联机 (%1/%2)</source>
+      <translation>端末 (%1/%2)</translation>
+    </message>
+    <message>
+      <source>当前已为直连模式</source>
+      <translation>すでに直接接続モードです</translation>
+    </message>
+    <message>
+      <source>已允许访问局域网</source>
+      <translation>LAN アクセスを許可しました</translation>
+    </message>
+    <message>
+      <source>已关闭局域网访问</source>
+      <translation>LAN アクセスを無効にしました</translation>
+    </message>
+    <message>
+      <source>选择出口节点后可开启局域网访问。</source>
+      <translation>出口ノードを選択すると LAN アクセスを有効にできます。</translation>
+    </message>
+    <message>
+      <source>已暂停本机出口宣告，正在切换连接…</source>
+      <translation>出口公開を停止して接続を切り替え中…</translation>
+    </message>
+    <message>
+      <source>已切换为直连模式</source>
+      <translation>直接接続に切り替えました</translation>
+    </message>
+    <message>
+      <source>已关闭本机出口宣告并切换至 %1</source>
+      <translation>出口公開を停止し %1 に切り替えました</translation>
+    </message>
+    <message>
+      <source>出口节点已切换为 %1</source>
+      <translation>出口ノードを %1 に切り替えました</translation>
+    </message>
+    <message>
+      <source>当前已使用出口节点：%1</source>
+      <translation>現在の出口ノード：%1</translation>
+    </message>
+    <message>
+      <source>在线 · 直连</source>
+      <translation>オンライン・直連</translation>
+    </message>
+    <message>
+      <source>在线 · 节点中继</source>
+      <translation>オンライン・ピア中継</translation>
+    </message>
+    <message>
+      <source>在线 · 中继</source>
+      <translation>オンライン・中継</translation>
+    </message>
+    <message>
+      <source>在线 · 中继 (%1)</source>
+      <translation>オンライン・中継 (%1)</translation>
+    </message>
+    <message>
+      <source>节点中继</source>
+      <translation>ピア中継</translation>
+    </message>
+    <message>
+      <source>中继转发</source>
+      <translation>中継転送</translation>
+    </message>
+    <message>
+      <source>中继 · %1</source>
+      <translation>中継 · %1</translation>
+    </message>
+    <message>
+      <source>待机</source>
+      <translation>待機</translation>
+    </message>
+    <message>
+      <source>离线</source>
+      <translation>オフライン</translation>
+    </message>
+    <message>
+      <source>直连 %1 · 转发 %2 · 待机 %3 · 离线 %4</source>
+      <translation>直連 %1 · 中継 %2 · 待機 %3 · オフライン %4</translation>
+    </message>
+    <message>
+      <source>当前出口</source>
+      <translation>現在の出口</translation>
+    </message>
+    <message>
+      <source>可作出口</source>
+      <translation>出口対応</translation>
+    </message>
+    <message>
+      <source>已复制 %1 (%2)</source>
+      <translation>%1 (%2) をコピーしました</translation>
+    </message>
+    <message>
+      <source>联机：直连 %1 · 转发 %2</source>
+      <translation>接続：直連 %1 · 中継 %2</translation>
+    </message>
+    <message>
+      <source>本机正在提供出口节点，无法同时使用其他出口节点，请先关闭本机出口宣告。</source>
+      <translation>この端末は出口ノードを公開中のため、別の出口ノードを同時に使用できません。先に公開を無効にしてください。</translation>
+    </message>
   </context>
 </TS>

@@ -2261,5 +2261,221 @@
       <source>直连（不使用出口节点）</source>
       <translation>直连（不使用出口节点）</translation>
     </message>
+    <message>
+      <source>悬浮球</source>
+      <translation>悬浮球</translation>
+    </message>
+    <message>
+      <source>设置</source>
+      <translation>设置</translation>
+    </message>
+    <message>
+      <source>电源</source>
+      <translation>电源</translation>
+    </message>
+    <message>
+      <source>Tailscale 已停止，可点击右上角开关重新连接。</source>
+      <translation>Tailscale 已停止，可点击右上角开关重新连接。</translation>
+    </message>
+    <message>
+      <source>Tailscale 已暂停</source>
+      <translation>Tailscale 已暂停</translation>
+    </message>
+    <message>
+      <source>Tailscale 已连接</source>
+      <translation>Tailscale 已连接</translation>
+    </message>
+    <message>
+      <source>Tailscale 连接开关</source>
+      <translation>Tailscale 连接开关</translation>
+    </message>
+    <message>
+      <source>快速开启或暂停 Tailscale 连接</source>
+      <translation>快速开启或暂停 Tailscale 连接</translation>
+    </message>
+    <message>
+      <source>正在连接 Tailscale…</source>
+      <translation>正在连接 Tailscale…</translation>
+    </message>
+    <message>
+      <source>正在暂停 Tailscale…</source>
+      <translation>正在暂停 Tailscale…</translation>
+    </message>
+    <message>
+      <source>提供出口</source>
+      <translation>提供出口</translation>
+    </message>
+    <message>
+      <source>允许其他设备将本机作为出口节点</source>
+      <translation>允许其他设备将本机作为出口节点</translation>
+    </message>
+    <message>
+      <source>正在开启本机出口宣告…</source>
+      <translation>正在开启本机出口宣告…</translation>
+    </message>
+    <message>
+      <source>正在关闭本机出口宣告…</source>
+      <translation>正在关闭本机出口宣告…</translation>
+    </message>
+    <message>
+      <source>已开启本机出口宣告</source>
+      <translation>已开启本机出口宣告</translation>
+    </message>
+    <message>
+      <source>已关闭本机出口宣告</source>
+      <translation>已关闭本机出口宣告</translation>
+    </message>
+    <message>
+      <source>已切回直连并开启本机出口宣告</source>
+      <translation>已切回直连并开启本机出口宣告</translation>
+    </message>
+    <message>
+      <source>子网路由</source>
+      <translation>子网路由</translation>
+    </message>
+    <message>
+      <source>接受其他节点宣告的子网路由</source>
+      <translation>接受其他节点宣告的子网路由</translation>
+    </message>
+    <message>
+      <source>正在更新子网路由设置…</source>
+      <translation>正在更新子网路由设置…</translation>
+    </message>
+    <message>
+      <source>已开启接受子网路由</source>
+      <translation>已开启接受子网路由</translation>
+    </message>
+    <message>
+      <source>已关闭接受子网路由</source>
+      <translation>已关闭接受子网路由</translation>
+    </message>
+    <message>
+      <source>拒绝入站</source>
+      <translation>拒绝入站</translation>
+    </message>
+    <message>
+      <source>屏蔽来自 Tailnet 的主动入站连接（Shields Up）</source>
+      <translation>屏蔽来自 Tailnet 的主动入站连接（Shields Up）</translation>
+    </message>
+    <message>
+      <source>正在更新入站防护…</source>
+      <translation>正在更新入站防护…</translation>
+    </message>
+    <message>
+      <source>已开启拒绝入站连接</source>
+      <translation>已开启拒绝入站连接</translation>
+    </message>
+    <message>
+      <source>已允许入站连接</source>
+      <translation>已允许入站连接</translation>
+    </message>
+    <message>
+      <source>出口节点 (%1)</source>
+      <translation>出口节点 (%1)</translation>
+    </message>
+    <message>
+      <source>设备联机</source>
+      <translation>设备联机</translation>
+    </message>
+    <message>
+      <source>设备联机 (%1/%2)</source>
+      <translation>设备联机 (%1/%2)</translation>
+    </message>
+    <message>
+      <source>当前已为直连模式</source>
+      <translation>当前已为直连模式</translation>
+    </message>
+    <message>
+      <source>已允许访问局域网</source>
+      <translation>已允许访问局域网</translation>
+    </message>
+    <message>
+      <source>已关闭局域网访问</source>
+      <translation>已关闭局域网访问</translation>
+    </message>
+    <message>
+      <source>选择出口节点后可开启局域网访问。</source>
+      <translation>选择出口节点后可开启局域网访问。</translation>
+    </message>
+    <message>
+      <source>已暂停本机出口宣告，正在切换连接…</source>
+      <translation>已暂停本机出口宣告，正在切换连接…</translation>
+    </message>
+    <message>
+      <source>已切换为直连模式</source>
+      <translation>已切换为直连模式</translation>
+    </message>
+    <message>
+      <source>已关闭本机出口宣告并切换至 %1</source>
+      <translation>已关闭本机出口宣告并切换至 %1</translation>
+    </message>
+    <message>
+      <source>出口节点已切换为 %1</source>
+      <translation>出口节点已切换为 %1</translation>
+    </message>
+    <message>
+      <source>当前已使用出口节点：%1</source>
+      <translation>当前已使用出口节点：%1</translation>
+    </message>
+    <message>
+      <source>在线 · 直连</source>
+      <translation>在线 · 直连</translation>
+    </message>
+    <message>
+      <source>在线 · 节点中继</source>
+      <translation>在线 · 节点中继</translation>
+    </message>
+    <message>
+      <source>在线 · 中继</source>
+      <translation>在线 · 中继</translation>
+    </message>
+    <message>
+      <source>在线 · 中继 (%1)</source>
+      <translation>在线 · 中继 (%1)</translation>
+    </message>
+    <message>
+      <source>节点中继</source>
+      <translation>节点中继</translation>
+    </message>
+    <message>
+      <source>中继转发</source>
+      <translation>中继转发</translation>
+    </message>
+    <message>
+      <source>中继 · %1</source>
+      <translation>中继 · %1</translation>
+    </message>
+    <message>
+      <source>待机</source>
+      <translation>待机</translation>
+    </message>
+    <message>
+      <source>离线</source>
+      <translation>离线</translation>
+    </message>
+    <message>
+      <source>直连 %1 · 转发 %2 · 待机 %3 · 离线 %4</source>
+      <translation>直连 %1 · 转发 %2 · 待机 %3 · 离线 %4</translation>
+    </message>
+    <message>
+      <source>当前出口</source>
+      <translation>当前出口</translation>
+    </message>
+    <message>
+      <source>可作出口</source>
+      <translation>可作出口</translation>
+    </message>
+    <message>
+      <source>已复制 %1 (%2)</source>
+      <translation>已复制 %1 (%2)</translation>
+    </message>
+    <message>
+      <source>联机：直连 %1 · 转发 %2</source>
+      <translation>联机：直连 %1 · 转发 %2</translation>
+    </message>
+    <message>
+      <source>本机正在提供出口节点，无法同时使用其他出口节点，请先关闭本机出口宣告。</source>
+      <translation>本机正在提供出口节点，无法同时使用其他出口节点，请先关闭本机出口宣告。</translation>
+    </message>
   </context>
 </TS>

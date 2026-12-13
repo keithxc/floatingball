@@ -2261,5 +2261,221 @@
       <source>直连（不使用出口节点）</source>
       <translation>직접 연결(출구 노드 없음)</translation>
     </message>
+    <message>
+      <source>悬浮球</source>
+      <translation>오브</translation>
+    </message>
+    <message>
+      <source>设置</source>
+      <translation>설정</translation>
+    </message>
+    <message>
+      <source>电源</source>
+      <translation>전원</translation>
+    </message>
+    <message>
+      <source>Tailscale 已停止，可点击右上角开关重新连接。</source>
+      <translation>Tailscale이 중지되었습니다. 오른쪽 위 스위치로 다시 연결할 수 있습니다.</translation>
+    </message>
+    <message>
+      <source>Tailscale 已暂停</source>
+      <translation>Tailscale 일시 중지됨</translation>
+    </message>
+    <message>
+      <source>Tailscale 已连接</source>
+      <translation>Tailscale 연결됨</translation>
+    </message>
+    <message>
+      <source>Tailscale 连接开关</source>
+      <translation>Tailscale 연결 스위치</translation>
+    </message>
+    <message>
+      <source>快速开启或暂停 Tailscale 连接</source>
+      <translation>Tailscale 연결 빠르게 시작 또는 일시 중지</translation>
+    </message>
+    <message>
+      <source>正在连接 Tailscale…</source>
+      <translation>Tailscale 연결 중…</translation>
+    </message>
+    <message>
+      <source>正在暂停 Tailscale…</source>
+      <translation>Tailscale 일시 중지 중…</translation>
+    </message>
+    <message>
+      <source>提供出口</source>
+      <translation>출구 제공</translation>
+    </message>
+    <message>
+      <source>允许其他设备将本机作为出口节点</source>
+      <translation>이 기기를 출구 노드로 광고</translation>
+    </message>
+    <message>
+      <source>正在开启本机出口宣告…</source>
+      <translation>출구 노드 제공 활성화 중…</translation>
+    </message>
+    <message>
+      <source>正在关闭本机出口宣告…</source>
+      <translation>출구 노드 제공 비활성화 중…</translation>
+    </message>
+    <message>
+      <source>已开启本机出口宣告</source>
+      <translation>출구 노드 제공 켜짐</translation>
+    </message>
+    <message>
+      <source>已关闭本机出口宣告</source>
+      <translation>출구 노드 제공 꺼짐</translation>
+    </message>
+    <message>
+      <source>已切回直连并开启本机出口宣告</source>
+      <translation>직접 연결로 전환하고 출구 노드 제공을 켰습니다</translation>
+    </message>
+    <message>
+      <source>子网路由</source>
+      <translation>서브넷</translation>
+    </message>
+    <message>
+      <source>接受其他节点宣告的子网路由</source>
+      <translation>다른 노드가 광고하는 서브넷 경로 수락</translation>
+    </message>
+    <message>
+      <source>正在更新子网路由设置…</source>
+      <translation>서브넷 경로 설정 업데이트 중…</translation>
+    </message>
+    <message>
+      <source>已开启接受子网路由</source>
+      <translation>서브넷 경로 수락 켜짐</translation>
+    </message>
+    <message>
+      <source>已关闭接受子网路由</source>
+      <translation>서브넷 경로 수락 꺼짐</translation>
+    </message>
+    <message>
+      <source>拒绝入站</source>
+      <translation>수신 차단</translation>
+    </message>
+    <message>
+      <source>屏蔽来自 Tailnet 的主动入站连接（Shields Up）</source>
+      <translation>Tailnet의 수신 연결 차단(Shields Up)</translation>
+    </message>
+    <message>
+      <source>正在更新入站防护…</source>
+      <translation>수신 차단 설정 업데이트 중…</translation>
+    </message>
+    <message>
+      <source>已开启拒绝入站连接</source>
+      <translation>수신 차단 켜짐</translation>
+    </message>
+    <message>
+      <source>已允许入站连接</source>
+      <translation>수신 연결 허용됨</translation>
+    </message>
+    <message>
+      <source>出口节点 (%1)</source>
+      <translation>출구 노드 (%1)</translation>
+    </message>
+    <message>
+      <source>设备联机</source>
+      <translation>기기 상태</translation>
+    </message>
+    <message>
+      <source>设备联机 (%1/%2)</source>
+      <translation>기기 (%1/%2)</translation>
+    </message>
+    <message>
+      <source>当前已为直连模式</source>
+      <translation>이미 직접 연결 모드입니다</translation>
+    </message>
+    <message>
+      <source>已允许访问局域网</source>
+      <translation>LAN 접근 허용됨</translation>
+    </message>
+    <message>
+      <source>已关闭局域网访问</source>
+      <translation>LAN 접근 꺼짐</translation>
+    </message>
+    <message>
+      <source>选择出口节点后可开启局域网访问。</source>
+      <translation>출구 노드를 선택하면 LAN 접근을 켤 수 있습니다.</translation>
+    </message>
+    <message>
+      <source>已暂停本机出口宣告，正在切换连接…</source>
+      <translation>출구 제공을 끄고 연결 전환 중…</translation>
+    </message>
+    <message>
+      <source>已切换为直连模式</source>
+      <translation>직접 연결로 전환됨</translation>
+    </message>
+    <message>
+      <source>已关闭本机出口宣告并切换至 %1</source>
+      <translation>출구 제공을 끄고 %1(으)로 전환됨</translation>
+    </message>
+    <message>
+      <source>出口节点已切换为 %1</source>
+      <translation>출구 노드가 %1(으)로 전환됨</translation>
+    </message>
+    <message>
+      <source>当前已使用出口节点：%1</source>
+      <translation>현재 사용 중인 출구 노드: %1</translation>
+    </message>
+    <message>
+      <source>在线 · 直连</source>
+      <translation>온라인 · 직접</translation>
+    </message>
+    <message>
+      <source>在线 · 节点中继</source>
+      <translation>온라인 · 피어 중계</translation>
+    </message>
+    <message>
+      <source>在线 · 中继</source>
+      <translation>온라인 · 중계</translation>
+    </message>
+    <message>
+      <source>在线 · 中继 (%1)</source>
+      <translation>온라인 · 중계 (%1)</translation>
+    </message>
+    <message>
+      <source>节点中继</source>
+      <translation>피어 중계</translation>
+    </message>
+    <message>
+      <source>中继转发</source>
+      <translation>중계 전송</translation>
+    </message>
+    <message>
+      <source>中继 · %1</source>
+      <translation>중계 · %1</translation>
+    </message>
+    <message>
+      <source>待机</source>
+      <translation>대기</translation>
+    </message>
+    <message>
+      <source>离线</source>
+      <translation>오프라인</translation>
+    </message>
+    <message>
+      <source>直连 %1 · 转发 %2 · 待机 %3 · 离线 %4</source>
+      <translation>직접 %1 · 중계 %2 · 대기 %3 · 오프라인 %4</translation>
+    </message>
+    <message>
+      <source>当前出口</source>
+      <translation>현재 출구</translation>
+    </message>
+    <message>
+      <source>可作出口</source>
+      <translation>출구 가능</translation>
+    </message>
+    <message>
+      <source>已复制 %1 (%2)</source>
+      <translation>%1 (%2) 복사됨</translation>
+    </message>
+    <message>
+      <source>联机：直连 %1 · 转发 %2</source>
+      <translation>연결: 직접 %1 · 중계 %2</translation>
+    </message>
+    <message>
+      <source>本机正在提供出口节点，无法同时使用其他出口节点，请先关闭本机出口宣告。</source>
+      <translation>이 기기가 출구 노드를 제공 중이라 다른 출구 노드를 동시에 사용할 수 없습니다. 먼저 출구 제공을 꺼 주세요.</translation>
+    </message>
   </context>
 </TS>

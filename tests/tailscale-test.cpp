@@ -675,6 +675,79 @@ void testIsolation()
     if (hadNoHardware) qputenv("FLOATINGBALL_TEST_NO_HARDWARE", oldNoHardware);
     else qunsetenv("FLOATINGBALL_TEST_NO_HARDWARE");
 }
+void testPeersAndToggles()
+{
+    const QByteArray rich = R"json({
+      "BackendState":"Running",
+      "Self":{"HostName":"pk4","Relay":"headscale","ExitNodeOption":true,"TailscaleIPs":["100.64.0.14"]},
+      "CurrentTailnet":{"Name":"example.com"},
+      "Peer":{
+        "p-direct":{"ID":"1","HostName":"mm4","OS":"macOS","TailscaleIPs":["100.64.0.9"],
+                    "Online":true,"Active":true,"CurAddr":"192.168.1.9:41641","Relay":"headscale",
+                    "RxBytes":2048,"TxBytes":4096,"ExitNodeOption":true},
+        "p-relay":{"ID":"2","HostName":"phone","OS":"iOS","TailscaleIPs":["100.64.0.7"],
+                   "Online":true,"Active":true,"CurAddr":"","Relay":"hkg"},
+        "p-peer-relay":{"ID":"3","HostName":"laptop","OS":"linux","TailscaleIPs":["100.64.0.15"],
+                        "Online":true,"Active":true,"CurAddr":"","PeerRelay":"100.64.0.8:40000"},
+        "p-idle":{"ID":"4","HostName":"rp4","OS":"linux","TailscaleIPs":["100.64.0.17"],
+                  "Online":true,"Active":false,"CurAddr":"","Relay":"headscale","ExitNodeOption":true},
+        "p-off":{"ID":"5","HostName":"wpc","OS":"linux","TailscaleIPs":["100.64.0.16"],
+                 "Online":false,"Active":false}
+      }
+    })json";
+    const auto st = parseStatusJson(rich);
+    check(st.selfRelay == "headscale" && st.selfExitNodeOption && st.isAdvertisingExitNode(),
+          "self relay and exit-node advertising parsed");
+    check(st.nodes.size() == 2 && st.peers.size() == 5, "all peers retained separately from exit-node options");
+    if (st.peers.size() == 5) {
+        check(st.peers[0].hostName == "mm4" && st.peers[0].linkMode() == LinkMode::Direct
+              && st.peers[0].rxBytes == 2048 && st.peers[0].txBytes == 4096, "direct peer sorted first with traffic");
+        check(st.peers[1].hostName == "laptop" && st.peers[1].linkMode() == LinkMode::PeerRelay, "peer-relay classified");
+        check(st.peers[2].hostName == "phone" && st.peers[2].linkMode() == LinkMode::Relay
+              && st.peers[2].relay == "hkg", "DERP relay classified");
+        check(st.peers[3].hostName == "rp4" && st.peers[3].linkMode() == LinkMode::Idle, "idle online peer classified");
+        check(st.peers[4].hostName == "wpc" && st.peers[4].linkMode() == LinkMode::Offline, "offline peer sorted last");
+    }
+
+    const auto fullPrefs = parsePrefsJson(R"json({
+      "ExitNodeAllowLANAccess":false,
+      "AdvertiseRoutes":["0.0.0.0/0","::/0"],
+      "RouteAll":true,
+      "ShieldsUp":true
+    })json");
+    check(fullPrefs.available && fullPrefs.allowLan == std::optional<bool>(false)
+          && fullPrefs.advertiseExitNode == std::optional<bool>(true)
+          && fullPrefs.acceptRoutes == std::optional<bool>(true)
+          && fullPrefs.shieldsUp == std::optional<bool>(true), "full prefs flags parsed");
+
+    const auto clearedPrefs = parsePrefsJson(R"({"AdvertiseRoutes":null,"RouteAll":false,"ShieldsUp":false})");
+    check(clearedPrefs.available && clearedPrefs.advertiseExitNode == std::optional<bool>(false)
+          && clearedPrefs.acceptRoutes == std::optional<bool>(false)
+          && clearedPrefs.shieldsUp == std::optional<bool>(false), "null AdvertiseRoutes parsed as false");
+
+    check(buildSetExitNodeArgs("100.64.0.9", std::optional<bool>(true), true)
+          == QStringList{"set", "--advertise-exit-node=false", "--exit-node=100.64.0.9", "--exit-node-allow-lan-access=true"},
+          "remote exit selection can disable local exit advertising atomically");
+    check(buildSetRunningArgs(true) == QStringList{"up"} && buildSetRunningArgs(false) == QStringList{"down"},
+          "up/down command args built cleanly");
+    check(buildSetAdvertiseExitNodeArgs(true, true) == QStringList{"set", "--exit-node=", "--advertise-exit-node=true"},
+          "enabling advertise-exit-node clears current exit when requested");
+    check(buildSetBoolPrefArgs(BoolPref::AcceptRoutes, true) == QStringList{"set", "--accept-routes=true"}
+          && buildSetBoolPrefArgs(BoolPref::ShieldsUp, false) == QStringList{"set", "--shields-up=false"},
+          "boolean preference args built cleanly");
+
+    Service service;
+    service.setRunnerForTest([](const QStringList &, Completion done) {
+        done({1, {}, "cannot advertise an exit node and use an exit node at the same time"});
+    });
+    check(awaitCallback([&](auto done) {
+        service.selectExitNode("100.64.0.9", std::nullopt, [done](bool ok, QString error) {
+            check(!ok && error == UiLanguage::text("本机正在提供出口节点，无法同时使用其他出口节点，请先关闭本机出口宣告。"),
+                  "exit-node advertising conflict produces localized guidance");
+            done();
+        });
+    }), "exit-node conflict callback completes");
+}
 } // namespace
 
 int main(int argc, char **argv)
@@ -692,6 +765,7 @@ int main(int argc, char **argv)
     testErrorsAndLifetime();
     testPrivacyAndNonRunning();
     testIsolation();
+    testPeersAndToggles();
     if (failures) qCritical() << failures << "Tailscale checks failed";
     return failures ? 1 : 0;
 }

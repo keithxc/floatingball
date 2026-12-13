@@ -2261,5 +2261,221 @@ Total  ↓ %3 · ↑ %4</translation>
       <source>直连（不使用出口节点）</source>
       <translation>Direct (no exit node)</translation>
     </message>
+    <message>
+      <source>悬浮球</source>
+      <translation>Orb</translation>
+    </message>
+    <message>
+      <source>设置</source>
+      <translation>Settings</translation>
+    </message>
+    <message>
+      <source>电源</source>
+      <translation>Power</translation>
+    </message>
+    <message>
+      <source>Tailscale 已停止，可点击右上角开关重新连接。</source>
+      <translation>Tailscale is stopped. Toggle the top-right switch to reconnect.</translation>
+    </message>
+    <message>
+      <source>Tailscale 已暂停</source>
+      <translation>Tailscale paused</translation>
+    </message>
+    <message>
+      <source>Tailscale 已连接</source>
+      <translation>Tailscale connected</translation>
+    </message>
+    <message>
+      <source>Tailscale 连接开关</source>
+      <translation>Tailscale connection switch</translation>
+    </message>
+    <message>
+      <source>快速开启或暂停 Tailscale 连接</source>
+      <translation>Quickly start or pause Tailscale</translation>
+    </message>
+    <message>
+      <source>正在连接 Tailscale…</source>
+      <translation>Connecting Tailscale…</translation>
+    </message>
+    <message>
+      <source>正在暂停 Tailscale…</source>
+      <translation>Pausing Tailscale…</translation>
+    </message>
+    <message>
+      <source>提供出口</source>
+      <translation>Offer Exit</translation>
+    </message>
+    <message>
+      <source>允许其他设备将本机作为出口节点</source>
+      <translation>Advertise this device as an exit node</translation>
+    </message>
+    <message>
+      <source>正在开启本机出口宣告…</source>
+      <translation>Enabling exit node advertising…</translation>
+    </message>
+    <message>
+      <source>正在关闭本机出口宣告…</source>
+      <translation>Disabling exit node advertising…</translation>
+    </message>
+    <message>
+      <source>已开启本机出口宣告</source>
+      <translation>Exit node advertising enabled</translation>
+    </message>
+    <message>
+      <source>已关闭本机出口宣告</source>
+      <translation>Exit node advertising disabled</translation>
+    </message>
+    <message>
+      <source>已切回直连并开启本机出口宣告</source>
+      <translation>Switched to direct and enabled exit node advertising</translation>
+    </message>
+    <message>
+      <source>子网路由</source>
+      <translation>Subnets</translation>
+    </message>
+    <message>
+      <source>接受其他节点宣告的子网路由</source>
+      <translation>Accept subnet routes advertised by peers</translation>
+    </message>
+    <message>
+      <source>正在更新子网路由设置…</source>
+      <translation>Updating subnet route setting…</translation>
+    </message>
+    <message>
+      <source>已开启接受子网路由</source>
+      <translation>Accepting subnet routes</translation>
+    </message>
+    <message>
+      <source>已关闭接受子网路由</source>
+      <translation>Stopped accepting subnet routes</translation>
+    </message>
+    <message>
+      <source>拒绝入站</source>
+      <translation>Shields Up</translation>
+    </message>
+    <message>
+      <source>屏蔽来自 Tailnet 的主动入站连接（Shields Up）</source>
+      <translation>Block incoming connections from your tailnet (Shields Up)</translation>
+    </message>
+    <message>
+      <source>正在更新入站防护…</source>
+      <translation>Updating Shields Up…</translation>
+    </message>
+    <message>
+      <source>已开启拒绝入站连接</source>
+      <translation>Shields Up enabled</translation>
+    </message>
+    <message>
+      <source>已允许入站连接</source>
+      <translation>Incoming connections allowed</translation>
+    </message>
+    <message>
+      <source>出口节点 (%1)</source>
+      <translation>Exit Nodes (%1)</translation>
+    </message>
+    <message>
+      <source>设备联机</source>
+      <translation>Peers</translation>
+    </message>
+    <message>
+      <source>设备联机 (%1/%2)</source>
+      <translation>Peers (%1/%2)</translation>
+    </message>
+    <message>
+      <source>当前已为直连模式</source>
+      <translation>Already using direct connection</translation>
+    </message>
+    <message>
+      <source>已允许访问局域网</source>
+      <translation>LAN access enabled</translation>
+    </message>
+    <message>
+      <source>已关闭局域网访问</source>
+      <translation>LAN access disabled</translation>
+    </message>
+    <message>
+      <source>选择出口节点后可开启局域网访问。</source>
+      <translation>Select an exit node first to enable LAN access.</translation>
+    </message>
+    <message>
+      <source>已暂停本机出口宣告，正在切换连接…</source>
+      <translation>Pausing exit node offer and switching…</translation>
+    </message>
+    <message>
+      <source>已切换为直连模式</source>
+      <translation>Switched to direct connection</translation>
+    </message>
+    <message>
+      <source>已关闭本机出口宣告并切换至 %1</source>
+      <translation>Paused exit offer and switched to %1</translation>
+    </message>
+    <message>
+      <source>出口节点已切换为 %1</source>
+      <translation>Exit node switched to %1</translation>
+    </message>
+    <message>
+      <source>当前已使用出口节点：%1</source>
+      <translation>Already using exit node: %1</translation>
+    </message>
+    <message>
+      <source>在线 · 直连</source>
+      <translation>Online · Direct</translation>
+    </message>
+    <message>
+      <source>在线 · 节点中继</source>
+      <translation>Online · Peer Relay</translation>
+    </message>
+    <message>
+      <source>在线 · 中继</source>
+      <translation>Online · Relayed</translation>
+    </message>
+    <message>
+      <source>在线 · 中继 (%1)</source>
+      <translation>Online · Relay (%1)</translation>
+    </message>
+    <message>
+      <source>节点中继</source>
+      <translation>Peer Relay</translation>
+    </message>
+    <message>
+      <source>中继转发</source>
+      <translation>Relayed</translation>
+    </message>
+    <message>
+      <source>中继 · %1</source>
+      <translation>Relay · %1</translation>
+    </message>
+    <message>
+      <source>待机</source>
+      <translation>Idle</translation>
+    </message>
+    <message>
+      <source>离线</source>
+      <translation>Offline</translation>
+    </message>
+    <message>
+      <source>直连 %1 · 转发 %2 · 待机 %3 · 离线 %4</source>
+      <translation>Direct %1 · Relay %2 · Idle %3 · Offline %4</translation>
+    </message>
+    <message>
+      <source>当前出口</source>
+      <translation>Active exit</translation>
+    </message>
+    <message>
+      <source>可作出口</source>
+      <translation>Exit capable</translation>
+    </message>
+    <message>
+      <source>已复制 %1 (%2)</source>
+      <translation>Copied %1 (%2)</translation>
+    </message>
+    <message>
+      <source>联机：直连 %1 · 转发 %2</source>
+      <translation>Links: %1 direct · %2 relayed</translation>
+    </message>
+    <message>
+      <source>本机正在提供出口节点，无法同时使用其他出口节点，请先关闭本机出口宣告。</source>
+      <translation>This device is advertising as an exit node and cannot use another exit node at the same time. Disable exit advertising first.</translation>
+    </message>
   </context>
 </TS>
