@@ -288,26 +288,29 @@ void testElidedData()
           "empty rebind clears stale data and tooltip");
 }
 
-// Measure every explicit paragraph independently, including unbroken words.
+// Measure every explicit paragraph at Qt's painted line tops and fallback ink bounds.
 int wrappedHeight(const QLabel &label, int width)
 {
-    qreal height = 0;
+    const QFontMetricsF fm(label.font(), &label);
+    qreal height = -fm.leading(), top = 0, bottom = 0;
     for (const QString &paragraph : label.text().split(QLatin1Char('\n'))) {
         QTextLayout layout(paragraph, label.font(), &label);
-        QTextOption option;
-        option.setWrapMode(QTextOption::WordWrap);
-        layout.setTextOption(option);
+        QTextOption option; option.setWrapMode(QTextOption::WordWrap); layout.setTextOption(option);
         layout.beginLayout();
-        while (true) {
-            auto line = layout.createLine();
-            if (!line.isValid()) break;
-            line.setLineWidth(width);
-            height += line.height();
+        bool any = false;
+        for (auto line = layout.createLine(); line.isValid(); line = layout.createLine()) {
+            any = true; line.setLineWidth(width);
+            const qreal lineTop = std::ceil(height + fm.leading()), baseline = lineTop + line.ascent();
+            const QRectF ink = fm.tightBoundingRect(paragraph.mid(line.textStart(), line.textLength()));
+            top = std::min(top, baseline + std::min(-line.ascent(), ink.top()));
+            bottom = std::max(bottom, baseline + std::max(line.descent(), ink.bottom()));
+            height = baseline + line.descent();
         }
         layout.endLayout();
-        if (paragraph.isEmpty()) height += QFontMetricsF(label.font(), &label).height();
+        if (!any) { height = std::ceil(height + fm.leading()) + fm.height(); bottom = std::max(bottom, height); }
     }
-    return qCeil(height);
+    const qreal bounds = fm.boundingRect(QRectF(0, 0, width, QWIDGETSIZE_MAX), Qt::TextWordWrap, label.text()).height();
+    return std::max(qCeil(bounds), qCeil(bottom - top));
 }
 
 void testSwitchFromWrappedChromeToData()
@@ -354,14 +357,11 @@ void testWrapLabels()
                 const int required = wrappedHeight(*label, width);
                 parent.resize(width, required);
                 check(eventually([&] {
-                    layout->invalidate();
-                    layout->activate();
+                    layout->invalidate(); layout->activate();
                     auto *accessible = QAccessible::queryAccessibleInterface(label);
-                    return label->wordWrap() && label->sizePolicy().hasHeightForWidth()
-                        && label->hasHeightForWidth() && label->text() == source
-                        && accessible && accessible->text(QAccessible::Name) == source
-                        && label->width() == width && label->height() >= required
-                        && parent.contentsRect().contains(label->geometry());
+                    return label->wordWrap() && label->sizePolicy().hasHeightForWidth() && label->hasHeightForWidth()
+                        && label->text() == source && accessible && accessible->text(QAccessible::Name) == source
+                        && label->width() == width && label->height() >= required && parent.contentsRect().contains(label->geometry());
                 }), "wrapped chrome keeps all explicit and wrapped lines visible and accessible");
                 if (width == narrow) narrowHeight = required;
                 else check(required < narrowHeight, "widening reflows full mixed text into fewer lines");
