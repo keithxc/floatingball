@@ -11,6 +11,7 @@
 #include <QComboBox>
 #include <QDialog>
 #include <QDir>
+#include <QFile>
 #include <QImage>
 #include <QLabel>
 #include <QMouseEvent>
@@ -19,6 +20,7 @@
 #include <QSpinBox>
 #include <QSystemTrayIcon>
 #include <QTabWidget>
+#include <QTemporaryDir>
 #include <QTimer>
 #include <QDeadlineTimer>
 #include <QThread>
@@ -298,13 +300,36 @@ int main(int argc, char **argv)
               "clicking Control Center orb settings button hides popover and emits orbSettingsRequested");
         QObject::connect(ball.systemPopover(), &SystemPopover::orbSettingsRequested, &ball, &FloatingBall::showSettings);
 
+#ifdef Q_OS_LINUX
+        QTemporaryDir sandboxAppsDir;
+        bool seededSandboxApps = false;
+        if (ball.dockModel()) {
+            ball.dockModel()->refreshInstalledCatalog(true);
+            if (ball.dockModel()->installedApps().isEmpty() && sandboxAppsDir.isValid()) {
+                auto writeApp = [&](const QString &file, const QString &name) {
+                    QFile f(sandboxAppsDir.filePath(file));
+                    if (f.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
+                        f.write(QStringLiteral("[Desktop Entry]\nType=Application\nName=%1\nExec=/bin/true\nCategories=Utility;\n")
+                                    .arg(name).toUtf8());
+                    }
+                };
+                writeApp(QStringLiteral("alpha.desktop"), QStringLiteral("Alpha Tool"));
+                writeApp(QStringLiteral("kate.desktop"), QStringLiteral("Kate"));
+                writeApp(QStringLiteral("konsole.desktop"), QStringLiteral("Konsole"));
+                writeApp(QStringLiteral("zen.desktop"), QStringLiteral("Zen Browser"));
+                ball.dockModel()->setDesktopSearchDirsForTest({sandboxAppsDir.path()});
+                seededSandboxApps = true;
+            }
+        }
+#endif
         ball.executeAction(QStringLiteral("launcher"));
         app.processEvents();
         check(!ball.isVisible() && ball.appLauncher() && ball.appLauncher()->isVisible(),
               "opening edge-docked launcher temporarily yields FloatingBall so the screen edge is unobstructed");
         if (ball.appLauncher() && ball.appLauncher()->isVisible()) {
             ball.appLauncher()->grab().save(outDir + QStringLiteral("/app-launcher-preview.png"));
-            if (auto *rail = ball.appLauncher()->findChild<QWidget *>(QStringLiteral("launcherWaveRail"))) {
+            if (auto *rail = ball.appLauncher()->findChild<QWidget *>(QStringLiteral("launcherWaveRail"));
+                rail && rail->isVisible()) {
                 // Slide along right edge -> pull inward to Gear 2 lock -> release stays selected (never auto-launches!)
                 const QPointF pDown(rail->width() * 0.5, rail->height() * 0.45);
                 const QPointF pLock(-72.0, rail->height() * 0.45);
@@ -356,6 +381,11 @@ int main(int argc, char **argv)
             ball.appLauncher()->hide();
             app.processEvents();
         }
+#ifdef Q_OS_LINUX
+        if (seededSandboxApps && ball.dockModel()) {
+            ball.dockModel()->clearDesktopSearchDirsForTest();
+        }
+#endif
         check(ball.isVisible(),
               "closing edge-docked launcher restores FloatingBall automatically");
 
