@@ -111,12 +111,11 @@ private:
     QPointer<QLineEdit> m_edit;
 };
 
-// Crisp native-vector Lucide icon widget (zero 2x raster downscale blur).
 class VectorIconGlyph final : public QWidget
 {
 public:
     VectorIconGlyph(FloatingIcons::Icon icon, const QColor &color, int px, QWidget *parent = nullptr)
-        : QWidget(parent), m_icon(icon), m_color(color), m_px(px)
+        : QWidget(parent), m_icon(icon), m_color(color)
     {
         setFixedSize(px, px);
         setAttribute(Qt::WA_TransparentForMouseEvents, true);
@@ -134,10 +133,9 @@ protected:
 private:
     FloatingIcons::Icon m_icon;
     QColor m_color;
-    int m_px = 16;
 };
 
-// Smooth anti-aliased category capsule pill with native Lucide category icon.
+// Compact smooth anti-aliased category capsule pill with Lucide category icon.
 class SmoothCategoryPill final : public QToolButton
 {
 public:
@@ -150,8 +148,8 @@ public:
         setAutoFillBackground(false);
         setProperty("panelKeyboardFocusStyle", true);
         setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
-        setIconSize(QSize(13, 13));
-        setIcon(FloatingIcons::make(icon, QColor(QStringLiteral("#cbd5e1")), 13));
+        setIconSize(QSize(12, 12));
+        setIcon(FloatingIcons::make(icon, QColor(QStringLiteral("#cbd5e1")), 12));
     }
 
 protected:
@@ -201,7 +199,7 @@ protected:
         p.setPen(fg);
         const QString label = text();
         const QFontMetricsF fm(font(), this);
-        const qreal iconSide = qMin(13.0, qMax(10.0, r.height() - 12.0));
+        const qreal iconSide = qMin(12.0, qMax(9.0, r.height() - 10.0));
         const qreal gap = label.isEmpty() ? 0.0 : 4.0;
         const qreal textW = label.isEmpty() ? 0.0 : fm.horizontalAdvance(label);
         const qreal totalW = iconSide + gap + textW;
@@ -214,7 +212,7 @@ protected:
                             iconInk, 1.9);
         if (!label.isEmpty()) {
             const qreal tx = rtl ? startX : (startX + iconSide + gap);
-            const QRectF textRect(tx, r.top(), qMax(1.0, r.right() - tx - 6.0), r.height());
+            const QRectF textRect(tx, r.top(), qMax(1.0, r.right() - tx - 5.0), r.height());
             p.drawText(textRect, Qt::AlignLeft | Qt::AlignVCenter | Qt::TextSingleLine, label);
         }
     }
@@ -223,29 +221,28 @@ private:
     FloatingIcons::Icon m_icon;
 };
 
-// Scroll area whose vertical sizeHint stays compact so the launcher footer stays visible at normal sizes
-// while preserving Expanding policy so outer scroll can grow cleanly at extreme font scales (1.5x / 360px).
-class GridScrollArea final : public QScrollArea
+// Compact scroll area so footer stays pinned at normal sizes while allowing outer scroll at 1.5x font.
+class LauncherListScrollArea final : public QScrollArea
 {
 public:
     using QScrollArea::QScrollArea;
     QSize sizeHint() const override
     {
-        return QSize(480, qMax(minimumHeight(), 220));
+        return QSize(320, qMax(minimumHeight(), 220));
     }
 };
 
-// Responsive uniform-column grid: divides available width evenly so zero dead space appears on the right.
-class UniformAppGridLayout final : public QLayout
+// Compact 4-5 column uniform mini-grid for the top Pinned Favorites section.
+class UniformMiniGridLayout final : public QLayout
 {
 public:
-    explicit UniformAppGridLayout(QWidget *parent = nullptr, int hSpacing = 8, int vSpacing = 8)
-        : QLayout(parent), m_hGap(hSpacing), m_vGap(vSpacing)
+    explicit UniformMiniGridLayout(QWidget *parent = nullptr, int gap = 5)
+        : QLayout(parent), m_gap(gap)
     {
         setContentsMargins(0, 0, 0, 0);
     }
 
-    ~UniformAppGridLayout() override
+    ~UniformMiniGridLayout() override
     {
         while (auto *it = takeAt(0)) delete it;
     }
@@ -265,29 +262,16 @@ public:
     int heightForWidth(int width) const override { return arrange(QRect(0, 0, qMax(0, width), 0), false); }
     QSize minimumSize() const override
     {
-        const auto m = contentsMargins();
         QSize s(0, 0);
         for (auto *it : m_items) {
             if (!it->isEmpty()) s = s.expandedTo(it->minimumSize());
         }
-        return QSize(s.width() + m.left() + m.right(), s.height() + m.top() + m.bottom());
+        return s;
     }
     QSize sizeHint() const override
     {
-        const auto m = contentsMargins();
-        int maxW = 96;
-        int maxH = 92;
-        for (auto *it : m_items) {
-            if (!it->isEmpty()) {
-                const QSize sh = it->sizeHint().expandedTo(it->minimumSize());
-                maxW = qMax(maxW, sh.width());
-                maxH = qMax(maxH, sh.height());
-            }
-        }
-        const int cols = qBound(1, count(), 5);
-        const int w = cols * maxW + qMax(0, cols - 1) * m_hGap + m.left() + m.right();
-        const int twoRowsH = 2 * maxH + m_vGap + m.top() + m.bottom();
-        return QSize(w, qMin(heightForWidth(w), twoRowsH));
+        const int w = 340;
+        return QSize(w, heightForWidth(w));
     }
     void setGeometry(const QRect &rect) override
     {
@@ -310,44 +294,33 @@ private:
         }
         if (visible.isEmpty()) return m.top() + m.bottom();
 
-        // Single empty-state label spans full available width centered.
-        if (visible.size() == 1 && qobject_cast<QLabel *>(visible.first()->widget())) {
-            auto *it = visible.first();
-            const int h = it->hasHeightForWidth() ? it->heightForWidth(avail) : it->sizeHint().height();
-            if (apply) it->setGeometry(QRect(areaX, areaY, avail, h));
-            return m.top() + h + m.bottom();
-        }
-
-        int minCellW = 92;
-        int cellH = 88;
+        int minCellW = 66;
+        int cellH = 66;
         for (auto *it : visible) {
             const QSize sh = it->sizeHint().expandedTo(it->minimumSize());
             minCellW = qMax(minCellW, sh.width());
             cellH = qMax(cellH, sh.height());
         }
 
-        const int cols = qMax(1, (avail + m_hGap) / (minCellW + m_hGap));
-        const int cellW = qMax(minCellW, (avail - (cols - 1) * m_hGap) / cols);
-        const int totalRowW = cols * cellW + (cols - 1) * m_hGap;
-        const int startOffset = qMax(0, (avail - totalRowW) / 2);
+        const int cols = qBound(1, (avail + m_gap) / (minCellW + m_gap), 5);
+        const int cellW = qMax(minCellW, (avail - (cols - 1) * m_gap) / cols);
+        const int rows = (int(visible.size()) + cols - 1) / cols;
 
-        int rows = (int(visible.size()) + cols - 1) / cols;
         if (apply) {
             for (int i = 0; i < visible.size(); ++i) {
                 const int r = i / cols;
                 const int c = i % cols;
-                const int lx = startOffset + c * (cellW + m_hGap);
-                const int ly = r * (cellH + m_vGap);
+                const int lx = c * (cellW + m_gap);
+                const int ly = r * (cellH + m_gap);
                 const QRect rowRect(areaX, areaY + ly, avail, cellH);
                 const QRect logical(areaX + lx, areaY + ly, cellW, cellH);
                 visible[i]->setGeometry(QStyle::visualRect(dir, rowRect, logical));
             }
         }
-        return m.top() + rows * cellH + qMax(0, rows - 1) * m_vGap + m.bottom();
+        return m.top() + rows * cellH + qMax(0, rows - 1) * m_gap + m.bottom();
     }
 
-    int m_hGap = 8;
-    int m_vGap = 8;
+    int m_gap = 5;
     QList<QLayoutItem *> m_items;
 };
 
@@ -355,9 +328,23 @@ void clearLayout(QLayout *layout)
 {
     if (!layout) return;
     while (QLayoutItem *it = layout->takeAt(0)) {
+        if (QLayout *childLayout = it->layout()) clearLayout(childLayout);
         if (QWidget *w = it->widget()) { w->hide(); w->deleteLater(); }
         delete it;
     }
+}
+
+QLabel *makeSectionHeader(const QString &text, QWidget *parent, bool accentTeal = false)
+{
+    auto *lbl = new QLabel(text, parent);
+    lbl->setObjectName(QStringLiteral("launcherSectionLbl"));
+    SystemPopoverUi::applyFontScale(lbl, 0.78, QFont::Bold);
+    AdaptiveUi::configureWrapLabel(lbl);
+    lbl->setStyleSheet(accentTeal
+        ? QStringLiteral("QLabel#launcherSectionLbl { color:#5eead4; background:transparent; padding:4px 4px 2px 4px; }")
+        : QStringLiteral("QLabel#launcherSectionLbl { color:rgba(148,163,184,185); background:transparent; padding:4px 4px 2px 4px; }"));
+    lbl->setAttribute(Qt::WA_TransparentForMouseEvents, true);
+    return lbl;
 }
 
 struct CatDef {
@@ -387,12 +374,10 @@ AppLauncherPopover::AppLauncherPopover(AppDockModel *dockModel, QWidget *parent)
     setObjectName(QStringLiteral("appLauncherPopover"));
     setProperty("floatingballSurface", true);
     setWindowTitle(UiLanguage::text("FloatingBall · 应用启动器"));
-    // Topmost LayerShellQt overlay with soft on-demand activation so keyboard
-    // search works immediately and clicking outside auto-dismisses cleanly.
     setWindowFlags(Qt::Tool | Qt::FramelessWindowHint | Qt::WindowStaysOnTopHint);
     setAttribute(Qt::WA_MacAlwaysShowToolWindow);
     setAttribute(Qt::WA_TranslucentBackground);
-    resize(640, 504);
+    resize(428, 584);
     setProperty("panelBlurInset", 10);
     setProperty("panelBlurRadius", 26);
 
@@ -409,8 +394,8 @@ AppLauncherPopover::AppLauncherPopover(AppDockModel *dockModel, QWidget *parent)
     contentScroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
     contentScroll->setStyleSheet(QStringLiteral(
         "QScrollArea { background:transparent; border:none; }"
-        "QScrollBar:vertical { width:5px; background:transparent; margin:2px 0; }"
-        "QScrollBar::handle:vertical { background:rgba(255,255,255,46); border-radius:2px; min-height:24px; }"
+        "QScrollBar:vertical { width:4px; background:transparent; margin:2px 0; }"
+        "QScrollBar::handle:vertical { background:rgba(255,255,255,42); border-radius:2px; min-height:24px; }"
         "QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical { height:0; }"
         "QScrollBar::add-page:vertical, QScrollBar::sub-page:vertical { background:transparent; }"));
     contentScroll->setWidget(card);
@@ -419,38 +404,38 @@ AppLauncherPopover::AppLauncherPopover(AppDockModel *dockModel, QWidget *parent)
     FloatingWindow::setPanelStyleSheet(
         card,
         "QWidget#launcherCard { background:transparent; border:none; }"
-        "QLineEdit#searchInput { background:transparent; color:#f8fafc; border:none; padding:3px 2px; }"
-        "QToolButton#catPill { background:transparent; color:#cbd5e1; border:none; padding:3px 8px; font-weight:600; }"
+        "QLineEdit#searchInput { background:transparent; color:#f8fafc; border:none; padding:2px 2px; }"
+        "QToolButton#catPill { background:transparent; color:#cbd5e1; border:none; padding:2px 7px; font-weight:600; }"
         "QLabel#appTileCaption { background:transparent; color:#e2e8f0; font-weight:500; }"
         "QToolButton#appTile:hover QLabel#appTileCaption,"
-        "QToolButton#appTile[firstMatch=\"true\"] QLabel#appTileCaption { color:#ffffff; }"
-        "QLabel#footInfo { color:rgba(203,213,225,165); background:transparent; }");
+        "QToolButton#appTile[firstMatch=\"true\"] QLabel#appTileCaption,"
+        "QToolButton#appTile[scrubSelected=\"true\"] QLabel#appTileCaption { color:#ffffff; }"
+        "QLabel#footInfo { color:rgba(196,206,220,160); background:transparent; }");
 
     auto *root = new QVBoxLayout(card);
-    root->setContentsMargins(16, 14, 16, 12);
-    root->setSpacing(10);
+    root->setContentsMargins(12, 12, 10, 10);
+    root->setSpacing(7);
 
     // ---- Top Search & Drag Bar ----
     auto *topBar = new LauncherDragBar(card);
     auto *topRow = new QHBoxLayout(topBar);
     topRow->setContentsMargins(0, 0, 0, 0);
-    topRow->setSpacing(8);
+    topRow->setSpacing(6);
 
     auto *searchWrap = new SmoothSearchBar(topBar);
     searchWrap->setObjectName(QStringLiteral("searchWrap"));
     auto *swRow = new QHBoxLayout(searchWrap);
-    swRow->setContentsMargins(13, 2, 6, 2);
-    swRow->setSpacing(8);
+    swRow->setContentsMargins(11, 2, 5, 2);
+    swRow->setSpacing(7);
 
-    auto *searchIco = new VectorIconGlyph(FloatingIcons::Search, QColor("#94a3b8"), 16, searchWrap);
+    auto *searchIco = new VectorIconGlyph(FloatingIcons::Search, QColor("#94a3b8"), 15, searchWrap);
     swRow->addWidget(searchIco);
 
     m_searchEdit = new QLineEdit(searchWrap);
     m_searchEdit->setAttribute(Qt::WA_LayoutUsesWidgetRect);
     m_searchEdit->setObjectName(QStringLiteral("searchInput"));
     m_searchEdit->setMinimumWidth(0);
-    // Include QSS vertical padding and the line edit's internal text margins.
-    m_searchEdit->setMinimumHeight(AdaptiveUi::minControlHeight(m_searchEdit->font(), 12));
+    m_searchEdit->setMinimumHeight(AdaptiveUi::minControlHeight(m_searchEdit->font(), 10));
     m_searchEdit->setAccessibleName(UiLanguage::text("搜索应用"));
     m_searchEdit->setPlaceholderText(UiLanguage::text("搜索应用"));
     m_searchEdit->setToolTip(UiLanguage::text("搜索应用（中英文 / 关键词），回车即开…"));
@@ -459,6 +444,7 @@ AppLauncherPopover::AppLauncherPopover(AppDockModel *dockModel, QWidget *parent)
     searchWrap->watchEdit(m_searchEdit);
     connect(m_searchEdit, &QLineEdit::textChanged, this, [this](const QString &t) {
         m_clearBtn->setVisible(!t.isEmpty());
+        if (!t.isEmpty()) clearLetterFilter();
         applyFilter();
     });
     swRow->addWidget(m_searchEdit, 1);
@@ -467,9 +453,9 @@ AppLauncherPopover::AppLauncherPopover(AppDockModel *dockModel, QWidget *parent)
     clearBtn->setObjectName(QStringLiteral("hdrBtn"));
     clearBtn->setCircleColors(QColor(255, 255, 255, 16), QColor(255, 255, 255, 28),
                               QColor(255, 255, 255, 34), QColor(255, 255, 255, 56));
-    clearBtn->setVectorIcon(FloatingIcons::Close, QColor("#cbd5e1"), 12);
+    clearBtn->setVectorIcon(FloatingIcons::Close, QColor("#cbd5e1"), 11);
     clearBtn->setAccessibleName(UiLanguage::text("清空搜索"));
-    clearBtn->setMinimumSize(26, 26);
+    clearBtn->setMinimumSize(24, 24);
     AdaptiveUi::fitButton(clearBtn);
     clearBtn->setCursor(Qt::PointingHandCursor);
     clearBtn->hide();
@@ -484,7 +470,7 @@ AppLauncherPopover::AppLauncherPopover(AppDockModel *dockModel, QWidget *parent)
                               QColor(255, 255, 255, 28), QColor(255, 255, 255, 52));
     closeBtn->setVectorIcon(FloatingIcons::Close, QColor("#cbd5e1"), 15);
     closeBtn->setAccessibleName(UiLanguage::text("关闭应用启动器"));
-    const int closeDim = qMax(34, AdaptiveUi::minControlHeight(closeBtn->font(), 10));
+    const int closeDim = qMax(32, AdaptiveUi::minControlHeight(closeBtn->font(), 8));
     closeBtn->setMinimumSize(closeDim, closeDim);
     AdaptiveUi::fitButton(closeBtn);
     closeBtn->setCursor(Qt::PointingHandCursor);
@@ -492,15 +478,21 @@ AppLauncherPopover::AppLauncherPopover(AppDockModel *dockModel, QWidget *parent)
     topRow->addWidget(closeBtn);
     root->addWidget(topBar);
 
-    // ---- Category Filter Pill Strip ----
+    // ---- Compact Category Filter Pill Strip ----
     auto *catHost = new QWidget(card);
     m_catLayout = new AdaptiveUi::AdaptiveFlowLayout(catHost);
     m_catLayout->setContentsMargins(0, 0, 0, 0);
-    m_catLayout->setSpacing(5);
+    m_catLayout->setSpacing(4);
     root->addWidget(catHost);
 
-    // Responsive uniform-column grid: balanced edge-to-edge symmetry with zero dead gap.
-    m_gridScroll = new GridScrollArea(card);
+    // ---- Main Content Area: High-Density List + Auto-Mirrored KeyDeck A-Z Wave Rail ----
+    m_listHost = new QWidget(card);
+    m_listHost->setObjectName(QStringLiteral("launcherListHost"));
+    m_listRow = new QHBoxLayout(m_listHost);
+    m_listRow->setContentsMargins(0, 0, 0, 0);
+    m_listRow->setSpacing(5);
+
+    m_gridScroll = new LauncherListScrollArea(m_listHost);
     m_gridScroll->setWidgetResizable(true);
     m_gridScroll->viewport()->setAutoFillBackground(false);
     m_gridScroll->viewport()->installEventFilter(this);
@@ -508,26 +500,70 @@ AppLauncherPopover::AppLauncherPopover(AppDockModel *dockModel, QWidget *parent)
     m_gridScroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
     m_gridScroll->setStyleSheet(QStringLiteral(
         "QScrollArea { background: transparent; border: none; }"
-        "QScrollBar:vertical { width: 5px; background: transparent; margin: 2px 0; }"
-        "QScrollBar::handle:vertical { background: rgba(255,255,255,46); border-radius: 2px; min-height: 28px; }"
+        "QScrollBar:vertical { width: 4px; background: transparent; margin: 2px 0; }"
+        "QScrollBar::handle:vertical { background: rgba(255,255,255,40); border-radius: 2px; min-height: 24px; }"
         "QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical { height: 0; }"
         "QScrollBar::add-page:vertical, QScrollBar::sub-page:vertical { background: transparent; }"));
 
-    auto *gridContainer = new QWidget(m_gridScroll);
-    gridContainer->setStyleSheet(QStringLiteral("background: transparent;"));
-    m_gridLayout = new UniformAppGridLayout(gridContainer, 8, 8);
-    m_gridLayout->setContentsMargins(0, 2, 6, 4);
-    m_gridScroll->setMinimumHeight(2 * (fontMetrics().height() + 84));
-    m_gridScroll->setWidget(gridContainer);
+    auto *listContainer = new QWidget(m_gridScroll);
+    listContainer->setStyleSheet(QStringLiteral("background: transparent;"));
+    m_contentLayout = new QVBoxLayout(listContainer);
+    m_contentLayout->setContentsMargins(0, 2, 4, 4);
+    m_contentLayout->setSpacing(4);
+    m_contentLayout->setSizeConstraint(QLayout::SetMinimumSize);
+    m_gridScroll->setMinimumHeight(2 * (fontMetrics().height() + 72));
+    m_gridScroll->setWidget(listContainer);
     if (auto *ts = TouchScrollController::install(m_gridScroll)) {
         ts->onHorizontalSwipe = [this](int delta) { stepCategory(delta); };
     }
-    root->addWidget(m_gridScroll, 1);
+
+    m_waveRail = new AppLauncherWave::AlphabetWaveRail(m_listHost);
+    m_waveRail->setOverlayHost(m_listHost);
+    m_waveRail->onScrubUpdate = [this](QChar letter, const QList<DockAppEntry> &bucketApps,
+                                       int appIndex, bool locked, bool cancelled) {
+        if (!m_scrubbing || m_scrubLetter != letter || m_scrubRowWidgets.size() != bucketApps.size()) {
+            renderScrubBucket(letter, bucketApps, appIndex, locked, cancelled);
+        } else {
+            updateScrubSelectionInPlace(letter, bucketApps.size(), appIndex, locked, cancelled);
+        }
+    };
+    m_waveRail->onScrubCommit = [this](const DockAppEntry &app) {
+        m_scrubbing = false;
+        m_scrubLetter = QChar();
+        m_scrubRowWidgets.clear();
+        m_scrubHeaderMeta = nullptr;
+        activateApp(app, false);
+    };
+    m_waveRail->onScrubQuickTap = [this](QChar letter, const QList<DockAppEntry> &bucketApps) {
+        m_scrubbing = false;
+        m_scrubLetter = QChar();
+        m_scrubRowWidgets.clear();
+        m_scrubHeaderMeta = nullptr;
+        if (m_activeLetterFilter == letter) {
+            clearLetterFilter();
+        } else {
+            m_activeLetterFilter = letter;
+            m_activeLetterApps = bucketApps;
+            if (m_waveRail) m_waveRail->setHighlightedLetter(letter);
+        }
+        rebuildContent();
+    };
+    m_waveRail->onScrubCancel = [this]() {
+        m_scrubbing = false;
+        m_scrubLetter = QChar();
+        m_scrubRowWidgets.clear();
+        m_scrubHeaderMeta = nullptr;
+        rebuildContent();
+    };
+
+    m_listRow->addWidget(m_gridScroll, 1);
+    m_listRow->addWidget(m_waveRail, 0);
+    root->addWidget(m_listHost, 1);
 
     // ---- Subtle Footer Hint ----
     m_footerLbl = new QLabel(card);
     m_footerLbl->setObjectName(QStringLiteral("footInfo"));
-    SystemPopoverUi::applyFontScale(m_footerLbl, 0.85, QFont::Normal);
+    SystemPopoverUi::applyFontScale(m_footerLbl, 0.82, QFont::Normal);
     AdaptiveUi::configureWrapLabel(m_footerLbl);
     root->addWidget(m_footerLbl);
 
@@ -536,7 +572,7 @@ AppLauncherPopover::AppLauncherPopover(AppDockModel *dockModel, QWidget *parent)
     m_liveRefreshTimer = new QTimer(this);
     m_liveRefreshTimer->setInterval(2000);
     connect(m_liveRefreshTimer, &QTimer::timeout, this, [this] {
-        if (isVisible() && m_dockModel) {
+        if (isVisible() && m_dockModel && !m_scrubbing) {
             m_dockModel->refreshInstalledCatalog(true);
         }
     });
@@ -548,13 +584,15 @@ AppLauncherPopover::AppLauncherPopover(AppDockModel *dockModel, QWidget *parent)
             hide();
         });
         connect(m_dockModel, &AppDockModel::catalogChanged, this, [this] {
-            if (isVisible()) reloadCatalog();
+            if (isVisible() && !m_scrubbing) reloadCatalog();
         });
     }
 
     FloatingWindow::prepare(this, true);
     PanelKeyboard::install(this, [this] {
-        if (!m_searchEdit->text().isEmpty()) m_searchEdit->clear(); else hide();
+        if (!m_searchEdit->text().isEmpty()) m_searchEdit->clear();
+        else if (!m_activeLetterFilter.isNull()) { clearLetterFilter(); rebuildContent(); }
+        else hide();
     });
 }
 
@@ -569,6 +607,11 @@ AppLauncherPopover::~AppLauncherPopover()
 void AppLauncherPopover::hideEvent(QHideEvent *event)
 {
     if (m_liveRefreshTimer) m_liveRefreshTimer->stop();
+    if (m_waveRail) m_waveRail->cancelActiveScrub();
+    m_scrubbing = false;
+    m_scrubLetter = QChar();
+    m_scrubRowWidgets.clear();
+    m_scrubHeaderMeta = nullptr;
     if (m_outsideClickMonitor) {
         PanelBackdrop::removeGlobalPointerDownMonitor(m_outsideClickMonitor);
         m_outsideClickMonitor = nullptr;
@@ -587,8 +630,9 @@ void AppLauncherPopover::reveal(const QPoint &anchorGlobal, bool toggle)
     m_openedTimer.restart();
     m_searchEdit->clear();
     m_activeCategory = QStringLiteral("all");
+    clearLetterFilter();
     reloadCatalog();
-    positionCenteredOnScreen(anchorGlobal);
+    positionNear(anchorGlobal);
     show();
     raise();
     activateWindow();
@@ -607,12 +651,28 @@ void AppLauncherPopover::reveal(const QPoint &anchorGlobal, bool toggle)
         });
     }
 
-    // Avoid auto-popping touch virtual keyboards; physical typing is captured
-    // seamlessly in keyPressEvent() and forwarded into m_searchEdit.
     setFocus(Qt::ActiveWindowFocusReason);
 }
 
-void AppLauncherPopover::positionCenteredOnScreen(const QPoint &anchorGlobal)
+void AppLauncherPopover::setWaveRailSide(bool leftEdge)
+{
+    if (!m_listRow || !m_gridScroll || !m_waveRail) return;
+    m_waveRail->setRailOnLeft(leftEdge);
+    // Reorder cleanly without deleting widgets so the wave rail always sits next to the FloatingBall.
+    const bool currentlyLeft = (m_listRow->indexOf(m_waveRail) == 0);
+    if (currentlyLeft == leftEdge) return;
+    m_listRow->removeWidget(m_gridScroll);
+    m_listRow->removeWidget(m_waveRail);
+    if (leftEdge) {
+        m_listRow->addWidget(m_waveRail, 0);
+        m_listRow->addWidget(m_gridScroll, 1);
+    } else {
+        m_listRow->addWidget(m_gridScroll, 1);
+        m_listRow->addWidget(m_waveRail, 0);
+    }
+}
+
+void AppLauncherPopover::positionNear(const QPoint &anchorGlobal)
 {
     QScreen *screen = QGuiApplication::screenAt(anchorGlobal);
     if (!screen) screen = QGuiApplication::primaryScreen();
@@ -620,13 +680,24 @@ void AppLauncherPopover::positionCenteredOnScreen(const QPoint &anchorGlobal)
 
     setProperty("floatingballAssignedScreen", QVariant::fromValue(screen));
     const QRect b = screen->availableGeometry();
-    resize(qMin(qMax(640, fontMetrics().horizontalAdvance(QStringLiteral("M")) * 44), qMax(1, b.width() - 16)),
-           qMin(qMax(504, fontMetrics().height() * 26), qMax(1, b.height() - 16)));
+    const int margin = 12;
+    const int targetW = qMin(qMax(428, fontMetrics().horizontalAdvance(QStringLiteral("M")) * 30),
+                             qMax(1, b.width() - 2 * margin));
+    const int targetH = qMin(qMax(584, fontMetrics().height() * 32),
+                             qMax(1, b.height() - 2 * margin));
+    resize(targetW, targetH);
 
-    const int x = b.left() + (b.width() - width()) / 2;
-    const int y = b.top() + (b.height() - height()) / 2;
-    move(qBound(b.left() + 8, x, qMax(b.left() + 8, b.right() - width() - 8)),
-         qBound(b.top() + 8, y, qMax(b.top() + 8, b.bottom() - height() - 8)));
+    // Place right beside the FloatingBall and mirror the A-Z wave rail to the edge closest to the orb!
+    const bool orbOnRight = (anchorGlobal.x() >= b.center().x());
+    setWaveRailSide(!orbOnRight);
+
+    int x = orbOnRight
+        ? (anchorGlobal.x() - width() - 22)
+        : (anchorGlobal.x() + 24);
+    int y = anchorGlobal.y() - height() / 2;
+    x = qBound(b.left() + margin, x, qMax(b.left() + margin, b.right() - width() - margin));
+    y = qBound(b.top() + margin, y, qMax(b.top() + margin, b.bottom() - height() - margin));
+    move(x, y);
 }
 
 void AppLauncherPopover::paintEvent(QPaintEvent *)
@@ -646,6 +717,13 @@ void AppLauncherPopover::changeEvent(QEvent *event)
         }
     }
     QWidget::changeEvent(event);
+}
+
+void AppLauncherPopover::clearLetterFilter()
+{
+    m_activeLetterFilter = QChar();
+    m_activeLetterApps.clear();
+    if (m_waveRail) m_waveRail->setHighlightedLetter(QChar());
 }
 
 void AppLauncherPopover::rebuildCategoryBar()
@@ -680,15 +758,16 @@ void AppLauncherPopover::rebuildCategoryBar()
         if (!m_visibleCategories.contains(key)) continue;
         auto *pill = new SmoothCategoryPill(cd.icon, this);
         pill->setText(UiLanguage::text(cd.label));
-        SystemPopoverUi::applyFontScale(pill, 0.90, QFont::DemiBold);
-        pill->setMinimumHeight(qMax(28, AdaptiveUi::minControlHeight(pill->font(), 8)));
+        SystemPopoverUi::applyFontScale(pill, 0.84, QFont::DemiBold);
+        pill->setMinimumHeight(qMax(24, AdaptiveUi::minControlHeight(pill->font(), 6)));
         pill->setAccessibleName(pill->text());
         AdaptiveUi::fitButton(pill);
         pill->setProperty("active", key == m_activeCategory);
         pill->setCursor(Qt::PointingHandCursor);
         connect(pill, &QToolButton::clicked, this, [this, key] {
-            if (m_activeCategory == key) return;
+            if (m_activeCategory == key && m_activeLetterFilter.isNull()) return;
             m_activeCategory = key;
+            clearLetterFilter();
             if (m_gridScroll && m_gridScroll->verticalScrollBar())
                 m_gridScroll->verticalScrollBar()->setValue(0);
             rebuildCategoryBar();
@@ -701,7 +780,7 @@ void AppLauncherPopover::rebuildCategoryBar()
 
 void AppLauncherPopover::stepCategory(int delta)
 {
-    if (m_visibleCategories.size() <= 1 || delta == 0) return;
+    if (m_visibleCategories.size() <= 1 || delta == 0 || m_scrubbing) return;
     if (m_searchEdit && !m_searchEdit->text().trimmed().isEmpty()) return;
 
     int idx = m_visibleCategories.indexOf(m_activeCategory);
@@ -711,6 +790,7 @@ void AppLauncherPopover::stepCategory(int delta)
     if (next == idx) return;
 
     m_activeCategory = m_visibleCategories.at(next);
+    clearLetterFilter();
     if (m_gridScroll && m_gridScroll->verticalScrollBar())
         m_gridScroll->verticalScrollBar()->setValue(0);
     rebuildCategoryBar();
@@ -719,9 +799,9 @@ void AppLauncherPopover::stepCategory(int delta)
     if (!MotionPreferences::reduced() && m_gridScroll && m_gridScroll->widget()) {
         QWidget *content = m_gridScroll->widget();
         const QPoint targetPos = content->pos();
-        const QPoint startPos(targetPos.x() + (delta > 0 ? 28 : -28), targetPos.y());
+        const QPoint startPos(targetPos.x() + (delta > 0 ? 24 : -24), targetPos.y());
         auto *slide = new QPropertyAnimation(content, "pos", this);
-        slide->setDuration(145);
+        slide->setDuration(140);
         slide->setStartValue(startPos);
         slide->setEndValue(targetPos);
         slide->setEasingCurve(QEasingCurve::OutCubic);
@@ -729,33 +809,23 @@ void AppLauncherPopover::stepCategory(int delta)
     }
 }
 
-void AppLauncherPopover::rebuildGrid()
+void AppLauncherPopover::rebuildContent()
 {
     QString focusedApp;
     if (auto *focus = QApplication::focusWidget(); focus && focus->window() == this)
         focusedApp = focus->property("launcherAppId").toString();
-    clearLayout(m_gridLayout);
 
-    if (m_filteredApps.isEmpty()) {
-        auto *empty = new QLabel(UiLanguage::text("没有匹配的应用（可按 Esc 清空搜索）"), this);
-        empty->setObjectName(QStringLiteral("launcherEmpty"));
-        empty->setMaximumWidth(qMax(1, m_gridScroll->viewport()->width() - 12));
-        empty->setStyleSheet(QStringLiteral("color:#94a3b8; padding:48px 0;"));
-        empty->setAlignment(Qt::AlignCenter);
-        AdaptiveUi::configureWrapLabel(empty);
-        m_gridLayout->addWidget(empty);
-        m_footerLbl->setText(UiLanguage::text("0 个匹配 · 右键悬浮球「开始」可呼出 KRunner"));
-        return;
-    }
+    m_scrubRowWidgets.clear();
+    m_scrubHeaderMeta = nullptr;
+    clearLayout(m_contentLayout);
 
-    const bool highlightFirst = m_searchEdit && !m_searchEdit->text().trimmed().isEmpty();
+    const bool searching = m_searchEdit && !m_searchEdit->text().trimmed().isEmpty();
     auto *touchScroll = TouchScrollController::install(m_gridScroll);
-    for (int i = 0; i < m_filteredApps.size(); ++i) {
-        const DockAppEntry entry = m_filteredApps[i];
-        auto *tile = new AppLauncherPrivate::AppGridTile(entry, this);
+
+    auto wireTile = [&](QToolButton *tile, const DockAppEntry &entry, bool firstMatch) {
         tile->setProperty("launcherAppId", entry.id);
         if (touchScroll) touchScroll->attachWidget(tile);
-        if (highlightFirst && i == 0) {
+        if (firstMatch) {
             tile->setProperty("firstMatch", true);
             tile->update();
         }
@@ -764,14 +834,217 @@ void AppLauncherPopover::rebuildGrid()
         connect(tile, &QWidget::customContextMenuRequested, this, [this, tile, entry](const QPoint &pt) {
             showTileContextMenu(entry, tile->mapToGlobal(pt));
         });
-        m_gridLayout->addWidget(tile);
         if (!focusedApp.isEmpty() && focusedApp == entry.id) tile->setFocus(Qt::TabFocusReason);
+    };
+
+    // Keep wave rail synced to current category apps (hidden during text search so results span full width)
+    if (m_waveRail) {
+        if (searching || m_filteredApps.isEmpty()) {
+            m_waveRail->setBuckets({});
+        } else {
+            m_waveRail->setBuckets(AppLauncherWave::buildBuckets(m_filteredApps));
+            m_waveRail->setHighlightedLetter(m_activeLetterFilter);
+        }
     }
 
-    const QString hint = highlightFirst
-        ? UiLanguage::text("匹配 %1 个应用 · Enter 打开首项 · Shift+Enter 新建窗口").arg(m_filteredApps.size())
-        : UiLanguage::text("共 %1 个应用 · 上下滑动浏览 · 左右滑动切分类 · 右键置顶").arg(m_filteredApps.size());
-    m_footerLbl->setText(hint);
+    if (m_filteredApps.isEmpty()) {
+        auto *empty = new QLabel(UiLanguage::text("没有匹配的应用（可按 Esc 清空搜索）"), m_gridScroll->widget());
+        empty->setObjectName(QStringLiteral("launcherEmpty"));
+        empty->setMaximumWidth(qMax(1, m_gridScroll->viewport()->width() - 12));
+        empty->setStyleSheet(QStringLiteral("color:#94a3b8; padding:48px 0;"));
+        empty->setAlignment(Qt::AlignCenter);
+        AdaptiveUi::configureWrapLabel(empty);
+        m_contentLayout->addWidget(empty);
+        m_contentLayout->addStretch(1);
+        m_footerLbl->setText(UiLanguage::text("0 个匹配 · 右键悬浮球「开始」可呼出 KRunner"));
+        return;
+    }
+
+    // Quick-tapped single letter bucket mode (tap header chip or press Esc to return)
+    if (!searching && !m_activeLetterFilter.isNull()) {
+        auto *hdrRow = new QWidget(m_gridScroll->widget());
+        auto *hl = new QHBoxLayout(hdrRow);
+        hl->setContentsMargins(2, 2, 2, 4);
+        hl->setSpacing(6);
+
+        const QString title = (m_activeLetterFilter == AppLauncherWave::kSectionPinned)
+            ? (QString(AppLauncherWave::kSectionPinned) + QLatin1Char(' ') + UiLanguage::text("置顶常用"))
+            : QStringLiteral("%1  ·  %2").arg(QString(m_activeLetterFilter)).arg(m_activeLetterApps.size());
+        hl->addWidget(makeSectionHeader(title, hdrRow, true), 1);
+
+        auto *backAll = new SmoothCategoryPill(FloatingIcons::Close, hdrRow);
+        backAll->setObjectName(QStringLiteral("letterClearBtn"));
+        backAll->setText(UiLanguage::text("全部"));
+        SystemPopoverUi::applyFontScale(backAll, 0.80, QFont::DemiBold);
+        backAll->setMinimumHeight(22);
+        backAll->setAccessibleName(UiLanguage::text("返回全部列表"));
+        AdaptiveUi::fitButton(backAll);
+        backAll->setCursor(Qt::PointingHandCursor);
+        connect(backAll, &QToolButton::clicked, this, [this] {
+            clearLetterFilter();
+            rebuildContent();
+        });
+        hl->addWidget(backAll);
+        m_contentLayout->addWidget(hdrRow);
+
+        for (int i = 0; i < m_activeLetterApps.size(); ++i) {
+            const DockAppEntry &entry = m_activeLetterApps.at(i);
+            auto *row = new AppLauncherPrivate::AppListRow(entry, m_gridScroll->widget());
+            wireTile(row, entry, false);
+            m_contentLayout->addWidget(row);
+        }
+        m_contentLayout->addStretch(1);
+        m_footerLbl->setText(UiLanguage::text("共 %1 个应用 · 划动 A–Z 索引快找 · 右键置顶").arg(m_activeLetterApps.size()));
+        return;
+    }
+
+    // Search results: flat high-density ranked list with first match highlighted
+    if (searching) {
+        for (int i = 0; i < m_filteredApps.size(); ++i) {
+            const DockAppEntry &entry = m_filteredApps.at(i);
+            auto *row = new AppLauncherPrivate::AppListRow(entry, m_gridScroll->widget());
+            wireTile(row, entry, i == 0);
+            m_contentLayout->addWidget(row);
+        }
+        m_contentLayout->addStretch(1);
+        m_footerLbl->setText(UiLanguage::text("匹配 %1 个应用 · Enter 打开首项 · Shift+Enter 新建窗口")
+                                 .arg(m_filteredApps.size()));
+        return;
+    }
+
+    // Layout A: compact pinned mini-grid on top (in All / Favorites) + high-density A-Z list below.
+    // Every entry in m_filteredApps renders ONCE (preserving 1:1 widget identity).
+    const bool showPinnedSection = (m_activeCategory == QLatin1String("all")
+                                    || m_activeCategory == QLatin1String("top"));
+    QList<DockAppEntry> pinnedApps;
+    QList<DockAppEntry> listApps;
+    for (const DockAppEntry &e : m_filteredApps) {
+        if (showPinnedSection && e.pinned) pinnedApps.append(e);
+        else listApps.append(e);
+    }
+
+    if (!pinnedApps.isEmpty()) {
+        m_contentLayout->addWidget(makeSectionHeader(
+            QString(AppLauncherWave::kSectionPinned) + QLatin1Char(' ') + UiLanguage::text("置顶常用"),
+            m_gridScroll->widget(), true));
+        auto *pinHost = new QWidget(m_gridScroll->widget());
+        auto *pinGrid = new UniformMiniGridLayout(pinHost, 5);
+        for (const DockAppEntry &entry : pinnedApps) {
+            auto *tile = new AppLauncherPrivate::AppMiniTile(entry, pinHost);
+            wireTile(tile, entry, false);
+            pinGrid->addWidget(tile);
+        }
+        m_contentLayout->addWidget(pinHost);
+    }
+
+    if (!listApps.isEmpty()) {
+        const bool showAlphaHeaders = (m_activeCategory != QLatin1String("top"));
+        if (!pinnedApps.isEmpty()) {
+            m_contentLayout->addWidget(makeSectionHeader(
+                UiLanguage::text("全部应用"), m_gridScroll->widget(), false));
+        }
+        QChar lastLetter;
+        for (const DockAppEntry &entry : listApps) {
+            if (showAlphaHeaders) {
+                const QChar sec = AppLauncherWave::sectionCharFor(entry.name);
+                if (sec != lastLetter) {
+                    lastLetter = sec;
+                    m_contentLayout->addWidget(makeSectionHeader(QString(sec), m_gridScroll->widget(), false));
+                }
+            }
+            auto *row = new AppLauncherPrivate::AppListRow(entry, m_gridScroll->widget());
+            wireTile(row, entry, false);
+            m_contentLayout->addWidget(row);
+        }
+    }
+
+    m_contentLayout->addStretch(1);
+    m_footerLbl->setText(UiLanguage::text("共 %1 个应用 · 划动 A–Z 索引快找 · 右键置顶").arg(m_filteredApps.size()));
+}
+
+void AppLauncherPopover::renderScrubBucket(QChar letter, const QList<DockAppEntry> &bucketApps,
+                                           int appIndex, bool locked, bool cancelled)
+{
+    m_scrubbing = true;
+    m_scrubLetter = letter;
+    m_scrubRowWidgets.clear();
+    m_scrubHeaderMeta = nullptr;
+    clearLayout(m_contentLayout);
+
+    auto *banner = new QWidget(m_gridScroll->widget());
+    banner->setMinimumHeight(30);
+    auto *bl = new QHBoxLayout(banner);
+    bl->setContentsMargins(4, 2, 4, 4);
+    bl->setSpacing(10);
+
+    auto *big = new QLabel(QString(letter), banner);
+    big->setStyleSheet(cancelled
+        ? QStringLiteral("color:#94a3b8; font-size:18px; font-weight:700; background:transparent;")
+        : QStringLiteral("color:#5eead4; font-size:18px; font-weight:700; background:transparent;"));
+    bl->addWidget(big);
+
+    m_scrubHeaderMeta = new QLabel(banner);
+    SystemPopoverUi::applyFontScale(m_scrubHeaderMeta, 0.80, QFont::DemiBold);
+    m_scrubHeaderMeta->setStyleSheet(QStringLiteral("color:#94a3b8; background:transparent;"));
+    bl->addWidget(m_scrubHeaderMeta, 1);
+    m_contentLayout->addWidget(banner);
+    banner->show();
+
+    for (int i = 0; i < bucketApps.size(); ++i) {
+        const DockAppEntry &entry = bucketApps.at(i);
+        auto *row = new AppLauncherPrivate::AppListRow(entry, m_gridScroll->widget());
+        row->setProperty("launcherAppId", entry.id);
+        row->setProperty("scrubSelected", !cancelled && i == appIndex);
+        connect(row, &QToolButton::clicked, this, [this, entry] { activateApp(entry, false); });
+        m_contentLayout->addWidget(row);
+        row->show();
+        m_scrubRowWidgets.append(row);
+    }
+    m_contentLayout->addStretch(1);
+    m_contentLayout->invalidate();
+    m_contentLayout->activate();
+    if (m_gridScroll && m_gridScroll->widget()) {
+        QWidget *w = m_gridScroll->widget();
+        const int vpW = qMax(1, m_gridScroll->viewport()->width());
+        const int vpH = qMax(1, m_gridScroll->viewport()->height());
+        const int contentH = qMax(vpH, m_contentLayout->totalMinimumSize().height());
+        w->resize(vpW, contentH);
+        m_contentLayout->activate();
+    }
+
+    updateScrubSelectionInPlace(letter, bucketApps.size(), appIndex, locked, cancelled);
+}
+
+void AppLauncherPopover::updateScrubSelectionInPlace(QChar letter, int count, int appIndex,
+                                                     bool locked, bool cancelled)
+{
+    if (m_scrubHeaderMeta) {
+        const QString hint = cancelled
+            ? UiLanguage::text("松手取消")
+            : (locked
+                   ? UiLanguage::text("已锁定 %1 · %2/%3 · 松手打开")
+                         .arg(QString(letter))
+                         .arg(qBound(1, appIndex + 1, qMax(1, count)))
+                         .arg(count)
+                   : UiLanguage::text("松手打开 · 向内拉锁定精挑"));
+        m_scrubHeaderMeta->setText(hint);
+    }
+    QWidget *activeWidget = nullptr;
+    for (int i = 0; i < m_scrubRowWidgets.size(); ++i) {
+        QToolButton *w = m_scrubRowWidgets.at(i);
+        if (!w) continue;
+        const bool sel = !cancelled && (i == appIndex);
+        if (w->property("scrubSelected").toBool() != sel) {
+            w->setProperty("scrubSelected", sel);
+            w->update();
+        }
+        if (sel) activeWidget = w;
+    }
+    if (activeWidget && m_gridScroll) {
+        if (QWidget *w = m_gridScroll->widget())
+            QApplication::sendPostedEvents(w, QEvent::LayoutRequest);
+        m_gridScroll->ensureWidgetVisible(activeWidget, 8, 28);
+    }
 }
 
 void AppLauncherPopover::activateApp(DockAppEntry entry, bool forceNewWindow)
@@ -809,7 +1082,6 @@ void AppLauncherPopover::showTileContextMenu(const DockAppEntry &entry, const QP
         const bool pinned = m_dockModel->isPinned(entry.launchTarget);
         menu->addAction(pinned ? UiLanguage::text("取消置顶") : UiLanguage::text("置顶到「常用」"), this, [this, entry, pinned] {
             if (!m_dockModel) return;
-            // A label from an old menu must not invert a newer pin decision.
             if (m_dockModel->isPinned(entry.launchTarget) != pinned) return;
             QPointer<AppLauncherPopover> guard(this);
             m_dockModel->togglePin(entry.launchTarget);
@@ -830,5 +1102,5 @@ void AppLauncherPopover::showTileContextMenu(const DockAppEntry &entry, const QP
         });
     }
 
-    FloatingWindow::popupMenu(menu, globalPos);
+    menu->popup(globalPos);
 }

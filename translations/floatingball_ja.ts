@@ -2477,5 +2477,33 @@
       <source>本机正在提供出口节点，无法同时使用其他出口节点，请先关闭本机出口宣告。</source>
       <translation>この端末は出口ノードを公開中のため、別の出口ノードを同時に使用できません。先に公開を無効にしてください。</translation>
     </message>
-  </context>
+      <message>
+        <source>全部应用</source>
+        <translation>すべてのアプリ</translation>
+    </message>
+    <message>
+        <source>置顶常用</source>
+        <translation>ピン留め</translation>
+    </message>
+    <message>
+        <source>返回全部列表</source>
+        <translation>すべてのアプリに戻る</translation>
+    </message>
+    <message>
+        <source>松手取消</source>
+        <translation>離してキャンセル</translation>
+    </message>
+    <message>
+        <source>松手打开 · 向内拉锁定精挑</source>
+        <translation>離して開く · 内側へ引いて選択</translation>
+    </message>
+    <message>
+        <source>已锁定 %1 · %2/%3 · 松手打开</source>
+        <translation>固定 %1 · %2/%3 · 離して開く</translation>
+    </message>
+    <message>
+        <source>共 %1 个应用 · 划动 A–Z 索引快找 · 右键置顶</source>
+        <translation>%1 件のアプリ · A–Zウェーブで検索 · 右クリックで固定</translation>
+    </message>
+</context>
 </TS>

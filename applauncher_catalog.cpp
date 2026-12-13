@@ -1,9 +1,29 @@
 #include "applauncher.h"
 
+#include <QCollator>
 #include <QLineEdit>
+#include <QLocale>
 #include <QSettings>
 #include <algorithm>
 #include <limits>
+
+namespace {
+int compareAppNamesAlpha(const QString &a, const QString &b)
+{
+    static const QCollator collator = [] {
+        QCollator c(QLocale(QLocale::Chinese, QLocale::China));
+        c.setCaseSensitivity(Qt::CaseInsensitive);
+        return c;
+    }();
+    const QChar sa = AppLauncherWave::sectionCharFor(a);
+    const QChar sb = AppLauncherWave::sectionCharFor(b);
+    const bool aAlpha = sa >= QLatin1Char('A') && sa <= QLatin1Char('Z');
+    const bool bAlpha = sb >= QLatin1Char('A') && sb <= QLatin1Char('Z');
+    if (aAlpha != bAlpha) return aAlpha ? -1 : 1;
+    if (sa != sb) return sa < sb ? -1 : 1;
+    return collator.compare(a, b);
+}
+} // namespace
 
 QStringList AppLauncherPopover::visibleAppIds() const
 {
@@ -66,7 +86,6 @@ void AppLauncherPopover::reloadCatalog()
     m_allApps.clear();
     if (!m_dockModel) return;
 
-    // Gather live running state from KWin / Dock model by normalized launchTarget & id
     QHash<QString, DockAppEntry> runningByTarget;
     QHash<QString, DockAppEntry> runningById;
     const QList<DockAppEntry> dockList = m_dockModel->dockApps(64, false, true);
@@ -93,16 +112,6 @@ void AppLauncherPopover::reloadCatalog()
         }
     }
 
-    // Sort: pinned -> running -> launch frequency -> alphabetical
-    std::sort(installed.begin(), installed.end(), [this](const DockAppEntry &a, const DockAppEntry &b) {
-        if (a.pinned != b.pinned) return a.pinned;
-        if (a.running != b.running) return a.running;
-        const int ca = launchCountFor(a);
-        const int cb = launchCountFor(b);
-        if (ca != cb) return ca > cb;
-        return a.name.compare(b.name, Qt::CaseInsensitive) < 0;
-    });
-
     m_allApps = installed;
     rebuildCategoryBar();
     applyFilter();
@@ -114,7 +123,6 @@ void AppLauncherPopover::applyFilter()
     m_filteredApps.clear();
 
     if (!query.isEmpty()) {
-        // When typing, search across ALL installed apps regardless of category tab!
         struct Scored {
             DockAppEntry entry;
             int score = 0;
@@ -139,7 +147,7 @@ void AppLauncherPopover::applyFilter()
         }
         std::sort(matches.begin(), matches.end(), [](const Scored &a, const Scored &b) {
             if (a.score != b.score) return a.score > b.score;
-            return a.entry.name.compare(b.entry.name, Qt::CaseInsensitive) < 0;
+            return compareAppNamesAlpha(a.entry.name, b.entry.name) < 0;
         });
         for (const Scored &m : matches) m_filteredApps.append(m.entry);
     } else {
@@ -153,7 +161,30 @@ void AppLauncherPopover::applyFilter()
                 m_filteredApps.append(e);
             }
         }
+
+        if (m_activeCategory == QLatin1String("top")) {
+            std::stable_sort(m_filteredApps.begin(), m_filteredApps.end(), [this](const DockAppEntry &a, const DockAppEntry &b) {
+                if (a.pinned != b.pinned) return a.pinned;
+                if (a.running != b.running) return a.running;
+                const int ca = launchCountFor(a);
+                const int cb = launchCountFor(b);
+                if (ca != cb) return ca > cb;
+                return compareAppNamesAlpha(a.name, b.name) < 0;
+            });
+        } else {
+            // Keep pinned apps first (for Layout A top mini-grid) and sort the rest cleanly A-Z / Pinyin
+            // so the list matches the KeyDeck A-Z wave scrubber rail 1:1.
+            std::stable_sort(m_filteredApps.begin(), m_filteredApps.end(), [this](const DockAppEntry &a, const DockAppEntry &b) {
+                if (a.pinned != b.pinned) return a.pinned;
+                if (a.pinned && b.pinned) {
+                    const int ca = launchCountFor(a);
+                    const int cb = launchCountFor(b);
+                    if (ca != cb) return ca > cb;
+                }
+                return compareAppNamesAlpha(a.name, b.name) < 0;
+            });
+        }
     }
 
-    rebuildGrid();
+    rebuildContent();
 }

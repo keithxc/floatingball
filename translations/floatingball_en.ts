@@ -2477,5 +2477,33 @@ Total  ↓ %3 · ↑ %4</translation>
       <source>本机正在提供出口节点，无法同时使用其他出口节点，请先关闭本机出口宣告。</source>
       <translation>This device is advertising as an exit node and cannot use another exit node at the same time. Disable exit advertising first.</translation>
     </message>
-  </context>
+      <message>
+        <source>全部应用</source>
+        <translation>All Apps</translation>
+    </message>
+    <message>
+        <source>置顶常用</source>
+        <translation>Pinned</translation>
+    </message>
+    <message>
+        <source>返回全部列表</source>
+        <translation>Back to all apps</translation>
+    </message>
+    <message>
+        <source>松手取消</source>
+        <translation>Release to cancel</translation>
+    </message>
+    <message>
+        <source>松手打开 · 向内拉锁定精挑</source>
+        <translation>Release to open · Slide inward to pick</translation>
+    </message>
+    <message>
+        <source>已锁定 %1 · %2/%3 · 松手打开</source>
+        <translation>Locked %1 · %2/%3 · Release to open</translation>
+    </message>
+    <message>
+        <source>共 %1 个应用 · 划动 A–Z 索引快找 · 右键置顶</source>
+        <translation>%1 apps · Scrub A–Z rail · Right-click to pin</translation>
+    </message>
+</context>
 </TS>

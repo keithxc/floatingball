@@ -85,6 +85,8 @@ set(FLOATINGBALL_CORE_SOURCES
     applauncher_keyboard.cpp
     applauncher.h
     applauncher_catalog.cpp
+    applauncher_wave.cpp
+    applauncher_wave.h
     floatingwindow.cpp
     floatingwindow.h
     floatingwindow_paint.cpp

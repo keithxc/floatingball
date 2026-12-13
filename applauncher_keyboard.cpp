@@ -10,6 +10,9 @@ void AppLauncherPopover::keyPressEvent(QKeyEvent *event)
     if (event->key() == Qt::Key_Escape) {
         if (!m_searchEdit->text().isEmpty()) {
             m_searchEdit->clear();
+        } else if (!m_activeLetterFilter.isNull()) {
+            clearLetterFilter();
+            rebuildContent();
         } else {
             hide();
         }
@@ -59,6 +62,7 @@ bool AppLauncherPopover::eventFilter(QObject *watched, QEvent *event)
             }
         } else if (ke->key() == Qt::Key_Escape) {
             if (!m_searchEdit->text().isEmpty()) m_searchEdit->clear();
+            else if (!m_activeLetterFilter.isNull()) { clearLetterFilter(); rebuildContent(); }
             else hide();
             return true;
         }

@@ -2477,5 +2477,33 @@
       <source>本机正在提供出口节点，无法同时使用其他出口节点，请先关闭本机出口宣告。</source>
       <translation>本机正在提供出口节点，无法同时使用其他出口节点，请先关闭本机出口宣告。</translation>
     </message>
-  </context>
+      <message>
+        <source>全部应用</source>
+        <translation>全部应用</translation>
+    </message>
+    <message>
+        <source>置顶常用</source>
+        <translation>置顶常用</translation>
+    </message>
+    <message>
+        <source>返回全部列表</source>
+        <translation>返回全部列表</translation>
+    </message>
+    <message>
+        <source>松手取消</source>
+        <translation>松手取消</translation>
+    </message>
+    <message>
+        <source>松手打开 · 向内拉锁定精挑</source>
+        <translation>松手打开 · 向内拉锁定精挑</translation>
+    </message>
+    <message>
+        <source>已锁定 %1 · %2/%3 · 松手打开</source>
+        <translation>已锁定 %1 · %2/%3 · 松手打开</translation>
+    </message>
+    <message>
+        <source>共 %1 个应用 · 划动 A–Z 索引快找 · 右键置顶</source>
+        <translation>共 %1 个应用 · 划动 A–Z 索引快找 · 右键置顶</translation>
+    </message>
+</context>
 </TS>

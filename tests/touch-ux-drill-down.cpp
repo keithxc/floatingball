@@ -258,6 +258,31 @@ void runDrillDownSuite(QApplication &app, FloatingBall &ball, const QRect &bound
                 else qputenv("XDG_CURRENT_DESKTOP", prevDesktop);
             }
 
+            // Verify KeyDeck-style A-Z / Pinyin wave rail math & near-orb auto-edge mirroring
+            check(AppLauncherWave::sectionCharFor(QStringLiteral("Obsidian")) == QLatin1Char('O')
+                      && AppLauncherWave::sectionCharFor(QStringLiteral("微信")) == QLatin1Char('W')
+                      && AppLauncherWave::sectionCharFor(QStringLiteral("4G")) == QLatin1Char('#'),
+                  "AppLauncherWave buckets ASCII, Chinese Pinyin, and numeric app names cleanly");
+            check(AppLauncherWave::railBucket(0.0, 400.0, 10) == 0
+                      && AppLauncherWave::railBucket(400.0, 400.0, 10) == 9
+                      && AppLauncherWave::fineApp(2, 56.0, 8) == 4
+                      && AppLauncherWave::fineApp(2, -200.0, 8) == 0,
+                  "AppLauncherWave 2-gear bucket and fine-picking math stays in bounds");
+
+            auto *rail = dynamic_cast<AppLauncherWave::AlphabetWaveRail *>(
+                ball.appLauncher()->findChild<QWidget *>(QStringLiteral("launcherWaveRail")));
+            check(rail != nullptr, "AppLauncher exposes AlphabetWaveRail scrubber");
+            if (rail) {
+                ball.appLauncher()->reveal(QPoint(bounds.right() - 20, bounds.center().y()), false);
+                app.processEvents();
+                check(!rail->railOnLeft(),
+                      "Wave rail sits on right edge beside FloatingBall when orb is on right half");
+                ball.appLauncher()->reveal(QPoint(bounds.left() + 20, bounds.center().y()), false);
+                app.processEvents();
+                check(rail->railOnLeft(),
+                      "Wave rail auto-mirrors to left edge beside FloatingBall when orb is on left half");
+            }
+
             ball.appLauncher()->hide();
             ball.appLauncher()->setAutoDismissEnabled(true);
             ball.dockModel()->clearDesktopSearchDirsForTest();

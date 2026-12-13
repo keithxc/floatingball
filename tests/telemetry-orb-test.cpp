@@ -13,6 +13,7 @@
 #include <QDir>
 #include <QImage>
 #include <QLabel>
+#include <QMouseEvent>
 #include <QPushButton>
 #include <QSettings>
 #include <QSpinBox>
@@ -301,6 +302,28 @@ int main(int argc, char **argv)
         app.processEvents();
         if (ball.appLauncher() && ball.appLauncher()->isVisible()) {
             ball.appLauncher()->grab().save(outDir + QStringLiteral("/app-launcher-preview.png"));
+            if (auto *rail = ball.appLauncher()->findChild<QWidget *>(QStringLiteral("launcherWaveRail"))) {
+                const QPointF pDown(rail->width() * 0.5, rail->height() * 0.45);
+                const QPointF pLock(-72.0, rail->height() * 0.45);
+                QMouseEvent down(QEvent::MouseButtonPress, pDown, rail->mapToGlobal(pDown),
+                                 Qt::LeftButton, Qt::LeftButton, Qt::NoModifier);
+                QMouseEvent move(QEvent::MouseMove, pLock, rail->mapToGlobal(pLock),
+                                 Qt::NoButton, Qt::LeftButton, Qt::NoModifier);
+                QApplication::sendEvent(rail, &down);
+                QApplication::sendEvent(rail, &move);
+                app.processEvents();
+                ball.appLauncher()->grab().save(outDir + QStringLiteral("/app-launcher-wave-preview.png"));
+                const QPointF pCancel(-340.0, rail->height() * 0.45);
+                QMouseEvent moveCancel(QEvent::MouseMove, pCancel, rail->mapToGlobal(pCancel),
+                                       Qt::NoButton, Qt::LeftButton, Qt::NoModifier);
+                QMouseEvent upCancel(QEvent::MouseButtonRelease, pCancel, rail->mapToGlobal(pCancel),
+                                     Qt::LeftButton, Qt::NoButton, Qt::NoModifier);
+                QApplication::sendEvent(rail, &moveCancel);
+                QApplication::sendEvent(rail, &upCancel);
+                app.processEvents();
+                check(ball.appLauncher()->isVisible(),
+                      "releasing wave scrub in cancel zone keeps launcher open and restores normal view");
+            }
             ball.appLauncher()->hide();
         }
 

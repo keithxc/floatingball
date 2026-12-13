@@ -2477,5 +2477,33 @@ Gesamt  ↓ %3 · ↑ %4</translation>
       <source>本机正在提供出口节点，无法同时使用其他出口节点，请先关闭本机出口宣告。</source>
       <translation>Dieses Gerät bietet selbst einen Exit-Node an und kann keinen anderen gleichzeitig nutzen. Deaktivieren Sie zuerst die Exit-Freigabe.</translation>
     </message>
-  </context>
+      <message>
+        <source>全部应用</source>
+        <translation>Alle Apps</translation>
+    </message>
+    <message>
+        <source>置顶常用</source>
+        <translation>Angeheftet</translation>
+    </message>
+    <message>
+        <source>返回全部列表</source>
+        <translation>Zurück zu allen Apps</translation>
+    </message>
+    <message>
+        <source>松手取消</source>
+        <translation>Loslassen zum Abbrechen</translation>
+    </message>
+    <message>
+        <source>松手打开 · 向内拉锁定精挑</source>
+        <translation>Loslassen · Nach innen ziehen zum Wählen</translation>
+    </message>
+    <message>
+        <source>已锁定 %1 · %2/%3 · 松手打开</source>
+        <translation>Gesperrt %1 · %2/%3 · Loslassen zum Öffnen</translation>
+    </message>
+    <message>
+        <source>共 %1 个应用 · 划动 A–Z 索引快找 · 右键置顶</source>
+        <translation>%1 Apps · A–Z-Leiste ziehen · Rechtsklick zum Anheften</translation>
+    </message>
+</context>
 </TS>

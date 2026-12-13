@@ -2477,5 +2477,33 @@
       <source>本机正在提供出口节点，无法同时使用其他出口节点，请先关闭本机出口宣告。</source>
       <translation>이 기기가 출구 노드를 제공 중이라 다른 출구 노드를 동시에 사용할 수 없습니다. 먼저 출구 제공을 꺼 주세요.</translation>
     </message>
-  </context>
+      <message>
+        <source>全部应用</source>
+        <translation>모든 앱</translation>
+    </message>
+    <message>
+        <source>置顶常用</source>
+        <translation>고정됨</translation>
+    </message>
+    <message>
+        <source>返回全部列表</source>
+        <translation>전체 목록으로 돌아가기</translation>
+    </message>
+    <message>
+        <source>松手取消</source>
+        <translation>놓아서 취소</translation>
+    </message>
+    <message>
+        <source>松手打开 · 向内拉锁定精挑</source>
+        <translation>놓아서 열기 · 안쪽으로 끌어 선택</translation>
+    </message>
+    <message>
+        <source>已锁定 %1 · %2/%3 · 松手打开</source>
+        <translation>고정 %1 · %2/%3 · 놓아서 열기</translation>
+    </message>
+    <message>
+        <source>共 %1 个应用 · 划动 A–Z 索引快找 · 右键置顶</source>
+        <translation>앱 %1개 · A–Z 웨이브 탐색 · 우클릭으로 고정</translation>
+    </message>
+</context>
 </TS>
