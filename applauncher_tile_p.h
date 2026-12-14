@@ -30,8 +30,8 @@ public:
         setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
         setCursor(Qt::PointingHandCursor);
         setToolButtonStyle(Qt::ToolButtonIconOnly);
-        setIconSize(QSize(28, 28));
-        setIcon(entry.icon.isNull() ? FloatingIcons::make(FloatingIcons::Overview, QColor("#cbd5e1"), 28) : entry.icon);
+        setIconSize(QSize(40, 40));
+        setIcon(entry.icon.isNull() ? FloatingIcons::make(FloatingIcons::Overview, QColor("#e2e8f0"), 36) : entry.icon);
         setAccessibleName(entry.name);
         const QString detail = entry.genericName.isEmpty() ? entry.name
             : QStringLiteral("%1 · %2").arg(entry.name, entry.genericName);
@@ -39,7 +39,7 @@ public:
 
         auto *tileLayout = new QVBoxLayout(this);
         tileLayout->setContentsMargins(4, 6, 4, 9);
-        tileLayout->setSpacing(4);
+        tileLayout->setSpacing(5);
         tileLayout->addSpacing(kWellSize);
 
         auto *caption = new QLabel(this);
@@ -47,8 +47,8 @@ public:
         caption->setAttribute(Qt::WA_TransparentForMouseEvents);
         caption->setAlignment(Qt::AlignCenter);
         QFont cf = font();
-        if (cf.pointSizeF() > 0.0) cf.setPointSizeF(qMax(8.0, cf.pointSizeF() * 0.84));
-        else if (cf.pixelSize() > 0) cf.setPixelSize(qMax(10, qRound(cf.pixelSize() * 0.84)));
+        if (cf.pointSizeF() > 0.0) cf.setPointSizeF(qMax(8.5, cf.pointSizeF() * 0.86));
+        else if (cf.pixelSize() > 0) cf.setPixelSize(qMax(10, qRound(cf.pixelSize() * 0.86)));
         cf.setWeight(QFont::Medium);
         caption->setFont(cf);
         AdaptiveUi::configureElidedDataLabel(caption, entry.name);
@@ -59,8 +59,8 @@ public:
     QSize sizeHint() const override
     {
         const int captionH = fontMetrics().height();
-        return QSize(qMax(66, fontMetrics().horizontalAdvance(QStringLiteral("MMMM")) + 12),
-                     6 + kWellSize + 4 + captionH + 9);
+        return QSize(qMax(76, fontMetrics().horizontalAdvance(QStringLiteral("MMMM")) + 16),
+                     6 + kWellSize + 5 + captionH + 9);
     }
 
     QSize minimumSizeHint() const override { return sizeHint(); }
@@ -113,24 +113,24 @@ protected:
 
         const QRectF well((width() - kWellSize) * 0.5, 6.0, kWellSize, kWellSize);
         QPainterPath wellPath;
-        wellPath.addRoundedRect(well, 11.0, 11.0);
-        p.setBrush(hovered ? QColor(255, 255, 255, 16) : QColor(255, 255, 255, 9));
-        p.setPen(QPen(hovered ? QColor(255, 255, 255, 34) : QColor(255, 255, 255, 18), 1.0));
+        wellPath.addRoundedRect(well, 13.0, 13.0);
+        p.setBrush(hovered ? QColor(255, 255, 255, 26) : QColor(255, 255, 255, 16));
+        p.setPen(QPen(hovered ? QColor(255, 255, 255, 48) : QColor(255, 255, 255, 28), 1.0));
         p.drawPath(wellPath);
 
-        const int iconDim = 28;
+        const int iconDim = 40;
         const QRect iconRect(qRound(well.center().x() - iconDim * 0.5),
                              qRound(well.center().y() - iconDim * 0.5),
                              iconDim, iconDim);
         icon().paint(&p, iconRect, Qt::AlignCenter, isEnabled() ? QIcon::Normal : QIcon::Disabled);
 
         if (m_pinned) {
-            const qreal badgeD = 13.0;
+            const qreal badgeD = 15.0;
             const QRectF badgeRect(well.right() - badgeD * 0.55, well.top() - badgeD * 0.25, badgeD, badgeD);
-            p.setBrush(QColor(15, 22, 34, 236));
-            p.setPen(QPen(QColor(251, 191, 36, 180), 0.9));
+            p.setBrush(QColor(15, 22, 34, 240));
+            p.setPen(QPen(QColor(251, 191, 36, 200), 1.0));
             p.drawEllipse(badgeRect);
-            FloatingIcons::draw(p, FloatingIcons::Star, badgeRect.adjusted(2.8, 2.8, -2.8, -2.8),
+            FloatingIcons::draw(p, FloatingIcons::Star, badgeRect.adjusted(3.0, 3.0, -3.0, -3.0),
                                 QColor(QStringLiteral("#fbbf24")), 2.1);
         }
 
@@ -147,7 +147,7 @@ protected:
     }
 
 private:
-    static constexpr int kWellSize = 40;
+    static constexpr int kWellSize = 50;
     bool m_running = false;
     bool m_active = false;
     bool m_pinned = false;
@@ -173,25 +173,25 @@ public:
         setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
         setCursor(Qt::PointingHandCursor);
         setToolButtonStyle(Qt::ToolButtonIconOnly);
-        setIconSize(QSize(22, 22));
-        setIcon(entry.icon.isNull() ? FloatingIcons::make(FloatingIcons::Overview, QColor("#cbd5e1"), 22) : entry.icon);
+        setIconSize(QSize(32, 32));
+        setIcon(entry.icon.isNull() ? FloatingIcons::make(FloatingIcons::Overview, QColor("#e2e8f0"), 30) : entry.icon);
         setAccessibleName(entry.name);
         const QString detail = entry.genericName.isEmpty() ? entry.name
             : QStringLiteral("%1 · %2").arg(entry.name, entry.genericName);
         setToolTip(QStringLiteral("<qt>%1</qt>").arg(detail.toHtmlEscaped()));
 
         auto *row = new QHBoxLayout(this);
-        row->setContentsMargins(8, 4, 24, 4); // Right inset leaves room for running dot / enter arrow
-        row->setSpacing(9);
-        row->addSpacing(kWellSize);
+        row->setContentsMargins(8, 5, 26, 5); // Right inset leaves room for running dot / enter arrow
+        row->setSpacing(0);
+        row->addSpacing(kWellSize + 11);
 
         auto *caption = new QLabel(this);
         caption->setObjectName(QStringLiteral("appTileCaption"));
         caption->setAttribute(Qt::WA_TransparentForMouseEvents);
         caption->setAlignment(Qt::AlignLeft | Qt::AlignVCenter);
         QFont cf = font();
-        if (cf.pointSizeF() > 0.0) cf.setPointSizeF(qMax(8.5, cf.pointSizeF() * 0.94));
-        else if (cf.pixelSize() > 0) cf.setPixelSize(qMax(11, qRound(cf.pixelSize() * 0.94)));
+        if (cf.pointSizeF() > 0.0) cf.setPointSizeF(qMax(9.0, cf.pointSizeF() * 0.98));
+        else if (cf.pixelSize() > 0) cf.setPixelSize(qMax(12, qRound(cf.pixelSize() * 0.98)));
         cf.setWeight(QFont::Medium);
         caption->setFont(cf);
         AdaptiveUi::configureElidedDataLabel(caption, entry.name);
@@ -201,8 +201,8 @@ public:
 
     QSize sizeHint() const override
     {
-        const int h = qMax(38, qMax(kWellSize + 8, fontMetrics().height() + 14));
-        return QSize(qMax(140, fontMetrics().horizontalAdvance(QStringLiteral("MMMMMMMM")) + kWellSize + 44), h);
+        const int h = qMax(48, qMax(kWellSize + 10, fontMetrics().height() + 18));
+        return QSize(qMax(150, fontMetrics().horizontalAdvance(QStringLiteral("MMMMMMMM")) + kWellSize + 48), h);
     }
 
     QSize minimumSizeHint() const override { return QSize(120, sizeHint().height()); }
@@ -274,12 +274,15 @@ protected:
         const qreal wellX = rtl ? (width() - 8.0 - kWellSize) : 8.0;
         const QRectF well(wellX, (height() - kWellSize) * 0.5, kWellSize, kWellSize);
         QPainterPath wellPath;
-        wellPath.addRoundedRect(well, 8.0, 8.0);
-        p.setBrush(QColor(255, 255, 255, hovered || scrubSel ? 16 : 9));
-        p.setPen(QPen(QColor(255, 255, 255, 18), 0.9));
+        wellPath.addRoundedRect(well, 10.0, 10.0);
+        p.setBrush(scrubSel ? QColor(94, 234, 212, 34)
+                            : (hovered ? QColor(255, 255, 255, 24) : QColor(255, 255, 255, 15)));
+        p.setPen(QPen(scrubSel ? QColor(94, 234, 212, 120)
+                               : (hovered ? QColor(255, 255, 255, 42) : QColor(255, 255, 255, 26)),
+                      0.95));
         p.drawPath(wellPath);
 
-        const int iconDim = 22;
+        const int iconDim = 32;
         const QRect iconRect(qRound(well.center().x() - iconDim * 0.5),
                              qRound(well.center().y() - iconDim * 0.5),
                              iconDim, iconDim);
@@ -310,7 +313,7 @@ protected:
     }
 
 private:
-    static constexpr int kWellSize = 30;
+    static constexpr int kWellSize = 38;
     bool m_running = false;
     bool m_active = false;
     bool m_pinned = false;

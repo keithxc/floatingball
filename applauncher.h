@@ -58,7 +58,7 @@ private:
     friend class AdaptiveUiGuardTest;
     friend class PanelKeyboardTest;
     void positionNear(const QPoint &anchorGlobal, std::optional<AppLauncherWave::RailEdge> preferredEdge);
-    void applyDockEdge(AppLauncherWave::RailEdge edge);
+    void applyDockEdge(AppLauncherWave::RailEdge dockEdge, AppLauncherWave::RailEdge railSide);
     bool isInDockedBezelZone(const QPointF &windowPos) const;
     bool tryForwardBezelEvent(QWidget *source, QMouseEvent *event);
     void reloadCatalog();
@@ -90,6 +90,7 @@ private:
     bool m_menuOpen = false;
     bool m_edgeForwarding = false;
     AppLauncherWave::RailEdge m_dockEdge = AppLauncherWave::RailEdge::Right;
+    AppLauncherWave::RailEdge m_railSide = AppLauncherWave::RailEdge::Right;
     QElapsedTimer m_openedTimer;
     void *m_outsideClickMonitor = nullptr;
     QTimer *m_liveRefreshTimer = nullptr;

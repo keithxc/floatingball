@@ -350,33 +350,33 @@ int main(int argc, char **argv)
                       "releasing edge wave scrub stays on selected letter bucket for tap-to-open without accidental launch");
                 ball.appLauncher()->grab().save(outDir + QStringLiteral("/app-launcher-selected-preview.png"));
 
-                // Also capture Bottom-edge horizontal wave scrubber preview
+                // Also verify Bottom-edge upright vertical rail + cancel zone restore
                 const QRect b = ball.screen() ? ball.screen()->availableGeometry() : QRect(0, 0, 1920, 1080);
-                ball.appLauncher()->reveal(QPoint(b.center().x(), b.bottom() - 10), false,
+                ball.appLauncher()->reveal(QPoint(b.left() + (b.width() * 3) / 4, b.bottom() - 10), false,
                                            AppLauncherWave::RailEdge::Bottom);
                 app.processEvents();
-                const QPointF hDown(rail->width() * 0.45, rail->height() * 0.5);
-                const QPointF hLock(rail->width() * 0.45, -72.0);
-                QMouseEvent hDownEv(QEvent::MouseButtonPress, hDown, rail->mapToGlobal(hDown),
+                const QPointF bDown(rail->width() * 0.5, rail->height() * 0.45);
+                const QPointF bLock(-72.0, rail->height() * 0.45);
+                QMouseEvent bDownEv(QEvent::MouseButtonPress, bDown, rail->mapToGlobal(bDown),
                                     Qt::LeftButton, Qt::LeftButton, Qt::NoModifier);
-                QMouseEvent hMoveEv(QEvent::MouseMove, hLock, rail->mapToGlobal(hLock),
+                QMouseEvent bMoveEv(QEvent::MouseMove, bLock, rail->mapToGlobal(bLock),
                                     Qt::NoButton, Qt::LeftButton, Qt::NoModifier);
-                QApplication::sendEvent(rail, &hDownEv);
-                QApplication::sendEvent(rail, &hMoveEv);
+                QApplication::sendEvent(rail, &bDownEv);
+                QApplication::sendEvent(rail, &bMoveEv);
                 app.processEvents();
                 ball.appLauncher()->grab().save(outDir + QStringLiteral("/app-launcher-bottom-wave-preview.png"));
-                const QPointF hCancel(rail->width() * 0.45, -340.0);
-                QMouseEvent hMoveCancel(QEvent::MouseMove, hCancel, rail->mapToGlobal(hCancel),
+                const QPointF bCancel(-360.0, rail->height() * 0.45);
+                QMouseEvent bMoveCancel(QEvent::MouseMove, bCancel, rail->mapToGlobal(bCancel),
                                         Qt::NoButton, Qt::LeftButton, Qt::NoModifier);
-                QMouseEvent hUpCancel(QEvent::MouseButtonRelease, hCancel, rail->mapToGlobal(hCancel),
+                QMouseEvent bUpCancel(QEvent::MouseButtonRelease, bCancel, rail->mapToGlobal(bCancel),
                                       Qt::LeftButton, Qt::NoButton, Qt::NoModifier);
-                QApplication::sendEvent(rail, &hMoveCancel);
-                QApplication::sendEvent(rail, &hUpCancel);
+                QApplication::sendEvent(rail, &bMoveCancel);
+                QApplication::sendEvent(rail, &bUpCancel);
                 app.processEvents();
                 QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
                 auto *afterCancelBtn = ball.appLauncher()->findChild<QWidget *>(QStringLiteral("letterClearBtn"));
                 check(ball.appLauncher()->isVisible() && (!afterCancelBtn || !afterCancelBtn->isVisible()),
-                      "releasing horizontal bottom-edge wave scrub in cancel zone restores full layout");
+                      "releasing bottom-edge vertical wave scrub in cancel zone restores full layout");
             }
             ball.appLauncher()->hide();
             app.processEvents();

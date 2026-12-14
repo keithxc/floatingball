@@ -19,7 +19,7 @@
 namespace AppLauncherWave {
 namespace {
 
-constexpr int kRailThicknessPx = 30;
+constexpr int kRailThicknessPx = 32;
 constexpr qreal kWaveSigmaPx = 46.0;
 constexpr qreal kWaveMaxShiftPx = 28.0;
 constexpr qreal kLockGearInwardPx = 56.0;
@@ -406,18 +406,18 @@ void WaveOverlay::paintEvent(QPaintEvent *)
                      .arg(qBound(1, m_activeAppIdx + 1, qMax(1, int(bucket.apps.size()))))
                      .arg(bucket.apps.size()));
 
-    const qreal pillH = 54.0;
+    const qreal pillH = 64.0;
     const qreal railClearance = m_railThickness + kWaveMaxShiftPx + 14.0;
     QRectF pillRect;
     if (horiz) {
-        const qreal pillW = qBound(188.0, w * 0.56, 286.0);
+        const qreal pillW = qBound(196.0, w * 0.58, 296.0);
         const qreal leftX = qBound(10.0, pillAxis - pillW * 0.5, qMax(10.0, w - pillW - 10.0));
         const qreal topY = (m_edge == RailEdge::Top)
             ? qMin(railClearance, qMax(8.0, h - pillH - 8.0))
             : qMax(8.0, h - railClearance - pillH);
         pillRect = QRectF(leftX, topY, pillW, pillH);
     } else {
-        const qreal pillW = qBound(168.0, w - railClearance - 14.0, 268.0);
+        const qreal pillW = qBound(184.0, w - railClearance - 14.0, 286.0);
         const qreal leftX = (m_edge == RailEdge::Left)
             ? railClearance
             : qMax(10.0, w - railClearance - pillW);
@@ -434,37 +434,37 @@ void WaveOverlay::paintEvent(QPaintEvent *)
     p.translate(-pivot);
 
     QPainterPath pillPath;
-    pillPath.addRoundedRect(pillRect, 14.0, 14.0);
-    p.setBrush(QColor(14, 20, 28, 242));
+    pillPath.addRoundedRect(pillRect, 16.0, 16.0);
+    p.setBrush(QColor(14, 20, 28, 244));
     p.setPen(QPen(m_cancelled ? QColor(148, 163, 184, 130)
-                              : (m_locked ? tealAccent() : skyAccent()), 1.25));
+                              : (m_locked ? tealAccent() : skyAccent()), 1.35));
     p.drawPath(pillPath);
 
-    // Left badge inside pill: letter or app icon
-    const QRectF badgeRect(pillRect.left() + 10.0, pillRect.center().y() - 16.0, 32.0, 32.0);
-    p.setBrush(m_cancelled ? QColor(255, 255, 255, 14) : QColor(94, 234, 212, 26));
-    p.setPen(Qt::NoPen);
-    p.drawRoundedRect(badgeRect, 9.0, 9.0);
+    // Prominent 44x44 luminous icon badge inside preview pill (36x36 crisp app icon)
+    const QRectF badgeRect(pillRect.left() + 10.0, pillRect.center().y() - 22.0, 44.0, 44.0);
+    p.setBrush(m_cancelled ? QColor(255, 255, 255, 16) : QColor(255, 255, 255, 22));
+    p.setPen(QPen(m_cancelled ? QColor(255, 255, 255, 26) : QColor(94, 234, 212, 72), 1.0));
+    p.drawRoundedRect(badgeRect, 11.0, 11.0);
     if (!m_cancelled && item && !item->icon.isNull()) {
         item->icon.paint(&p, badgeRect.adjusted(4, 4, -4, -4).toRect(), Qt::AlignCenter);
     } else {
         QFont bf = railFont;
-        bf.setPixelSize(16);
+        bf.setPixelSize(19);
         p.setFont(bf);
         p.setPen(m_cancelled ? QColor(QStringLiteral("#94a3b8")) : tealAccent());
         p.drawText(badgeRect, Qt::AlignCenter, m_cancelled ? QStringLiteral("×") : QString(bucket.letter));
     }
 
     // Title + compact status hint
-    const qreal textLeft = badgeRect.right() + 10.0;
+    const qreal textLeft = badgeRect.right() + 11.0;
     const qreal textW = qMax(10.0, pillRect.right() - textLeft - 10.0);
     QFont tf = font();
     tf.setWeight(QFont::DemiBold);
-    tf.setPixelSize(13);
+    tf.setPixelSize(15);
     p.setFont(tf);
-    p.setPen(m_cancelled ? QColor(QStringLiteral("#cbd5e1")) : QColor(QStringLiteral("#f8fafc")));
+    p.setPen(m_cancelled ? QColor(QStringLiteral("#cbd5e1")) : QColor(QStringLiteral("#ffffff")));
     const QString elidedTitle = QFontMetricsF(tf, this).elidedText(title, Qt::ElideRight, textW);
-    p.drawText(QRectF(textLeft, pillRect.top() + 8.0, textW, 20.0),
+    p.drawText(QRectF(textLeft, pillRect.top() + 10.0, textW, 22.0),
                Qt::AlignLeft | Qt::AlignVCenter, elidedTitle);
 
     QFont hf = font();
@@ -474,7 +474,7 @@ void WaveOverlay::paintEvent(QPaintEvent *)
     p.setPen(m_cancelled ? QColor(QStringLiteral("#94a3b8"))
                          : (m_locked ? tealAccent() : skyAccent()));
     const QString elidedHint = QFontMetricsF(hf, this).elidedText(hint, Qt::ElideRight, textW);
-    p.drawText(QRectF(textLeft, pillRect.top() + 29.0, textW, 18.0),
+    p.drawText(QRectF(textLeft, pillRect.top() + 36.0, textW, 18.0),
                Qt::AlignLeft | Qt::AlignVCenter, elidedHint);
     p.restore();
 }
@@ -608,14 +608,14 @@ void AlphabetWaveRail::paintEvent(QPaintEvent *)
     const qreal trackRad = (horiz ? track.height() : track.width()) * 0.5;
     QPainterPath trackPath;
     trackPath.addRoundedRect(track, trackRad, trackRad);
-    p.setBrush(QColor(255, 255, 255, underMouse() ? 18 : 11));
-    p.setPen(QPen(QColor(255, 255, 255, underMouse() ? 36 : 20), 1.0));
+    p.setBrush(QColor(255, 255, 255, underMouse() ? 22 : 13));
+    p.setPen(QPen(QColor(255, 255, 255, underMouse() ? 42 : 24), 1.0));
     p.drawPath(trackPath);
 
     QFont railFont(QStringLiteral("monospace"));
     railFont.setStyleHint(QFont::Monospace);
     railFont.setWeight(QFont::Bold);
-    const int px = qBound(7, qRound(slot * 0.62), 12);
+    const int px = qBound(8, qRound(slot * 0.64), 13);
     railFont.setPixelSize(px);
     p.setFont(railFont);
 
@@ -626,13 +626,13 @@ void AlphabetWaveRail::paintEvent(QPaintEvent *)
         const bool isHighlighted = !m_highlightedLetter.isNull() && b.letter == m_highlightedLetter;
         if (isHighlighted) {
             p.setPen(Qt::NoPen);
-            p.setBrush(QColor(94, 234, 212, 54));
-            p.drawEllipse(center, 9.0, 9.0);
+            p.setBrush(QColor(94, 234, 212, 64));
+            p.drawEllipse(center, 9.5, 9.5);
             p.setPen(QColor(QStringLiteral("#ffffff")));
         } else if (b.letter == kSectionPinned) {
             p.setPen(QColor(QStringLiteral("#fbbf24")));
         } else {
-            p.setPen(QColor(203, 213, 225, underMouse() ? 225 : 172));
+            p.setPen(QColor(218, 228, 240, underMouse() ? 245 : 196));
         }
         const QRectF cell = horiz
             ? QRectF(cAxis - slot * 0.5, 0.0, slot, h)

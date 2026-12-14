@@ -324,19 +324,27 @@ void runDrillDownSuite(QApplication &app, FloatingBall &ball, const QRect &bound
                           && rail->height() > rail->width(),
                       "Left edge docks launcher flush to left screen edge with mirrored vertical wave rail");
 
-                ball.appLauncher()->reveal(QPoint(bounds.center().x(), bounds.top() + 20), false);
+                const int topAnchorX = bounds.left() + bounds.width() / 4;
+                ball.appLauncher()->reveal(QPoint(topAnchorX, bounds.top() + 20), false);
                 app.processEvents();
-                check(rail->railEdge() == AppLauncherWave::RailEdge::Top
+                const int topRailCenterX = rail->mapToGlobal(rail->rect().center()).x();
+                check(ball.appLauncher()->dockEdge() == AppLauncherWave::RailEdge::Top
                           && ball.appLauncher()->geometry().top() == bounds.top()
-                          && rail->width() > rail->height(),
-                      "Top edge docks launcher flush to top screen edge with horizontal wave rail");
+                          && rail->railEdge() == AppLauncherWave::RailEdge::Left
+                          && rail->height() > rail->width()
+                          && qAbs(topRailCenterX - topAnchorX) <= 18,
+                      "Top edge docks flush to top bezel with upright vertical rail aligned under orb X");
 
-                ball.appLauncher()->reveal(QPoint(bounds.center().x(), bounds.bottom() - 20), false);
+                const int botAnchorX = bounds.left() + (bounds.width() * 3) / 4;
+                ball.appLauncher()->reveal(QPoint(botAnchorX, bounds.bottom() - 20), false);
                 app.processEvents();
-                check(rail->railEdge() == AppLauncherWave::RailEdge::Bottom
+                const int botRailCenterX = rail->mapToGlobal(rail->rect().center()).x();
+                check(ball.appLauncher()->dockEdge() == AppLauncherWave::RailEdge::Bottom
                           && ball.appLauncher()->geometry().bottom() == bounds.bottom()
-                          && rail->width() > rail->height(),
-                      "Bottom edge docks launcher flush to bottom screen edge with horizontal wave rail");
+                          && rail->railEdge() == AppLauncherWave::RailEdge::Right
+                          && rail->height() > rail->width()
+                          && qAbs(botRailCenterX - botAnchorX) <= 18,
+                      "Bottom edge docks flush to bottom bezel with upright vertical rail aligned under orb X");
             }
 
             ball.appLauncher()->hide();

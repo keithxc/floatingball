@@ -192,16 +192,16 @@ protected:
         }
 
         const QColor fg = active ? QColor(QStringLiteral("#ffffff"))
-                                 : (hovered ? QColor(QStringLiteral("#f8fafc")) : QColor(QStringLiteral("#cbd5e1")));
+                                 : (hovered ? QColor(QStringLiteral("#ffffff")) : QColor(QStringLiteral("#dce6f2")));
         const QColor iconInk = active ? QColor(QStringLiteral("#ffffff"))
-                                      : (hovered ? QColor(QStringLiteral("#e2e8f0")) : QColor(QStringLiteral("#94a3b8")));
+                                      : (hovered ? QColor(QStringLiteral("#f1f5f9")) : QColor(QStringLiteral("#b6c6d8")));
 
         p.setFont(font());
         p.setPen(fg);
         const QString label = text();
         const QFontMetricsF fm(font(), this);
-        const qreal iconSide = qMin(12.0, qMax(9.0, r.height() - 10.0));
-        const qreal gap = label.isEmpty() ? 0.0 : 4.0;
+        const qreal iconSide = qMin(14.0, qMax(10.0, r.height() - 9.0));
+        const qreal gap = label.isEmpty() ? 0.0 : 5.0;
         const qreal textW = label.isEmpty() ? 0.0 : fm.horizontalAdvance(label);
         const qreal totalW = iconSide + gap + textW;
         const qreal startX = qMax(r.left() + 6.0, r.center().x() - totalW * 0.5);
@@ -210,7 +210,7 @@ protected:
         const qreal ix = rtl ? (startX + textW + gap) : startX;
         FloatingIcons::draw(p, m_icon,
                             QRectF(ix, r.center().y() - iconSide * 0.5, iconSide, iconSide),
-                            iconInk, 1.9);
+                            iconInk, 2.0);
         if (!label.isEmpty()) {
             const qreal tx = rtl ? startX : (startX + iconSide + gap);
             const QRectF textRect(tx, r.top(), qMax(1.0, r.right() - tx - 5.0), r.height());
@@ -295,15 +295,15 @@ private:
         }
         if (visible.isEmpty()) return m.top() + m.bottom();
 
-        int minCellW = 66;
-        int cellH = 66;
+        int minCellW = 76;
+        int cellH = 78;
         for (auto *it : visible) {
             const QSize sh = it->sizeHint().expandedTo(it->minimumSize());
             minCellW = qMax(minCellW, sh.width());
             cellH = qMax(cellH, sh.height());
         }
 
-        const int cols = qBound(1, (avail + m_gap) / (minCellW + m_gap), 5);
+        const int cols = qBound(1, (avail + m_gap) / (minCellW + m_gap), 4);
         const int cellW = qMax(minCellW, (avail - (cols - 1) * m_gap) / cols);
         const int rows = (int(visible.size()) + cols - 1) / cols;
 
@@ -378,7 +378,7 @@ AppLauncherPopover::AppLauncherPopover(AppDockModel *dockModel, QWidget *parent)
     setWindowFlags(Qt::Tool | Qt::FramelessWindowHint | Qt::WindowStaysOnTopHint);
     setAttribute(Qt::WA_MacAlwaysShowToolWindow);
     setAttribute(Qt::WA_TranslucentBackground);
-    resize(428, 620);
+    resize(444, 640);
     setProperty("panelBlurInset", 6);
     setProperty("panelBlurRadius", 22);
 
@@ -694,63 +694,30 @@ void AppLauncherPopover::reveal(const QPoint &anchorGlobal, bool toggle,
     setFocus(Qt::ActiveWindowFocusReason);
 }
 
-void AppLauncherPopover::applyDockEdge(AppLauncherWave::RailEdge edge)
+void AppLauncherPopover::applyDockEdge(AppLauncherWave::RailEdge dockEdge,
+                                       AppLauncherWave::RailEdge railSide)
 {
-    m_dockEdge = edge;
+    m_dockEdge = dockEdge;
+    // Always keep the A-Z wave rail vertical (Left or Right) so dragging along the rail
+    // matches the vertical app list 1:1 with consistent upright chrome on all four edges.
+    m_railSide = (railSide == AppLauncherWave::RailEdge::Left)
+        ? AppLauncherWave::RailEdge::Left
+        : AppLauncherWave::RailEdge::Right;
     if (!m_rootLayout || !m_listLayout || !m_gridScroll || !m_waveRail) return;
 
-    m_waveRail->setRailEdge(edge);
+    m_waveRail->setRailEdge(m_railSide);
 
-    // Reorder list + wave rail so the A-Z scrubber always hugs the docked screen edge
-    // and sits immediately adjacent to the app list.
     m_listLayout->removeWidget(m_gridScroll);
     m_listLayout->removeWidget(m_waveRail);
-    const bool horiz = AppLauncherWave::isHorizontalEdge(edge);
-    m_listLayout->setDirection(horiz ? QBoxLayout::TopToBottom : QBoxLayout::LeftToRight);
-    if (edge == AppLauncherWave::RailEdge::Left || edge == AppLauncherWave::RailEdge::Top) {
+    m_listLayout->setDirection(QBoxLayout::LeftToRight);
+    if (m_railSide == AppLauncherWave::RailEdge::Left) {
         m_listLayout->addWidget(m_waveRail, 0);
         m_listLayout->addWidget(m_gridScroll, 1);
+        m_rootLayout->setContentsMargins(4, 10, 12, 8);
     } else {
         m_listLayout->addWidget(m_gridScroll, 1);
         m_listLayout->addWidget(m_waveRail, 0);
-    }
-
-    // Reorder top-level card rows & tighten the docked-edge margin to 2-4px so pixel-0
-    // bezel sliding reaches the wave rail immediately on all four screen edges.
-    m_rootLayout->removeWidget(m_topBar);
-    m_rootLayout->removeWidget(m_catHost);
-    m_rootLayout->removeWidget(m_listHost);
-    m_rootLayout->removeWidget(m_footerLbl);
-
-    switch (edge) {
-    case AppLauncherWave::RailEdge::Right:
         m_rootLayout->setContentsMargins(12, 10, 4, 8);
-        m_rootLayout->addWidget(m_topBar);
-        m_rootLayout->addWidget(m_catHost);
-        m_rootLayout->addWidget(m_listHost, 1);
-        m_rootLayout->addWidget(m_footerLbl);
-        break;
-    case AppLauncherWave::RailEdge::Left:
-        m_rootLayout->setContentsMargins(4, 10, 12, 8);
-        m_rootLayout->addWidget(m_topBar);
-        m_rootLayout->addWidget(m_catHost);
-        m_rootLayout->addWidget(m_listHost, 1);
-        m_rootLayout->addWidget(m_footerLbl);
-        break;
-    case AppLauncherWave::RailEdge::Bottom:
-        m_rootLayout->setContentsMargins(10, 10, 10, 4);
-        m_rootLayout->addWidget(m_topBar);
-        m_rootLayout->addWidget(m_catHost);
-        m_rootLayout->addWidget(m_footerLbl);
-        m_rootLayout->addWidget(m_listHost, 1);
-        break;
-    case AppLauncherWave::RailEdge::Top:
-        m_rootLayout->setContentsMargins(10, 4, 10, 10);
-        m_rootLayout->addWidget(m_listHost, 1);
-        m_rootLayout->addWidget(m_footerLbl);
-        m_rootLayout->addWidget(m_catHost);
-        m_rootLayout->addWidget(m_topBar);
-        break;
     }
 }
 
@@ -765,24 +732,27 @@ void AppLauncherPopover::positionNear(const QPoint &anchorGlobal,
     const QRect b = screen->availableGeometry();
     const AppLauncherWave::RailEdge edge = preferredEdge.value_or(
         AppLauncherWave::nearestEdge(anchorGlobal, b));
-    applyDockEdge(edge);
+    const AppLauncherWave::RailEdge railSide = (edge == AppLauncherWave::RailEdge::Left)
+        ? AppLauncherWave::RailEdge::Left
+        : ((edge == AppLauncherWave::RailEdge::Right)
+               ? AppLauncherWave::RailEdge::Right
+               : ((anchorGlobal.x() >= b.center().x())
+                      ? AppLauncherWave::RailEdge::Right
+                      : AppLauncherWave::RailEdge::Left));
+    applyDockEdge(edge, railSide);
 
-    const bool horiz = AppLauncherWave::isHorizontalEdge(edge);
-    int targetW = 428;
-    int targetH = 620;
-    if (horiz) {
-        targetW = qMin(qMax(624, fontMetrics().horizontalAdvance(QStringLiteral("M")) * 45),
-                       qMax(1, b.width() - 12));
-        targetH = qMin(qMax(448, fontMetrics().height() * 26),
-                       qMax(1, b.height() - 12));
-    } else {
-        targetW = qMin(qMax(428, fontMetrics().horizontalAdvance(QStringLiteral("M")) * 30),
-                       qMax(1, b.width() - 8));
-        targetH = qMin(qMax(620, fontMetrics().height() * 36),
-                       qMax(1, b.height() - 12));
-    }
+    const int targetW = qMin(qMax(444, fontMetrics().horizontalAdvance(QStringLiteral("M")) * 31),
+                             qMax(1, b.width() - 8));
+    const int targetH = qMin(qMax(640, fontMetrics().height() * 37),
+                             qMax(1, b.height() - 12));
     resize(targetW, targetH);
 
+    // On Left/Right edges, dock flush to the side bezel.
+    // On Top/Bottom edges, dock flush to the top/bottom bezel AND align the vertical A-Z wave rail
+    // directly under anchorGlobal.x() so the thumb lands straight on the rail with zero horizontal reach!
+    const int railCenterInWin = (m_railSide == AppLauncherWave::RailEdge::Right)
+        ? (width() - 26)
+        : 26;
     int x = b.left();
     int y = b.top();
     switch (edge) {
@@ -798,13 +768,13 @@ void AppLauncherPopover::positionNear(const QPoint &anchorGlobal,
         break;
     case AppLauncherWave::RailEdge::Top:
         y = b.top();
-        x = qBound(b.left() + 4, anchorGlobal.x() - width() / 2,
-                   qMax(b.left() + 4, b.right() - width() - 4));
+        x = qBound(b.left(), anchorGlobal.x() - railCenterInWin,
+                   qMax(b.left(), b.right() - width() + 1));
         break;
     case AppLauncherWave::RailEdge::Bottom:
         y = b.bottom() - height() + 1;
-        x = qBound(b.left() + 4, anchorGlobal.x() - width() / 2,
-                   qMax(b.left() + 4, b.right() - width() - 4));
+        x = qBound(b.left(), anchorGlobal.x() - railCenterInWin,
+                   qMax(b.left(), b.right() - width() + 1));
         break;
     }
     move(x, y);
@@ -816,25 +786,14 @@ bool AppLauncherPopover::isInDockedBezelZone(const QPointF &windowPos) const
     const QRect railRect(m_waveRail->mapTo(this, QPoint(0, 0)), m_waveRail->size());
     constexpr qreal kBezelStripPx = 18.0;
     constexpr qreal kSpanPadPx = 12.0;
-    switch (m_dockEdge) {
-    case AppLauncherWave::RailEdge::Right:
-        return windowPos.x() >= width() - kBezelStripPx
-            && windowPos.y() >= railRect.top() - kSpanPadPx
-            && windowPos.y() <= railRect.bottom() + kSpanPadPx;
-    case AppLauncherWave::RailEdge::Left:
+    if (m_railSide == AppLauncherWave::RailEdge::Left) {
         return windowPos.x() <= kBezelStripPx
             && windowPos.y() >= railRect.top() - kSpanPadPx
             && windowPos.y() <= railRect.bottom() + kSpanPadPx;
-    case AppLauncherWave::RailEdge::Top:
-        return windowPos.y() <= kBezelStripPx
-            && windowPos.x() >= railRect.left() - kSpanPadPx
-            && windowPos.x() <= railRect.right() + kSpanPadPx;
-    case AppLauncherWave::RailEdge::Bottom:
-        return windowPos.y() >= height() - kBezelStripPx
-            && windowPos.x() >= railRect.left() - kSpanPadPx
-            && windowPos.x() <= railRect.right() + kSpanPadPx;
     }
-    return false;
+    return windowPos.x() >= width() - kBezelStripPx
+        && windowPos.y() >= railRect.top() - kSpanPadPx
+        && windowPos.y() <= railRect.bottom() + kSpanPadPx;
 }
 
 bool AppLauncherPopover::tryForwardBezelEvent(QWidget *source, QMouseEvent *event)
