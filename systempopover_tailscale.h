@@ -11,6 +11,14 @@ class QToolButton;
 class QVBoxLayout;
 namespace Tailscale { class Service; }
 
+namespace TailscaleUi {
+QString stateText(Tailscale::State state);
+QString targetFor(const Tailscale::Node &node);
+bool isNodeSelected(const Tailscale::Status &status, const Tailscale::Node &node);
+QString exitName(const Tailscale::Status &status);
+QLabel *makeLabel(QWidget *parent, const QString &text, const char *name = "rowSub");
+} // namespace TailscaleUi
+
 // Internal page implementation; the popover owns routing and the outer scroll area.
 class TailscalePage final : public QWidget
 {

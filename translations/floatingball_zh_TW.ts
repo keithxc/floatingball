@@ -84,6 +84,10 @@
       <translation>0 個符合項目 · 在懸浮球的「開始」按右鍵可開啟 KRunner</translation>
     </message>
     <message>
+      <source>0 个匹配 · 右键悬浮球「开始」可呼出聚焦搜索</source>
+      <translation>0 個符合項目 · 在懸浮球的「開始」按右鍵可開啟 Spotlight</translation>
+    </message>
+    <message>
       <source>12 点表盘刻度</source>
       <translation>12 點錶盤刻度</translation>
     </message>

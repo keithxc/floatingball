@@ -1,3 +1,4 @@
+#include "appcatalog_backend.h"
 #include "appdock_desktop_p.h"
 #include "appdock_icons_p.h"
 #include "appdock_targets_p.h"
@@ -485,4 +486,63 @@ void clearSearchDirsForTest()
 }
 
 } // namespace AppDockDesktop
+
+namespace AppCatalogBackend {
+
+namespace {
+RawCatalogEntry toRawEntry(const AppDockDesktop::DesktopFileInfo &info)
+{
+    RawCatalogEntry raw;
+    raw.entry.id = info.id;
+    raw.entry.name = info.name;
+    raw.entry.genericName = info.genericName;
+    raw.entry.keywords = info.keywords;
+    raw.entry.categories = info.categories;
+    raw.entry.launchTarget = info.desktopPath;
+    raw.entry.icon = AppDockIcons::resolveLinuxIcon(info.iconName);
+    const QString canon = QFileInfo(info.desktopPath).canonicalFilePath();
+    raw.canonicalTarget = canon.isEmpty() ? info.desktopPath : canon;
+    raw.dedupKey = info.name.trimmed().toLower() + QLatin1Char('\0') + info.execCmd.trimmed().toLower();
+    return raw;
+}
+} // namespace
+
+bool refreshCatalog(bool forceCheck)
+{
+    return AppDockDesktop::refreshLinuxDesktopCatalog(forceCheck);
+}
+
+QList<RawCatalogEntry> rawInstalledApps(int maxCount)
+{
+    QList<RawCatalogEntry> result;
+    if (maxCount <= 0) return result;
+    const QList<AppDockDesktop::DesktopFileInfo> &all = AppDockDesktop::cachedLinuxDesktopCatalog(true);
+    result.reserve(qMin(maxCount, int(all.size())));
+    for (const AppDockDesktop::DesktopFileInfo &info : all) {
+        if (result.size() >= maxCount) break;
+        result.append(toRawEntry(info));
+    }
+    return result;
+}
+
+std::optional<RawCatalogEntry> resolvePinnedTarget(const QString &launchTarget)
+{
+    if (!launchTarget.endsWith(QLatin1String(".desktop"), Qt::CaseInsensitive) || !QFileInfo::exists(launchTarget))
+        return std::nullopt;
+    AppDockDesktop::DesktopFileInfo info;
+    if (!AppDockDesktop::parseDesktopFile(launchTarget, &info)) return std::nullopt;
+    return toRawEntry(info);
+}
+
+QStringList systemDefaultPinnedTargets()
+{
+    return AppDockDesktop::defaultLinuxPinnedDesktops();
+}
+
+QString targetAliasKey(const QString &)
+{
+    return {};
+}
+
+} // namespace AppCatalogBackend
 #endif

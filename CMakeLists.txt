@@ -75,6 +75,7 @@ set(FLOATINGBALL_CORE_SOURCES
     systempopover_proxy.cpp
     systempopover_sliders.cpp
     systempopover_tailscale.cpp
+    systempopover_tailscale_views.cpp
     systempopover_ui.cpp
     systempopover_widgets.cpp
     systempopover_wifi.cpp
@@ -82,11 +83,20 @@ set(FLOATINGBALL_CORE_SOURCES
     tailscale_logic.cpp tailscale_logic.h
     tailscale_service.cpp tailscale_service.h
     applauncher.cpp
+    applauncher_chrome.cpp
+    applauncher_chrome_p.h
     applauncher_keyboard.cpp
+    applauncher_motion.cpp
+    applauncher_render.cpp
     applauncher.h
     applauncher_catalog.cpp
     applauncher_wave.cpp
+    applauncher_wave_overlay.cpp
     applauncher_wave.h
+    appcatalog_backend.h
+    platform_capabilities.h
+    uikit_widgets.cpp
+    uikit_widgets.h
     floatingwindow.cpp
     floatingwindow.h
     floatingwindow_paint.cpp
@@ -280,6 +290,7 @@ if(FLOATINGBALL_BUILD_TESTS)
 
     floatingball_add_check(tailscale tests/tailscale-test.cpp)
     floatingball_add_check(tailscale-ui tests/tailscale-ui-test.cpp "${CMAKE_CURRENT_BINARY_DIR}")
+    floatingball_add_check(platform-contract tests/platform-contract-test.cpp "${CMAKE_CURRENT_BINARY_DIR}")
     floatingball_add_check(display-brightness tests/display-brightness-test.cpp)
     floatingball_add_check(relative-slider tests/relative-slider-test.cpp)
     floatingball_add_check(display-ui tests/display-ui-test.cpp "${CMAKE_CURRENT_BINARY_DIR}")

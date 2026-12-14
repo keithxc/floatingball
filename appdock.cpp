@@ -1,3 +1,4 @@
+#include "appcatalog_backend.h"
 #include "appdock.h"
 #include "appdock_desktop_p.h"
 #include "appdock_icons_p.h"
@@ -174,7 +175,16 @@ void AppDockModel::setPinnedTargets(const QStringList &targets)
 
 bool AppDockModel::isPinned(const QString &launchTarget) const
 {
-    return m_pinnedTargets.contains(normalizeTarget(launchTarget));
+    const QString norm = normalizeTarget(launchTarget);
+    if (norm.isEmpty()) return false;
+    if (m_pinnedTargets.contains(norm)) return true;
+    const QString canon = QFileInfo(norm).canonicalFilePath();
+    const QString alias = AppCatalogBackend::targetAliasKey(norm);
+    for (const QString &t : m_pinnedTargets) {
+        if (!canon.isEmpty() && QFileInfo(t).canonicalFilePath() == canon) return true;
+        if (!alias.isEmpty() && AppCatalogBackend::targetAliasKey(t) == alias) return true;
+    }
+    return false;
 }
 
 bool AppDockModel::togglePin(const QString &launchTarget)
@@ -182,8 +192,15 @@ bool AppDockModel::togglePin(const QString &launchTarget)
     const QString norm = normalizeTarget(launchTarget);
     if (norm.isEmpty()) return false;
     bool nowPinned = false;
-    if (m_pinnedTargets.contains(norm)) {
+    if (isPinned(norm)) {
         m_pinnedTargets.removeAll(norm);
+        const QString canon = QFileInfo(norm).canonicalFilePath();
+        const QString alias = AppCatalogBackend::targetAliasKey(norm);
+        m_pinnedTargets.removeIf([&](const QString &t) {
+            if (!canon.isEmpty() && QFileInfo(t).canonicalFilePath() == canon) return true;
+            if (!alias.isEmpty() && AppCatalogBackend::targetAliasKey(t) == alias) return true;
+            return false;
+        });
         nowPinned = false;
     } else {
         m_pinnedTargets.append(norm);
@@ -196,12 +213,7 @@ bool AppDockModel::togglePin(const QString &launchTarget)
 
 int AppDockModel::importFromSystemDock()
 {
-    QStringList imported;
-#ifdef Q_OS_MACOS
-    imported = AppDockMac::systemDockPinnedPaths();
-#else
-    imported = defaultLinuxPinnedDesktops();
-#endif
+    const QStringList imported = AppCatalogBackend::systemDefaultPinnedTargets();
     QStringList clean;
     for (const QString &t : imported) {
         const QString norm = normalizeTarget(t);
@@ -359,6 +371,7 @@ void AppDockModel::setOpenWindowsForTest(const QList<DockAppEntry> &windows)
     ++m_windowsFullscreenGeneration;
 #endif
     m_hasTestWindows = true;
+    setProperty("floatingballTestWindowsActive", true);
     m_testWindows = windows;
     for (DockAppEntry &e : m_testWindows) {
         e.running = true;
@@ -373,6 +386,7 @@ void AppDockModel::clearOpenWindowsForTest()
     ++m_windowsFullscreenGeneration;
 #endif
     m_hasTestWindows = false;
+    setProperty("floatingballTestWindowsActive", false);
     m_testWindows.clear();
     emit appsChanged();
 }

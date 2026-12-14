@@ -338,7 +338,7 @@ void dispatchAsyncWindowScan(AppDockModel *model, const std::shared_ptr<WindowOb
         dispatch_async(dispatch_get_main_queue(), ^{
             ref->scanInFlight = false;
             if (!ref->alive.load() || !guard) return;
-            if (generation == ref->generation)
+            if (generation == ref->generation && !guard->property("floatingballTestWindowsActive").toBool())
                 guard->applyMacWindowSnapshot(materializeEntriesOnGuiThread(scan.windows), scan.activeFullscreen);
             if (!ref->alive.load() || !guard) return;
             if (ref->pending || generation != ref->generation) {
@@ -440,22 +440,13 @@ void AppDockModel::applyMacWindowSnapshot(const QList<DockAppEntry> &windows, bo
     const bool fullscreenChanged = m_activeFullscreen != activeFullscreen;
     m_activeFullscreen = activeFullscreen;
 
-    QSet<QString> pinnedSet;
-    for (const QString &t : m_pinnedTargets) {
-        QString clean = t.trimmed();
-        while (clean.size() > 1 && clean.endsWith(QLatin1Char('/'))) clean.chop(1);
-        pinnedSet.insert(clean);
-    }
-
     QList<DockAppEntry> next = windows;
     QString activatedKey, activatedName, activatedId;
     for (const DockAppEntry &e : next) {
         if (e.active && !e.appKey.isEmpty()) m_notifiedAppKeys.remove(e.appKey);
     }
     for (DockAppEntry &e : next) {
-        QString norm = e.launchTarget.trimmed();
-        while (norm.size() > 1 && norm.endsWith(QLatin1Char('/'))) norm.chop(1);
-        e.pinned = !norm.isEmpty() && pinnedSet.contains(norm);
+        e.pinned = !e.launchTarget.isEmpty() && isPinned(e.launchTarget);
         if (e.active && !e.appKey.isEmpty()) {
             m_notifiedAppKeys.remove(e.appKey);
             activatedKey = e.appKey;

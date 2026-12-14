@@ -1,4 +1,5 @@
 #include "systempopover.h"
+#include "platform_capabilities.h"
 #include "uilanguage.h"
 #include "systempopover_ui.h"
 #include "systemstatus.h"
@@ -179,23 +180,16 @@ QWidget *SystemPopover::buildHomePage(QWidget *parent)
                                 [this] { showPage(PageCellular); });
     m_homeWwanRow->hide();
     connCol->addWidget(m_homeWwanRow);
-    connCol->addWidget(makeConnRow(
-#ifdef Q_OS_MACOS
-                                   UiLanguage::text("互联网共享"), UiLanguage::text("未开启"),
+    connCol->addWidget(makeConnRow(PlatformCapabilities::hotspotRowTitle(),
+                                   PlatformCapabilities::hotspotIdleSubtitle(m_hsSsid),
                                    FloatingIcons::Hotspot, QColor(255, 255, 255, 28),
                                    &m_homeHotspotBadge, &m_homeHotspotSub,
-                                   UiLanguage::text("点击打开 macOS 互联网共享设置"),
+                                   PlatformCapabilities::hotspotRowTooltip(),
                                    [this] { toggleHotspot(); },
-                                   [this] { toggleHotspot(); }
-#else
-                                   UiLanguage::text("个人热点"), m_hsSsid + QStringLiteral(" · WPA3"),
-                                   FloatingIcons::Hotspot, QColor(255, 255, 255, 28),
-                                   &m_homeHotspotBadge, &m_homeHotspotSub,
-                                   UiLanguage::text("点击圆标一键开关个人热点"),
-                                   [this] { toggleHotspot(); },
-                                   [this] { showPage(PageHotspot); }
-#endif
-                                   ));
+                                   [this] {
+                                       if (PlatformCapabilities::supportsInlineHotspotSubpage()) showPage(PageHotspot);
+                                       else toggleHotspot();
+                                   }));
     connCol->addWidget(makeConnRow(UiLanguage::text("蓝牙"), UiLanguage::text("检测中…"),
                                    FloatingIcons::Bluetooth, QColor("#3b82f6"),
                                    &m_homeBtBadge, &m_homeBtSub,
@@ -358,10 +352,9 @@ void SystemPopover::syncHomeFromSnapshot()
     styleCircleOrbBtn(m_homeHotspotBadge, FloatingIcons::Hotspot,
                       m_hsActive ? QColor(52, 211, 153, 56) : QColor(255, 255, 255, 12),
                       m_hsActive ? QColor("#a7f3d0") : QColor("#94a3b8"), m_hsActive, 30);
-#ifdef Q_OS_MACOS
-    setStatusText(m_homeHotspotSub, m_hsActive ? UiLanguage::text("共享中") : UiLanguage::text("未开启"));
-#else
-    if (m_hsActive) {
+    if (!PlatformCapabilities::supportsInlineHotspotSubpage()) {
+        setStatusText(m_homeHotspotSub, m_hsActive ? UiLanguage::text("共享中") : UiLanguage::text("未开启"));
+    } else if (m_hsActive) {
         const QString sec = m_hsUseWpa3 ? QStringLiteral("WPA3") : QStringLiteral("WPA2");
         const QString sub = m_hsClients.isEmpty()
             ? QStringLiteral("%1 · %2").arg(m_hsSsid, sec)
@@ -370,7 +363,6 @@ void SystemPopover::syncHomeFromSnapshot()
     } else {
         setStatusText(m_homeHotspotSub, UiLanguage::text("已关闭"));
     }
-#endif
 
     // Home Bluetooth row
     const bool btOn = st.bluetoothPowered || m_btPowered;

@@ -84,6 +84,10 @@
       <translation>0 Treffer · Rechtsklick auf „Start“ am schwebenden Ball öffnet KRunner</translation>
     </message>
     <message>
+      <source>0 个匹配 · 右键悬浮球「开始」可呼出聚焦搜索</source>
+      <translation>0 Treffer · Rechtsklick auf „Start“ am schwebenden Ball öffnet Spotlight</translation>
+    </message>
+    <message>
       <source>12 点表盘刻度</source>
       <translation>12 Zifferblattmarkierungen</translation>
     </message>

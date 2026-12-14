@@ -9,6 +9,7 @@ QList<DockAppEntry> openWindowsFast();
 QStringList systemDockPinnedPaths();
 QList<DockAppEntry> installedApps(int maxCount);
 bool refreshInstalledCatalog(bool force);
+QString bundleIdForPath(const QString &appPath);
 DockAppEntry entryForPath(const QString &appPath, bool pinned);
 DesktopActions::Outcome activateOrLaunch(const DockAppEntry &entry);
 DesktopActions::Outcome toggleOrActivate(const DockAppEntry &entry);

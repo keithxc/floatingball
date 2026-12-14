@@ -1,4 +1,7 @@
 #include "appdock.h"
+#include "applauncher.h"
+#include "applauncher_wave.h"
+#include "clipboardbubble.h"
 #include "floatingball.h"
 #include "floatingwindow.h"
 #include "panelbackdrop.h"
@@ -10,6 +13,7 @@
 #include <QDateTime>
 #include <QDir>
 #include <QEventLoop>
+#include <QFileInfo>
 #include <QGuiApplication>
 #include <QImage>
 #include <QLabel>
@@ -18,6 +22,7 @@
 #include <QPushButton>
 #include <QRegion>
 #include <QScreen>
+#include <QSet>
 #include <QSettings>
 #include <QTimer>
 #include <QToolButton>
@@ -179,14 +184,10 @@ int main(int argc, char **argv)
         chrome2.windowId = QStringLiteral("mac:1001:901");
         chrome2.active = false;
 
+        ball.dockModel()->setOpenWindowsForTest({wechat, chrome1, chrome2});
         ball.dockModel()->applyMacWindowSnapshot({wechat, chrome1, chrome2}, false);
         app.processEvents();
 
-        const QList<DockAppEntry> clustered = ball.dockModel()->openWindows();
-        if (!liveMode) {
-            // In offscreen mode openWindows() reads m_macRunningWindows only when live; test via setOpenWindowsForTest too
-            ball.dockModel()->setOpenWindowsForTest({wechat, chrome1, chrome2});
-        }
         const QList<DockAppEntry> wins = ball.dockModel()->openWindows();
         check(wins.size() >= 3 &&
                   wins[0].appKey == QLatin1String("com.google.chrome") &&
@@ -531,7 +532,57 @@ int main(int argc, char **argv)
         }
     }
 
-    // 5. Live Cocoa verification: real macOS windows + native NSGlassEffectView Control Center + Notification Center
+    // 4d. macOS App Launcher catalog parity: Dock pinning, deduplication, bilingual keywords,
+    //     4-edge upright vertical wave rail, and FloatingBall yield/restore
+    {
+        const QString finderPath = QStringLiteral("/System/Library/CoreServices/Finder.app");
+        const QString termPath = QStringLiteral("/System/Applications/Utilities/Terminal.app");
+        if (QFileInfo::exists(finderPath) && QFileInfo::exists(termPath)) {
+            ball.dockModel()->setPinnedTargets({finderPath, termPath});
+            const QList<DockAppEntry> installed = ball.dockModel()->installedApps(512);
+            bool foundFinderPinned = false, foundTermPinned = false, hasKeywords = false;
+            QSet<QString> seenBundleIds;
+            bool dupBundleId = false;
+            int siriCount = 0;
+            for (const DockAppEntry &e : installed) {
+                if (e.launchTarget == finderPath && e.pinned) foundFinderPinned = true;
+                if (e.launchTarget == termPath && e.pinned) foundTermPinned = true;
+                if (e.launchTarget == finderPath && e.keywords.contains(QLatin1String("Finder"), Qt::CaseInsensitive))
+                    hasKeywords = true;
+                const QString bid = e.id.trimmed().toLower();
+                if (!bid.isEmpty()) {
+                    if (seenBundleIds.contains(bid)) dupBundleId = true;
+                    seenBundleIds.insert(bid);
+                }
+                if (e.name.compare(QStringLiteral("Siri"), Qt::CaseInsensitive) == 0) ++siriCount;
+            }
+            check(foundFinderPinned && foundTermPinned,
+                  "macOS installedApps preserves pinned Dock apps including CoreServices Finder.app");
+            check(hasKeywords && !dupBundleId && siriCount <= 1,
+                  "macOS installedApps populates bilingual keywords and deduplicates bundle IDs and system aliases");
+
+            ball.dockModel()->togglePin(termPath);
+            check(!ball.dockModel()->isPinned(termPath), "macOS togglePin unpins Terminal cleanly");
+            ball.dockModel()->togglePin(termPath);
+            check(ball.dockModel()->isPinned(termPath), "macOS togglePin re-pins Terminal cleanly");
+
+            ball.appLauncher()->setAutoDismissEnabled(false);
+            ball.toggleAppLauncher();
+            app.processEvents();
+            check(ball.appLauncher()->isVisible() && !ball.isVisible(),
+                  "opening edge-docked AppLauncher yields FloatingBall on macOS");
+            auto *rail = dynamic_cast<AppLauncherWave::AlphabetWaveRail *>(
+                ball.appLauncher()->findChild<QWidget *>(QStringLiteral("launcherWaveRail")));
+            check(rail != nullptr && !rail->buckets().isEmpty() &&
+                      rail->buckets().first().letter == AppLauncherWave::kSectionPinned,
+                  "macOS AppLauncher wave rail exposes pinned ★ bucket at top");
+            ball.appLauncher()->hide();
+            app.processEvents();
+            check(ball.isVisible(), "dismissing AppLauncher restores FloatingBall on macOS");
+        }
+    }
+
+    // 5. Live Cocoa verification: real macOS windows + native NSGlassEffectView Control Center + Launcher
     if (liveMode) {
         const QList<DockAppEntry> realWins = AppDockMac::openWindowsFast();
         std::printf("LIVE_MACOS_OPEN_WINDOWS=%lld\n", static_cast<long long>(realWins.size()));
@@ -570,6 +621,19 @@ int main(int argc, char **argv)
             ball.systemPopover()->showStatusBanner(QString());
         }
 
+        // Capture Tailscale subpage (Exit Nodes + Peers)
+        ball.systemPopover()->showPage(SystemPopover::PageTailscale);
+        waitMs(700);
+        captureCompositedWindow(ball.systemPopover(), outDir + QStringLiteral("/composited-tailscale.png"));
+        for (auto *btn : ball.systemPopover()->findChildren<QToolButton *>(QStringLiteral("tabBtn"))) {
+            if (btn->property("tailscaleFocusKey").toString() == QLatin1String("tab:peers")) {
+                btn->click();
+                break;
+            }
+        }
+        waitMs(180);
+        captureCompositedWindow(ball.systemPopover(), outDir + QStringLiteral("/composited-tailscale-peers.png"));
+
         // Seed a notification and capture Notification Center
         NotificationItem demo;
         demo.appName = QStringLiteral("Mail");
@@ -583,7 +647,43 @@ int main(int argc, char **argv)
         captureCompositedWindow(ball.systemPopover(), outDir + QStringLiteral("/composited-notif-center.png"));
         ball.systemPopover()->hide();
 
-        // Capture Obsidian QuickDeck
+        // Capture App Launcher (Right + mid-spring glass sync + wave scrub + Left + Top)
+        ball.dockModel()->importFromSystemDock();
+        const QRect avail = QGuiApplication::primaryScreen()->availableGeometry();
+        auto *launcher = ball.appLauncher();
+        launcher->setAutoDismissEnabled(false);
+        launcher->reveal(QPoint(avail.right(), avail.center().y()), false, AppLauncherWave::RailEdge::Right);
+        waitMs(42);
+        captureCompositedWindow(launcher, outDir + QStringLiteral("/composited-launcher-midspring.png"));
+        waitMs(420);
+        captureCompositedWindow(launcher, outDir + QStringLiteral("/composited-launcher-right.png"));
+        if (auto *rail = dynamic_cast<AppLauncherWave::AlphabetWaveRail *>(
+                launcher->findChild<QWidget *>(QStringLiteral("launcherWaveRail")))) {
+            const QPointF mid(rail->width() * 0.5, rail->height() * 0.35);
+            rail->beginExternalScrub(mid);
+            waitMs(220);
+            captureCompositedWindow(launcher, outDir + QStringLiteral("/composited-launcher-scrub.png"));
+            rail->endExternalScrub(mid);
+            waitMs(320);
+        }
+        launcher->hide();
+        waitMs(60);
+        launcher->reveal(QPoint(avail.left(), avail.center().y()), false, AppLauncherWave::RailEdge::Left);
+        waitMs(420);
+        captureCompositedWindow(launcher, outDir + QStringLiteral("/composited-launcher-left.png"));
+        launcher->hide();
+        waitMs(60);
+        launcher->reveal(QPoint(avail.left() + 220, avail.top()), false, AppLauncherWave::RailEdge::Top);
+        waitMs(420);
+        captureCompositedWindow(launcher, outDir + QStringLiteral("/composited-launcher-top.png"));
+        launcher->hide();
+
+        // Capture ClipboardBubble & Obsidian QuickDeck
+        ball.toggleClipboardBubble();
+        waitMs(250);
+        captureCompositedWindow(ball.clipboardBubble(), outDir + QStringLiteral("/composited-clipboard.png"));
+        ball.clipboardBubble()->hide();
+
         ball.toggleQuickDeck();
         waitMs(250);
         ball.quickDeck()->grab().save(outDir + QStringLiteral("/live-macos-quickdeck.png"));

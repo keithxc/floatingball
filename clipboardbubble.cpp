@@ -9,6 +9,7 @@
 #include "floatingwindow.h"
 #include "touchscroll.h"
 #include "uiicons.h"
+#include "uikit_widgets.h"
 
 #include <QApplication>
 #include <QCheckBox>
@@ -34,23 +35,14 @@
 #include <typeinfo>
 
 namespace {
-QSettings clipSettings()
-{
-    return QSettings(QSettings::defaultFormat(), QSettings::UserScope, "FloatingBall", "FloatingBall");
-}
+QSettings clipSettings() { return QSettings(QSettings::defaultFormat(), QSettings::UserScope, "FloatingBall", "FloatingBall"); }
 
 class BubbleHeader final : public QWidget {
 public:
     using QWidget::QWidget;
 protected:
-    void mousePressEvent(QMouseEvent *e) override
-    {
-        if (e->button() == Qt::LeftButton) m_offset = e->globalPosition().toPoint() - window()->pos();
-    }
-    void mouseMoveEvent(QMouseEvent *e) override
-    {
-        if (e->buttons() & Qt::LeftButton) window()->move(e->globalPosition().toPoint() - m_offset);
-    }
+    void mousePressEvent(QMouseEvent *e) override { if (e->button() == Qt::LeftButton) m_offset = e->globalPosition().toPoint() - window()->pos(); }
+    void mouseMoveEvent(QMouseEvent *e) override { if (e->buttons() & Qt::LeftButton) window()->move(e->globalPosition().toPoint() - m_offset); }
 private:
     QPoint m_offset;
 };
@@ -159,7 +151,7 @@ ClipboardBubble::ClipboardBubble(QWidget *parent) : QWidget(parent), m_reader(ne
     connect(closeBtn, &QToolButton::clicked, this, &QWidget::hide);
     hRow->addWidget(closeBtn);
 
-    m_recordToggle = new QCheckBox(UiLanguage::text("自动收录"), header);
+    m_recordToggle = new UiKit::CrispCheckBox(UiLanguage::text("自动收录"), header);
     m_recordToggle->setObjectName(QStringLiteral("clipRecordToggle"));
     m_recordToggle->setChecked(clipSettings().value("clipboard/enabled", true).toBool());
     AdaptiveUi::fitButton(m_recordToggle);

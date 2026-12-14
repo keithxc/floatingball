@@ -1,3 +1,4 @@
+#include "appcatalog_backend.h"
 #include "appdock.h"
 
 #include <QDateTime>
@@ -30,7 +31,7 @@ QIcon iconFromNSImage(void *rawImage)
     if (!onGuiThread()) return {};
     NSImage *nsImage = (__bridge NSImage *)rawImage;
     if (!nsImage) return {};
-    const int px = 96;
+    const int px = 128;
     NSRect rect = NSMakeRect(0, 0, px, px);
     CGImageRef cgImg = [nsImage CGImageForProposedRect:&rect context:nil hints:nil];
     if (!cgImg) return {};
@@ -48,6 +49,7 @@ QIcon iconFromNSImage(void *rawImage)
         img.bits(), px, px, 8, img.bytesPerLine(), cs,
         kCGImageAlphaPremultipliedFirst | kCGBitmapByteOrder32Host);
     if (!ctx) { CGColorSpaceRelease(cs); return {}; }
+    CGContextSetInterpolationQuality(ctx, kCGInterpolationHigh);
     CGContextDrawImage(ctx, CGRectMake(0, 0, px, px), cgImg);
     CGContextRelease(ctx);
     CGColorSpaceRelease(cs);
@@ -70,7 +72,7 @@ QIcon iconForPath(const QString &path)
         NSImage *img = [[NSWorkspace sharedWorkspace] iconForFile:path.toNSString()];
         QIcon icon = iconFromNSImage((__bridge void *)img);
         if (!icon.isNull()) {
-            if (cache.size() >= 256) cache.erase(cache.begin());
+            if (cache.size() >= 512) cache.erase(cache.begin());
             cache.insert(path, icon);
         }
         return icon;
@@ -111,7 +113,7 @@ QString localizedAppName(const QString &appPath)
     }
 }
 
-QString bundleIdForPath(const QString &appPath)
+QString bundleIdForPathInternal(const QString &appPath)
 {
     @autoreleasepool {
         NSBundle *bundle = [NSBundle bundleWithPath:appPath.toNSString()];
@@ -121,6 +123,40 @@ QString bundleIdForPath(const QString &appPath)
     }
 }
 
+bool isBackgroundOnlyBundle(const QString &appPath)
+{
+    @autoreleasepool {
+        NSBundle *bundle = [NSBundle bundleWithPath:appPath.toNSString()];
+        if (!bundle) return false;
+        id bg = [bundle objectForInfoDictionaryKey:@"LSBackgroundOnly"];
+        return [bg respondsToSelector:@selector(boolValue)] && [bg boolValue];
+    }
+}
+
+QString keywordsForPath(const QString &appPath, const QString &bundleId, const QString &displayName)
+{
+    QStringList tokens;
+    auto addTok = [&](const QString &t) {
+        const QString clean = t.trimmed();
+        if (!clean.isEmpty() && !tokens.contains(clean, Qt::CaseInsensitive))
+            tokens.append(clean);
+    };
+    addTok(QFileInfo(appPath).completeBaseName());
+    @autoreleasepool {
+        NSBundle *bundle = [NSBundle bundleWithPath:appPath.toNSString()];
+        if (bundle) {
+            for (NSString *key in @[@"CFBundleDisplayName", @"CFBundleName"]) {
+                id val = [bundle objectForInfoDictionaryKey:key];
+                if ([val isKindOfClass:[NSString class]])
+                    addTok(QString::fromNSString(val));
+            }
+        }
+    }
+    if (!bundleId.isEmpty()) addTok(bundleId);
+    if (!displayName.isEmpty()) addTok(displayName);
+    return tokens.join(QLatin1Char(' '));
+}
+
 QStringList categoriesForPath(const QString &appPath, const QString &bundleId, const QString &name)
 {
     QStringList cats;
@@ -128,59 +164,40 @@ QStringList categoriesForPath(const QString &appPath, const QString &bundleId, c
         NSBundle *bundle = [NSBundle bundleWithPath:appPath.toNSString()];
         NSString *uti = bundle ? [bundle objectForInfoDictionaryKey:@"LSApplicationCategoryType"] : nil;
         const QString raw = [uti isKindOfClass:[NSString class]] ? QString::fromNSString(uti).toLower() : QString();
-        if (raw.contains(QLatin1String("developer-tools")))
-            cats << QStringLiteral("Development");
-        else if (raw.contains(QLatin1String("social-networking")))
-            cats << QStringLiteral("Network");
-        else if (raw.contains(QLatin1String("music")) || raw.contains(QLatin1String("video")) ||
-                 raw.contains(QLatin1String("photography")) || raw.contains(QLatin1String("graphics-design")) ||
-                 raw.contains(QLatin1String("entertainment")))
-            cats << QStringLiteral("AudioVideo");
-        else if (raw.contains(QLatin1String("productivity")) || raw.contains(QLatin1String("business")) ||
-                 raw.contains(QLatin1String("education")) || raw.contains(QLatin1String("finance")) ||
-                 raw.contains(QLatin1String("reference")))
-            cats << QStringLiteral("Office");
-        else if (raw.contains(QLatin1String("games")))
-            cats << QStringLiteral("Game");
-        else if (raw.contains(QLatin1String("utilities")))
-            cats << QStringLiteral("System");
+        auto hasAny = [&](std::initializer_list<const char *> needles) {
+            for (const char *n : needles) if (raw.contains(QLatin1String(n))) return true;
+            return false;
+        };
+        if (hasAny({"developer-tools"})) cats << QStringLiteral("Development");
+        else if (hasAny({"social-networking"})) cats << QStringLiteral("Network");
+        else if (hasAny({"music", "video", "photography", "graphics-design", "entertainment"})) cats << QStringLiteral("AudioVideo");
+        else if (hasAny({"productivity", "business", "education", "finance", "reference"})) cats << QStringLiteral("Office");
+        else if (hasAny({"games"})) cats << QStringLiteral("Game");
+        else if (hasAny({"utilities"}))
+            cats << (appPath.startsWith(QLatin1String("/System/Applications/Utilities")) ? QStringLiteral("System") : QStringLiteral("Utility"));
     }
     if (cats.isEmpty()) {
-        const QString key = (bundleId + QLatin1Char(' ') + name).toLower();
-        if (key.contains(QLatin1String("xcode")) || key.contains(QLatin1String("vscode")) ||
-            key.contains(QLatin1String("cursor")) || key.contains(QLatin1String("terminal")) ||
-            key.contains(QLatin1String("iterm")) || key.contains(QLatin1String("ghostty")) ||
-            key.contains(QLatin1String("warp")) || key.contains(QLatin1String("antigravity")) ||
-            key.contains(QLatin1String("jetbrains")) || key.contains(QLatin1String("sublime"))) {
+        const QString key = (bundleId + QLatin1Char(' ') + name + QLatin1Char(' ') + QFileInfo(appPath).completeBaseName()).toLower();
+        auto matchAny = [&](std::initializer_list<const char *> needles) {
+            for (const char *n : needles) if (key.contains(QLatin1String(n))) return true;
+            return false;
+        };
+        if (matchAny({"xcode", "vscode", "cursor", "terminal", "iterm", "ghostty", "warp", "antigravity",
+                      "jetbrains", "sublime", "zed", "alacritty", "kitty", "wezterm", "orbstack", "docker"}))
             cats << QStringLiteral("Development");
-        } else if (key.contains(QLatin1String("safari")) || key.contains(QLatin1String("chrome")) ||
-                   key.contains(QLatin1String("firefox")) || key.contains(QLatin1String("arc")) ||
-                   key.contains(QLatin1String("wechat")) || key.contains(QLatin1String("telegram")) ||
-                   key.contains(QLatin1String("slack")) || key.contains(QLatin1String("discord")) ||
-                   key.contains(QLatin1String("mail")) || key.contains(QLatin1String("messages")) ||
-                   key.contains(QLatin1String("feishu")) || key.contains(QLatin1String("lark")) ||
-                   key.contains(QLatin1String("clash")) || key.contains(QLatin1String("mihomo"))) {
+        else if (matchAny({"safari", "chrome", "firefox", "arc", "brave", "edge", "vivaldi", "wechat", "telegram",
+                           "slack", "discord", "mail", "messages", "feishu", "lark", "clash", "mihomo", "tailscale", "dingtalk"}))
             cats << QStringLiteral("Network");
-        } else if (key.contains(QLatin1String("music")) || key.contains(QLatin1String("spotify")) ||
-                   key.contains(QLatin1String("photos")) || key.contains(QLatin1String("iina")) ||
-                   key.contains(QLatin1String("vlc")) || key.contains(QLatin1String("quicktime")) ||
-                   key.contains(QLatin1String("tv")) || key.contains(QLatin1String("podcasts")) ||
-                   key.contains(QLatin1String("blender")) || key.contains(QLatin1String("figma"))) {
+        else if (matchAny({"music", "spotify", "photos", "iina", "vlc", "quicktime", "tv", "podcasts", "blender", "figma"}))
             cats << QStringLiteral("AudioVideo");
-        } else if (key.contains(QLatin1String("notes")) || key.contains(QLatin1String("obsidian")) ||
-                   key.contains(QLatin1String("notion")) || key.contains(QLatin1String("pages")) ||
-                   key.contains(QLatin1String("numbers")) || key.contains(QLatin1String("keynote")) ||
-                   key.contains(QLatin1String("calendar")) || key.contains(QLatin1String("reminders")) ||
-                   key.contains(QLatin1String("word")) || key.contains(QLatin1String("excel")) ||
-                   key.contains(QLatin1String("wps"))) {
+        else if (matchAny({"notes", "obsidian", "notion", "pages", "numbers", "keynote", "calendar", "reminders",
+                           "word", "excel", "wps", "chatgpt", "claude"}))
             cats << QStringLiteral("Office");
-        } else if (appPath.startsWith(QLatin1String("/System/Applications/Utilities")) ||
-                   key.contains(QLatin1String("systempreferences")) ||
-                   key.contains(QLatin1String("system settings")) ||
-                   key.contains(QLatin1String("activitymonitor")) ||
-                   key.contains(QLatin1String("finder"))) {
+        else if (matchAny({"steam"}))
+            cats << QStringLiteral("Game");
+        else if (appPath.startsWith(QLatin1String("/System/Applications/Utilities")) ||
+                 matchAny({"systempreferences", "system settings", "activitymonitor", "finder"}))
             cats << QStringLiteral("System");
-        }
     }
     return cats;
 }
@@ -271,12 +288,18 @@ QStringList systemDockPinnedPaths()
     return paths;
 }
 
+QString bundleIdForPath(const QString &appPath)
+{
+    return bundleIdForPathInternal(appPath);
+}
+
 DockAppEntry entryForPath(const QString &appPath, bool pinned)
 {
     DockAppEntry entry;
     entry.launchTarget = appPath;
-    entry.id = bundleIdForPath(appPath);
+    entry.id = bundleIdForPathInternal(appPath);
     entry.name = localizedAppName(appPath);
+    entry.keywords = keywordsForPath(appPath, entry.id, entry.name);
     entry.categories = categoriesForPath(appPath, entry.id, entry.name);
     entry.icon = iconForPath(appPath);
     entry.pinned = pinned;
@@ -286,23 +309,32 @@ DockAppEntry entryForPath(const QString &appPath, bool pinned)
 static QStringList macAppSearchDirs()
 {
     return {
-        QStringLiteral("/Applications"),
-        QStringLiteral("/Applications/Nix Apps"),
-        QStringLiteral("/Applications/Utilities"),
-        QDir::homePath() + QStringLiteral("/Applications"),
+        QStringLiteral("/Applications"), QStringLiteral("/Applications/Nix Apps"),
+        QStringLiteral("/Applications/Utilities"), QDir::homePath() + QStringLiteral("/Applications"),
         QDir::homePath() + QStringLiteral("/Applications/Home Manager Apps"),
-        QStringLiteral("/System/Applications"),
-        QStringLiteral("/System/Applications/Utilities")
+        QStringLiteral("/System/Applications"), QStringLiteral("/System/Applications/Utilities")
     };
+}
+
+struct MacCatalogCache {
+    QList<AppCatalogBackend::RawCatalogEntry> entries;
+    QString fingerprint;
+    QElapsedTimer lastCheck;
+    bool initialized = false;
+    bool loaded = false;
+};
+
+static MacCatalogCache &macCatalogCache()
+{
+    static MacCatalogCache cache;
+    return cache;
 }
 
 bool refreshInstalledCatalog(bool force)
 {
     if (!onGuiThread()) return false;
-    static QString lastFingerprint;
-    static QElapsedTimer lastCheck;
-    static bool initialized = false;
-    if (!force && initialized && lastCheck.isValid() && lastCheck.elapsed() < 1500) {
+    MacCatalogCache &st = macCatalogCache();
+    if (!force && st.initialized && st.lastCheck.isValid() && st.lastCheck.elapsed() < 1500) {
         return false;
     }
     QCryptographicHash hash(QCryptographicHash::Sha256);
@@ -323,39 +355,68 @@ bool refreshInstalledCatalog(bool force)
         }
         if (!complete) break;
     }
-    lastCheck.restart();
+    st.lastCheck.restart();
     const QString fp = QString::fromLatin1(hash.result().toHex());
-    if (!force && initialized && complete && fp == lastFingerprint) return false;
-    lastFingerprint = fp;
-    initialized = complete;
+    if (st.initialized && complete && fp == st.fingerprint) return false;
+    st.fingerprint = fp;
+    st.initialized = complete;
+    st.loaded = false;
+    st.entries.clear();
     macIconCache().clear();
     return true;
+}
+
+static AppCatalogBackend::RawCatalogEntry buildRawEntry(const QString &appPath, bool isSystemDir)
+{
+    AppCatalogBackend::RawCatalogEntry raw;
+    raw.entry = entryForPath(appPath, false);
+    const QString canon = QFileInfo(appPath).canonicalFilePath();
+    raw.canonicalTarget = canon.isEmpty() ? appPath : canon;
+    raw.dedupKey = raw.entry.id.trimmed().toLower();
+    if (isSystemDir && !raw.entry.name.isEmpty())
+        raw.secondaryDedupKey = QStringLiteral("sys:") + raw.entry.name.trimmed().toLower();
+    return raw;
+}
+
+QList<AppCatalogBackend::RawCatalogEntry> rawInstalledEntries(int maxCount)
+{
+    if (!onGuiThread() || maxCount <= 0) return {};
+    maxCount = qMin(maxCount, 1024);
+    MacCatalogCache &st = macCatalogCache();
+    refreshInstalledCatalog(false);
+    if (st.loaded) return st.entries.mid(0, maxCount);
+
+    QList<AppCatalogBackend::RawCatalogEntry> list;
+    QElapsedTimer budget;
+    budget.start();
+    int visited = 0;
+    bool complete = true;
+    for (const QString &dirPath : macAppSearchDirs()) {
+        const bool isSystemDir = dirPath.startsWith(QLatin1String("/System/Applications"));
+        QDirIterator it(dirPath, QDir::AllEntries | QDir::NoDotAndDotDot);
+        while (it.hasNext()) {
+            if (list.size() >= 1024 || ++visited > 4096 || budget.elapsed() > 1500) { complete = false; break; }
+            it.next();
+            const QFileInfo fi = it.fileInfo();
+            if (!fi.isDir() || !fi.fileName().endsWith(QLatin1String(".app"))) continue;
+            const QString p = fi.absoluteFilePath();
+            if (isSelfBundle({}, {}, p) || isBackgroundOnlyBundle(p)) continue;
+            AppCatalogBackend::RawCatalogEntry raw = buildRawEntry(p, isSystemDir);
+            if (!raw.entry.name.isEmpty()) list.append(std::move(raw));
+        }
+        if (!complete) break;
+    }
+    if (complete) {
+        st.entries = list;
+        st.loaded = true;
+    }
+    return list.mid(0, maxCount);
 }
 
 QList<DockAppEntry> installedApps(int maxCount)
 {
     QList<DockAppEntry> list;
-    if (!onGuiThread() || maxCount <= 0) return list;
-    maxCount = qMin(maxCount, 1024);
-    QElapsedTimer budget;
-    budget.start();
-    int visited = 0;
-    const QStringList searchDirs = macAppSearchDirs();
-    QSet<QString> seen;
-    for (const QString &dirPath : searchDirs) {
-        QDirIterator it(dirPath, QDir::AllEntries | QDir::NoDotAndDotDot);
-        while (it.hasNext()) {
-            if (list.size() >= maxCount || ++visited > 4096 || budget.elapsed() > 300) return list;
-            it.next();
-            const QFileInfo fi = it.fileInfo();
-            if (!fi.isDir() || !fi.fileName().endsWith(QLatin1String(".app"))) continue;
-            const QString p = fi.absoluteFilePath();
-            if (isSelfBundle({}, {}, p) || seen.contains(p)) continue;
-            seen.insert(p);
-            DockAppEntry e = entryForPath(p, false);
-            if (!e.name.isEmpty()) list.append(e);
-        }
-    }
+    for (const auto &raw : rawInstalledEntries(maxCount)) list.append(raw.entry);
     return list;
 }
 
@@ -517,3 +578,17 @@ bool launchByBundleId(const QString &bundleId, DesktopActions::Outcome *out)
 }
 
 } // namespace AppDockMac
+
+namespace AppCatalogBackend {
+bool refreshCatalog(bool forceCheck) { return AppDockMac::refreshInstalledCatalog(forceCheck); }
+QList<RawCatalogEntry> rawInstalledApps(int maxCount) { return AppDockMac::rawInstalledEntries(maxCount); }
+std::optional<RawCatalogEntry> resolvePinnedTarget(const QString &t)
+{
+    if (!t.endsWith(QLatin1String(".app"), Qt::CaseInsensitive) || !QFileInfo::exists(t)) return std::nullopt;
+    RawCatalogEntry raw = AppDockMac::buildRawEntry(t, t.startsWith(QLatin1String("/System/Applications")));
+    return raw.entry.name.isEmpty() ? std::nullopt : std::optional<RawCatalogEntry>(std::move(raw));
+}
+QStringList systemDefaultPinnedTargets() { return AppDockMac::systemDockPinnedPaths(); }
+QString targetAliasKey(const QString &t)
+{ return t.endsWith(QLatin1String(".app"), Qt::CaseInsensitive) ? AppDockMac::bundleIdForPath(t).trimmed().toLower() : QString(); }
+} // namespace AppCatalogBackend

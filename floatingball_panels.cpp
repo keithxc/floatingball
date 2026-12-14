@@ -3,6 +3,7 @@
 #include "clipboardbubble.h"
 #include "desktopactions.h"
 #include "floatingwindow.h"
+#include "platform_capabilities.h"
 #include "quickdeck.h"
 #include "systempopover.h"
 #include <QApplication>
@@ -248,12 +249,12 @@ void FloatingBall::showContextMenu(const QPoint &globalPos)
     QPointer<FloatingBall> owner(this);
     QMenu menu;
     connect(this, &QObject::destroyed, &menu, &QMenu::close);
-#ifdef Q_OS_LINUX
-    menu.addAction(tr("截屏 / 录屏"), this, &FloatingBall::captureRegion);
-#else
-    menu.addAction(tr("区域截图"), this, &FloatingBall::captureRegion);
-    menu.addAction(tr("屏幕录制"), this, &FloatingBall::recordScreen);
-#endif
+    if (PlatformCapabilities::unifiedCaptureMenu()) {
+        menu.addAction(tr("截屏 / 录屏"), this, &FloatingBall::captureRegion);
+    } else {
+        menu.addAction(tr("区域截图"), this, &FloatingBall::captureRegion);
+        menu.addAction(tr("屏幕录制"), this, &FloatingBall::recordScreen);
+    }
     menu.addAction(tr("触控剪贴板"), this, &FloatingBall::toggleClipboardBubble);
     menu.addAction(tr("触控快捷甲板"), this, &FloatingBall::toggleQuickDeck);
     menu.addAction(tr("通知中心"), this, [this] { openSystemPopover(SystemPopover::TabNotifications); });

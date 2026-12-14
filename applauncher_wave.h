@@ -19,6 +19,8 @@ namespace AppLauncherWave {
 
 constexpr QChar kSectionPinned = QChar(0x2605); // ★
 constexpr QChar kSectionOther = QChar('#');
+inline constexpr qreal kWaveSigmaPx = 46.0;
+inline constexpr qreal kWaveMaxShiftPx = 28.0;
 
 enum class RailEdge {
     Right,

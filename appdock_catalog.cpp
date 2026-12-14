@@ -1,3 +1,4 @@
+#include "appcatalog_backend.h"
 #include "appdock.h"
 #include "appdock_desktop_p.h"
 #include "appdock_icons_p.h"
@@ -82,13 +83,9 @@ void AppDockModel::clearDesktopSearchDirsForTest()
 
 bool AppDockModel::refreshInstalledCatalog(bool force)
 {
-#ifdef Q_OS_MACOS
-    const bool changed = AppDockMac::refreshInstalledCatalog(force);
-#else
-    const bool changed = refreshLinuxDesktopCatalog(force);
+    const bool changed = AppCatalogBackend::refreshCatalog(force);
 #ifdef Q_OS_LINUX
     if (m_desktopWatcher) syncDesktopWatcherPaths();
-#endif
 #endif
     if (changed) {
         emit catalogChanged();
@@ -267,36 +264,82 @@ QList<DockAppEntry> AppDockModel::dockApps(int maxCount, bool includeInstalledOv
 
 QList<DockAppEntry> AppDockModel::installedApps(int maxCount) const
 {
-#ifdef Q_OS_MACOS
-    return AppDockMac::installedApps(maxCount);
-#else
     QList<DockAppEntry> list;
-    QHash<QString, int> seenNameExec;
-    const QList<DesktopFileInfo> &all = cachedLinuxDesktopCatalog(true);
-    for (const DesktopFileInfo &info : all) {
-        DockAppEntry e;
-        e.id = info.id;
-        e.name = info.name;
-        e.genericName = info.genericName;
-        e.keywords = info.keywords;
-        e.categories = info.categories;
-        e.launchTarget = info.desktopPath;
-        e.icon = resolveLinuxIcon(info.iconName);
-        e.pinned = isPinned(info.desktopPath);
+    if (maxCount <= 0) return list;
 
-        // Collapse duplicate .desktop aliases pointing at the exact same app & Exec
-        // (e.g. md.obsidian.Obsidian.desktop alongside obsidian.desktop), preserving pinned state.
-        const QString dupKey = info.name.trimmed().toLower() + QLatin1Char('\0') + info.execCmd.trimmed().toLower();
-        const auto existing = seenNameExec.constFind(dupKey);
-        if (existing != seenNameExec.cend()) {
-            const int idx = existing.value();
-            if (e.pinned && !list[idx].pinned) list[idx] = e;
-            continue;
+    // Shared cross-platform catalog pipeline (macOS, Linux, Windows):
+    // 1) Resolve exact, canonical-path, and platform-alias (e.g. macOS bundleId) pinned sets.
+    QSet<QString> pinnedNorms;
+    QSet<QString> pinnedCanons;
+    QSet<QString> pinnedAliases;
+    for (const QString &t : m_pinnedTargets) {
+        const QString norm = normalizeTarget(t);
+        if (norm.isEmpty()) continue;
+        pinnedNorms.insert(norm);
+        const QString canon = QFileInfo(norm).canonicalFilePath();
+        if (!canon.isEmpty()) pinnedCanons.insert(canon);
+        const QString alias = AppCatalogBackend::targetAliasKey(norm);
+        if (!alias.isEmpty()) pinnedAliases.insert(alias);
+    }
+
+    auto matchesPinned = [&](const QString &target, const QString &canon, const QString &id) {
+        const QString norm = normalizeTarget(target);
+        if (!norm.isEmpty() && pinnedNorms.contains(norm)) return true;
+        if (!canon.isEmpty() && pinnedCanons.contains(canon)) return true;
+        const QString alias = !id.isEmpty() ? id.trimmed().toLower() : AppCatalogBackend::targetAliasKey(norm);
+        return !alias.isEmpty() && pinnedAliases.contains(alias);
+    };
+
+    // 2) Deduplicate discovered entries uniformly while always preserving pinned=true.
+    QHash<QString, int> seenTargets;
+    QHash<QString, int> seenPrimary;
+    QHash<QString, int> seenSecondary;
+
+    auto insertEntry = [&](AppCatalogBackend::RawCatalogEntry raw, bool forcePinned) {
+        if (raw.entry.name.isEmpty()) return;
+        const QString norm = normalizeTarget(raw.entry.launchTarget);
+        const QString canon = raw.canonicalTarget.isEmpty()
+            ? (norm.isEmpty() ? QString() : QFileInfo(norm).canonicalFilePath())
+            : raw.canonicalTarget;
+        raw.entry.pinned = forcePinned || matchesPinned(norm, canon, raw.entry.id);
+
+        int existingIdx = -1;
+        if (!norm.isEmpty() && seenTargets.contains(norm)) existingIdx = seenTargets.value(norm);
+        else if (!canon.isEmpty() && seenTargets.contains(canon)) existingIdx = seenTargets.value(canon);
+        else if (!raw.dedupKey.isEmpty() && seenPrimary.contains(raw.dedupKey)) existingIdx = seenPrimary.value(raw.dedupKey);
+        else if (!raw.secondaryDedupKey.isEmpty() && seenSecondary.contains(raw.secondaryDedupKey))
+            existingIdx = seenSecondary.value(raw.secondaryDedupKey);
+
+        if (existingIdx >= 0) {
+            if (raw.entry.pinned && !list[existingIdx].pinned) list[existingIdx] = raw.entry;
+            return;
         }
-        if (list.size() >= maxCount) break;
-        seenNameExec.insert(dupKey, list.size());
-        list.append(e);
+        if (list.size() >= maxCount && !raw.entry.pinned) return;
+        const int idx = int(list.size());
+        if (!norm.isEmpty()) seenTargets.insert(norm, idx);
+        if (!canon.isEmpty()) seenTargets.insert(canon, idx);
+        if (!raw.dedupKey.isEmpty()) seenPrimary.insert(raw.dedupKey, idx);
+        if (!raw.secondaryDedupKey.isEmpty()) seenSecondary.insert(raw.secondaryDedupKey, idx);
+        list.append(std::move(raw.entry));
+    };
+
+    const QList<AppCatalogBackend::RawCatalogEntry> discovered = AppCatalogBackend::rawInstalledApps(maxCount + 64);
+    for (const AppCatalogBackend::RawCatalogEntry &raw : discovered) insertEntry(raw, false);
+
+    // 3) Include pinned targets that reside outside standard scan dirs (e.g. Finder.app, custom .desktop).
+    for (const QString &t : m_pinnedTargets) {
+        const QString norm = normalizeTarget(t);
+        if (norm.isEmpty()) continue;
+        const QString canon = QFileInfo(norm).canonicalFilePath();
+        if (seenTargets.contains(norm) || (!canon.isEmpty() && seenTargets.contains(canon))) continue;
+        if (auto extra = AppCatalogBackend::resolvePinnedTarget(norm)) {
+            insertEntry(std::move(*extra), true);
+        }
+    }
+    while (list.size() > maxCount) {
+        int dropIdx = int(list.size()) - 1;
+        while (dropIdx >= 0 && list.at(dropIdx).pinned) --dropIdx;
+        list.removeAt(dropIdx >= 0 ? dropIdx : int(list.size()) - 1);
     }
     return list;
-#endif
 }

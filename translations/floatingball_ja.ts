@@ -84,6 +84,10 @@
       <translation>一致なし · フローティングボールの「スタート」を右クリックして KRunner を開く</translation>
     </message>
     <message>
+      <source>0 个匹配 · 右键悬浮球「开始」可呼出聚焦搜索</source>
+      <translation>一致なし · フローティングボールの「スタート」を右クリックして Spotlight を開く</translation>
+    </message>
+    <message>
       <source>12 点表盘刻度</source>
       <translation>12点の文字盤目盛り</translation>
     </message>

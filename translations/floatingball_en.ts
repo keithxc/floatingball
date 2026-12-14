@@ -84,6 +84,10 @@
       <translation>0 matches · Right-click the floating ball’s Start button to open KRunner</translation>
     </message>
     <message>
+      <source>0 个匹配 · 右键悬浮球「开始」可呼出聚焦搜索</source>
+      <translation>0 matches · Right-click the floating ball’s Start button to open Spotlight</translation>
+    </message>
+    <message>
       <source>12 点表盘刻度</source>
       <translation>12 dial markers</translation>
     </message>

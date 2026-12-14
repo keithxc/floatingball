@@ -8,6 +8,7 @@
 #include <QTimer>
 #include <QVariant>
 #include <QWidget>
+#include <cmath>
 #import <AppKit/AppKit.h>
 #import <QuartzCore/QuartzCore.h>
 #import <objc/message.h>
@@ -195,6 +196,30 @@ public:
         scheduleSync();
         return m_widget && m_widget->property("panelBackdropBlurActive").toBool();
     }
+    void setTransientTransform(const QPointF &offset, qreal scale, const QPointF &anchor, qreal opacity)
+    {
+        const bool identity = std::abs(offset.x()) <= 0.1 && std::abs(offset.y()) <= 0.1
+            && std::abs(scale - 1.0) <= 0.001 && std::abs(opacity - 1.0) <= 0.002;
+        m_hasTransient = !identity;
+        m_transientOffset = offset;
+        m_transientScale = qBound(0.5, scale, 1.5);
+        m_transientAnchor = anchor;
+        m_transientOpacity = qBound(0.0, opacity, 1.0);
+        if (!m_effect || !m_widget || !m_widget->testAttribute(Qt::WA_WState_Created)) return;
+        NSView *qtView = reinterpret_cast<NSView *>(m_widget->winId());
+        NSView *parent = qtView ? qtView.superview : nil;
+        if (!qtView || !parent) return;
+        const QVariant insetVar = m_widget->property("panelBlurInset");
+        const CGFloat inset = insetVar.isValid() ? static_cast<CGFloat>(qMax(0.0, insetVar.toDouble())) : 0.0;
+        const NSRect frame = computeEffectFrame(qtView, parent, inset);
+        [CATransaction begin];
+        [CATransaction setDisableActions:YES];
+        m_effect.frame = frame;
+        m_effect.alphaValue = 1.0;
+        if (qtView.window)
+            qtView.window.alphaValue = m_hasTransient ? static_cast<CGFloat>(m_transientOpacity) : 1.0;
+        [CATransaction commit];
+    }
 protected:
     bool eventFilter(QObject *, QEvent *event) override
     {
@@ -212,7 +237,12 @@ protected:
             publish(false, QStringLiteral("awaiting-native-view"));
             break;
         case QEvent::Hide:
-            if (m_effect) m_effect.hidden = YES;
+            m_hasTransient = false;
+            if (m_effect) {
+                m_effect.alphaValue = 1.0;
+                m_effect.hidden = YES;
+                if (m_effect.window) m_effect.window.alphaValue = 1.0;
+            }
             publish(false, QStringLiteral("hidden"));
             break;
         case QEvent::Destroy:
@@ -260,6 +290,26 @@ private:
         m_queued = true;
         QTimer::singleShot(0, this, [this] { m_queued = false; sync(); });
     }
+    NSRect computeEffectFrame(NSView *qtView, NSView *parent, CGFloat inset) const
+    {
+        const NSRect qf = qtView.frame;
+        const bool canInset = inset > 0.5 && qf.size.width > inset * 2.0 && qf.size.height > inset * 2.0;
+        if (!m_hasTransient) {
+            return canInset ? NSInsetRect(qf, inset, inset) : qf;
+        }
+        const qreal bi = canInset ? qreal(inset) : 0.0;
+        const qreal bw = qMax(1.0, qreal(qf.size.width) - 2.0 * bi);
+        const qreal bh = qMax(1.0, qreal(qf.size.height) - 2.0 * bi);
+        const qreal leftQt = m_transientOffset.x() + m_transientAnchor.x() + (bi - m_transientAnchor.x()) * m_transientScale;
+        const qreal topQt = m_transientOffset.y() + m_transientAnchor.y() + (bi - m_transientAnchor.y()) * m_transientScale;
+        const qreal rw = bw * m_transientScale;
+        const qreal rh = bh * m_transientScale;
+        const CGFloat x = qf.origin.x + static_cast<CGFloat>(leftQt);
+        const CGFloat y = parent.isFlipped
+            ? (qf.origin.y + static_cast<CGFloat>(topQt))
+            : (qf.origin.y + qf.size.height - static_cast<CGFloat>(topQt + rh));
+        return NSMakeRect(x, y, static_cast<CGFloat>(rw), static_cast<CGFloat>(rh));
+    }
     void sync()
     {
         if (m_syncing || !m_widget) return;
@@ -294,9 +344,7 @@ private:
         const CGFloat inset = insetVar.isValid() ? static_cast<CGFloat>(qMax(0.0, insetVar.toDouble())) : 0.0;
         const QVariant radiusVar = m_widget->property("panelBlurRadius");
         const CGFloat radius = radiusVar.isValid() ? static_cast<CGFloat>(qMax(0.0, radiusVar.toDouble())) : 18.0;
-        const NSRect targetFrame = (inset > 0.5 && qtView.frame.size.width > inset * 2.0 && qtView.frame.size.height > inset * 2.0)
-            ? NSInsetRect(qtView.frame, inset, inset)
-            : qtView.frame;
+        const NSRect targetFrame = computeEffectFrame(qtView, parent, inset);
 
         if (!m_effect) {
             Class glassCls = floatingPanelGlassEffectClass();
@@ -329,8 +377,14 @@ private:
             [m_effect removeFromSuperview];
             [parent addSubview:m_effect positioned:NSWindowBelow relativeTo:qtView];
         }
+        [CATransaction begin];
+        [CATransaction setDisableActions:YES];
         m_effect.frame = targetFrame;
+        m_effect.alphaValue = 1.0;
+        if (qtView.window)
+            qtView.window.alphaValue = m_hasTransient ? static_cast<CGFloat>(m_transientOpacity) : 1.0;
         m_effect.hidden = !m_widget->isVisible();
+        [CATransaction commit];
         const bool active = !m_effect.hidden && m_effect.superview == parent;
         publish(active,
                 !active ? QStringLiteral("hidden")
@@ -342,6 +396,11 @@ private:
     id m_accessibilityObserver = nil;
     bool m_usingLiquidGlass = false;
     bool m_enabled = false, m_syncing = false, m_queued = false;
+    bool m_hasTransient = false;
+    QPointF m_transientOffset;
+    qreal m_transientScale = 1.0;
+    QPointF m_transientAnchor;
+    qreal m_transientOpacity = 1.0;
 };
 
 MacPanelBackdrop *bridge(QWidget *widget)
@@ -372,6 +431,18 @@ bool PanelBackdrop::setEnabled(QWidget *widget, bool enabled)
         return false;
     }
     return bridge(widget)->setEnabled(enabled);
+}
+
+void PanelBackdrop::setTransientTransform(QWidget *widget, const QPointF &offset, qreal scale,
+                                          const QPointF &anchor, qreal opacity)
+{
+    if (!QThread::isMainThread() || !widget || !supported()) return;
+    for (auto child : widget->children()) {
+        if (auto existing = dynamic_cast<MacPanelBackdrop *>(child)) {
+            existing->setTransientTransform(offset, scale, anchor, opacity);
+            return;
+        }
+    }
 }
 
 void PanelBackdrop::configureAccessoryApp()

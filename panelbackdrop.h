@@ -1,5 +1,6 @@
 #pragma once
 #include <QPoint>
+#include <QPointF>
 #include <functional>
 
 class QObject;
@@ -8,6 +9,10 @@ class QWidget;
 namespace PanelBackdrop {
 bool supported();
 bool setEnabled(QWidget *widget, bool enabled);
+// Sync native backdrop view frame/opacity during transient panel open springs
+// (e.g. macOS NSGlassEffectView moving in lockstep with AppLauncher's spring).
+void setTransientTransform(QWidget *widget, const QPointF &offset, qreal scale,
+                           const QPointF &anchor, qreal opacity);
 // Keep the app hidden from the macOS Dock (accessory policy) even when launched
 // directly outside its .app bundle or when a settings dialog is active.
 void configureAccessoryApp();

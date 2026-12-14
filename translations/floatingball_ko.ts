@@ -84,6 +84,10 @@
       <translation>일치 항목 0개 · 플로팅 볼의 ‘시작’을 오른쪽 클릭하여 KRunner 열기</translation>
     </message>
     <message>
+      <source>0 个匹配 · 右键悬浮球「开始」可呼出聚焦搜索</source>
+      <translation>일치 항목 0개 · 플로팅 볼의 ‘시작’을 오른쪽 클릭하여 Spotlight 열기</translation>
+    </message>
+    <message>
       <source>12 点表盘刻度</source>
       <translation>12개 다이얼 눈금</translation>
     </message>
