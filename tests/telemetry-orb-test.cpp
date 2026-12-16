@@ -346,8 +346,16 @@ int main(int argc, char **argv)
                 QApplication::sendEvent(rail, &upSelect);
                 app.processEvents();
                 auto *clearChip = ball.appLauncher()->findChild<QWidget *>(QStringLiteral("letterClearBtn"));
-                check(ball.appLauncher()->isVisible() && clearChip != nullptr && clearChip->isVisible(),
-                      "releasing edge wave scrub stays on selected letter bucket for tap-to-open without accidental launch");
+                const auto postReleaseTiles = ball.appLauncher()->findChildren<QToolButton *>(QStringLiteral("appTile"));
+                int selectedTiles = 0;
+                for (auto *tile : postReleaseTiles) {
+                    if (tile->property("scrubSelected").toBool()) ++selectedTiles;
+                }
+                check(ball.appLauncher()->isVisible()
+                          && clearChip == nullptr
+                          && postReleaseTiles.size() == ball.appLauncher()->visibleAppCount()
+                          && selectedTiles == 1,
+                      "releasing edge wave scrub stays open in full scrollable list with landed app highlighted");
                 ball.appLauncher()->grab().save(outDir + QStringLiteral("/app-launcher-selected-preview.png"));
 
                 // Also verify Bottom-edge upright vertical rail + cancel zone restore
@@ -374,9 +382,12 @@ int main(int argc, char **argv)
                 QApplication::sendEvent(rail, &bUpCancel);
                 app.processEvents();
                 QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
-                auto *afterCancelBtn = ball.appLauncher()->findChild<QWidget *>(QStringLiteral("letterClearBtn"));
-                check(ball.appLauncher()->isVisible() && (!afterCancelBtn || !afterCancelBtn->isVisible()),
-                      "releasing bottom-edge vertical wave scrub in cancel zone restores full layout");
+                int selectedAfterCancel = 0;
+                for (auto *tile : ball.appLauncher()->findChildren<QToolButton *>(QStringLiteral("appTile"))) {
+                    if (tile->property("scrubSelected").toBool()) ++selectedAfterCancel;
+                }
+                check(ball.appLauncher()->isVisible() && selectedAfterCancel == 0,
+                      "releasing bottom-edge vertical wave scrub in cancel zone clears scrub selection in full layout");
             }
             ball.appLauncher()->hide();
             app.processEvents();

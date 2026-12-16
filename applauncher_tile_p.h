@@ -97,10 +97,15 @@ protected:
         }
 
         const bool hovered = isEnabled() && (underMouse() || isDown());
+        const bool scrubSel = property("scrubSelected").toBool();
         const QRectF tileRect = QRectF(rect()).adjusted(0.75, 0.75, -0.75, -0.75);
         QPainterPath tilePath;
         tilePath.addRoundedRect(tileRect, 11.0, 11.0);
-        if (hovered) {
+        if (scrubSel) {
+            p.setBrush(QColor(26, 62, 60, 220));
+            p.setPen(QPen(QColor(94, 234, 212, 200), 1.15));
+            p.drawPath(tilePath);
+        } else if (hovered) {
             p.setBrush(QColor(255, 255, 255, isDown() ? 30 : 18));
             p.setPen(QPen(QColor(255, 255, 255, 34), 1.0));
             p.drawPath(tilePath);
@@ -114,8 +119,10 @@ protected:
         const QRectF well((width() - kWellSize) * 0.5, 6.0, kWellSize, kWellSize);
         QPainterPath wellPath;
         wellPath.addRoundedRect(well, 13.0, 13.0);
-        p.setBrush(hovered ? QColor(255, 255, 255, 26) : QColor(255, 255, 255, 16));
-        p.setPen(QPen(hovered ? QColor(255, 255, 255, 48) : QColor(255, 255, 255, 28), 1.0));
+        p.setBrush(scrubSel ? QColor(94, 234, 212, 34)
+                            : (hovered ? QColor(255, 255, 255, 26) : QColor(255, 255, 255, 16)));
+        p.setPen(QPen(scrubSel ? QColor(94, 234, 212, 120)
+                               : (hovered ? QColor(255, 255, 255, 48) : QColor(255, 255, 255, 28)), 1.0));
         p.drawPath(wellPath);
 
         const int iconDim = 40;

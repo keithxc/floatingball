@@ -3,7 +3,9 @@
 #include "motionpreferences.h"
 #include "panelbackdrop.h"
 
+#include <QApplication>
 #include <QBoxLayout>
+#include <QEvent>
 #include <QGuiApplication>
 #include <QLayout>
 #include <QMouseEvent>
@@ -12,6 +14,8 @@
 #include <QScrollArea>
 #include <QScrollBar>
 #include <QTimer>
+#include <QToolButton>
+#include <QVBoxLayout>
 #include <cmath>
 
 void AppLauncherPopover::applyDockEdge(AppLauncherWave::RailEdge dockEdge,
@@ -229,37 +233,113 @@ void AppLauncherPopover::stepOpenSpring()
     update();
 }
 
-void AppLauncherPopover::scrollWidgetIntoViewSmooth(QWidget *targetWidget, int yMargin)
+void AppLauncherPopover::setScrollBarValueProgrammatically(int value)
 {
-    if (!targetWidget || !m_gridScroll || !m_gridScroll->verticalScrollBar()) return;
+    if (!m_gridScroll || !m_gridScroll->verticalScrollBar()) return;
     QScrollBar *sb = m_gridScroll->verticalScrollBar();
-    const int vpH = qMax(1, m_gridScroll->viewport()->height());
-    const QPoint pt = targetWidget->mapTo(m_gridScroll->widget(), QPoint(0, 0));
-    const int itemTop = pt.y();
-    const int itemBottom = itemTop + targetWidget->height();
-    const int cur = sb->value();
-    int desired = cur;
-    if (itemTop - yMargin < cur) {
-        desired = qMax(0, itemTop - yMargin);
-    } else if (itemBottom + yMargin > cur + vpH) {
-        desired = qMin(sb->maximum(), itemBottom + yMargin - vpH);
-    }
-    desired = qBound(sb->minimum(), desired, sb->maximum());
+    m_programmaticScroll = true;
+    sb->setValue(qBound(sb->minimum(), value, sb->maximum()));
+    m_programmaticScroll = false;
+}
 
-    const bool animate = !MotionPreferences::reduced()
+int AppLauncherPopover::currentTargetScrollValue() const
+{
+    if (m_scrollSpringTimer && m_scrollSpringTimer->isActive()) {
+        return qRound(m_scrollSpring.target);
+    }
+    return (m_gridScroll && m_gridScroll->verticalScrollBar())
+        ? m_gridScroll->verticalScrollBar()->value()
+        : 0;
+}
+
+void AppLauncherPopover::scrollToValueSmooth(int desired, bool animate)
+{
+    if (!m_gridScroll || !m_gridScroll->verticalScrollBar()) return;
+    QScrollBar *sb = m_gridScroll->verticalScrollBar();
+    desired = qBound(sb->minimum(), desired, sb->maximum());
+    const int cur = sb->value();
+
+    const bool shouldAnimate = animate
+        && !MotionPreferences::reduced()
         && QGuiApplication::platformName() != QLatin1String("offscreen");
-    if (!animate || qAbs(desired - cur) <= 2) {
+    const bool springActive = m_scrollSpringTimer && m_scrollSpringTimer->isActive();
+    if (!shouldAnimate || (!springActive && qAbs(desired - cur) <= 2)) {
         if (m_scrollSpringTimer) m_scrollSpringTimer->stop();
         m_scrollSpring.snap(desired);
-        sb->setValue(desired);
+        setScrollBarValueProgrammatically(desired);
         return;
     }
-    if (!m_scrollSpringTimer || !m_scrollSpringTimer->isActive()) {
+    if (!springActive) {
         m_scrollSpring.snap(cur);
         m_scrollClock.restart();
     }
     m_scrollSpring.target = desired;
     if (m_scrollSpringTimer && !m_scrollSpringTimer->isActive()) m_scrollSpringTimer->start();
+}
+
+void AppLauncherPopover::scrollToSectionAndApp(QChar letter, const QString &appId,
+                                               bool preferSectionTop, bool animate)
+{
+    if (!m_gridScroll || !m_gridScroll->verticalScrollBar() || !m_gridScroll->widget()) return;
+    QWidget *content = m_gridScroll->widget();
+    QApplication::sendPostedEvents(m_gridScroll, QEvent::LayoutRequest);
+    QApplication::sendPostedEvents(content, QEvent::LayoutRequest);
+    if (m_contentLayout) m_contentLayout->activate();
+
+    QScrollBar *sb = m_gridScroll->verticalScrollBar();
+    const int vpH = qMax(1, m_gridScroll->viewport()->height());
+    const int minVal = sb->minimum();
+    const int maxVal = sb->maximum();
+    const int effectiveCur = qBound(minVal, currentTargetScrollValue(), maxVal);
+
+    QWidget *headerWidget = m_sectionHeaders.value(letter);
+    QWidget *targetWidget = !appId.isEmpty() ? m_appWidgets.value(appId) : nullptr;
+    if (!headerWidget && !targetWidget) return;
+
+    auto topInContent = [content](QWidget *w) {
+        return w->mapTo(content, QPoint(0, 0)).y();
+    };
+
+    const int margin = 28;
+    int desired = effectiveCur;
+
+    if (headerWidget && preferSectionTop) {
+        const int headerTop = topInContent(headerWidget);
+        const int sectionTop = qBound(minVal, qMax(0, headerTop - 4), maxVal);
+        if (!targetWidget) {
+            desired = sectionTop;
+        } else {
+            const int itemTop = topInContent(targetWidget);
+            const int itemBottom = itemTop + targetWidget->height();
+            // Keep the section header right at the top when the selected app fits in that screenful.
+            if (itemTop >= sectionTop && itemBottom + margin <= sectionTop + vpH) {
+                desired = sectionTop;
+            } else {
+                // Deep inside a large letter bucket: frame the selected app cleanly in the upper third.
+                desired = qBound(minVal, itemTop - qMin(vpH / 3, 120), maxVal);
+            }
+        }
+    } else if (targetWidget) {
+        const int itemTop = topInContent(targetWidget);
+        const int itemBottom = itemTop + targetWidget->height();
+        if (itemTop - margin < effectiveCur) {
+            desired = qMax(0, itemTop - margin);
+            if (headerWidget) {
+                const int headerTop = topInContent(headerWidget);
+                if (headerTop <= itemTop && (itemBottom + margin - qMax(0, headerTop - 4)) <= vpH) {
+                    desired = qMin(desired, qMax(0, headerTop - 4));
+                }
+            }
+        } else if (itemBottom + margin > effectiveCur + vpH) {
+            desired = qMin(maxVal, itemBottom + margin - vpH);
+        }
+        desired = qBound(minVal, desired, maxVal);
+    } else {
+        const int headerTop = topInContent(headerWidget);
+        desired = qBound(minVal, qMax(0, headerTop - 4), maxVal);
+    }
+
+    scrollToValueSmooth(desired, animate);
 }
 
 void AppLauncherPopover::stepScrollSpring()
@@ -272,8 +352,7 @@ void AppLauncherPopover::stepScrollSpring()
         ? qBound(0.001, m_scrollClock.restart() / 1000.0, 0.033)
         : 0.008;
     const bool moving = m_scrollSpring.step(dt, 0.6, 2.0);
-    QScrollBar *sb = m_gridScroll->verticalScrollBar();
-    sb->setValue(qBound(sb->minimum(), qRound(m_scrollSpring.value), sb->maximum()));
+    setScrollBarValueProgrammatically(qRound(m_scrollSpring.value));
     if (!moving && m_scrollSpringTimer) m_scrollSpringTimer->stop();
 }
 

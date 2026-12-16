@@ -5,15 +5,13 @@
 #include <QLineEdit>
 #include <QMouseEvent>
 #include <QScrollArea>
+#include <QTimer>
 
 void AppLauncherPopover::keyPressEvent(QKeyEvent *event)
 {
     if (event->key() == Qt::Key_Escape) {
         if (!m_searchEdit->text().isEmpty()) {
             m_searchEdit->clear();
-        } else if (!m_activeLetterFilter.isNull()) {
-            clearLetterFilter();
-            rebuildContent();
         } else {
             hide();
         }
@@ -23,15 +21,13 @@ void AppLauncherPopover::keyPressEvent(QKeyEvent *event)
     if (QApplication::focusWidget() == this &&
         (event->key() == Qt::Key_Return || event->key() == Qt::Key_Enter)) {
         const bool forceNew = (event->modifiers() & Qt::ShiftModifier) != 0;
-        if (!m_activeLetterFilter.isNull() && !m_activeLetterApps.isEmpty()) {
-            for (const DockAppEntry &e : m_activeLetterApps) {
-                if (e.id == m_activeLetterSelectedId) {
+        if (!m_scrubSelectedAppId.isEmpty()) {
+            for (const DockAppEntry &e : m_filteredApps) {
+                if (e.id == m_scrubSelectedAppId) {
                     activateApp(e, forceNew);
                     return;
                 }
             }
-            activateApp(m_activeLetterApps.first(), forceNew);
-            return;
         }
         if (!m_filteredApps.isEmpty()) {
             activateApp(m_filteredApps.first(), forceNew);
@@ -67,9 +63,13 @@ bool AppLauncherPopover::eventFilter(QObject *watched, QEvent *event)
         if (tryForwardBezelEvent(m_card, static_cast<QMouseEvent *>(event))) return true;
     }
 
-    if (m_gridScroll && watched == m_gridScroll->viewport() && event->type() == QEvent::Resize) {
-        if (auto *empty = m_gridScroll->widget()->findChild<QLabel *>(QStringLiteral("launcherEmpty")))
-            empty->setMaximumWidth(qMax(1, m_gridScroll->viewport()->width() - 12));
+    if (m_gridScroll && watched == m_gridScroll->viewport()) {
+        if (event->type() == QEvent::Wheel && m_scrollSpringTimer && m_scrollSpringTimer->isActive()) {
+            m_scrollSpringTimer->stop();
+        } else if (event->type() == QEvent::Resize) {
+            if (auto *empty = m_gridScroll->widget()->findChild<QLabel *>(QStringLiteral("launcherEmpty")))
+                empty->setMaximumWidth(qMax(1, m_gridScroll->viewport()->width() - 12));
+        }
     }
 
     if (watched == m_searchEdit && event->type() == QEvent::KeyPress) {
@@ -81,7 +81,6 @@ bool AppLauncherPopover::eventFilter(QObject *watched, QEvent *event)
             }
         } else if (ke->key() == Qt::Key_Escape) {
             if (!m_searchEdit->text().isEmpty()) m_searchEdit->clear();
-            else if (!m_activeLetterFilter.isNull()) { clearLetterFilter(); rebuildContent(); }
             else hide();
             return true;
         }

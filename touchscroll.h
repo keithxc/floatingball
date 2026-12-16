@@ -52,10 +52,19 @@ public:
         child->installEventFilter(this);
     }
 
+    void stopMomentum()
+    {
+        if (m_momentumAnim) {
+            const QSignalBlocker blocker(m_momentumAnim);
+            m_momentumAnim->stop();
+        }
+    }
+
     // Horizontal swipe callback:
     //   delta = +1 -> swiped RIGHT-to-LEFT (dx < 0, next tab / delete)
     //   delta = -1 -> swiped LEFT-to-RIGHT (dx > 0, prev tab / swipe back / pin)
     std::function<void(int delta)> onHorizontalSwipe;
+    std::function<void()> onInteractionStart;
 
     static TouchScrollController *install(QAbstractScrollArea *area)
     {
@@ -92,6 +101,7 @@ protected:
             auto *me = static_cast<QMouseEvent *>(ev);
             if (me->button() != Qt::LeftButton) return false;
             stopMomentum();
+            if (onInteractionStart) onInteractionStart();
             m_tracking = true;
             m_axis = AxisNone;
             m_pressPos = me->scenePosition();
@@ -251,14 +261,6 @@ private:
         // QWidget destroys children after the QAbstractScrollArea destructor has run.
         // Keep the guarded pointer untyped until its current dynamic type is checked.
         return qobject_cast<QAbstractScrollArea *>(m_area.data());
-    }
-
-    void stopMomentum()
-    {
-        if (m_momentumAnim) {
-            const QSignalBlocker blocker(m_momentumAnim);
-            m_momentumAnim->stop();
-        }
     }
 
     void startMomentum(qreal pxPerMs)

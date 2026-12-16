@@ -172,11 +172,12 @@ void AppLauncherPopover::applyFilter()
                 return compareAppNamesAlpha(a.name, b.name) < 0;
             });
         } else {
-            // Keep pinned apps first (for Layout A top mini-grid) and sort the rest cleanly A-Z / Pinyin
-            // so the list matches the KeyDeck A-Z wave scrubber rail 1:1.
-            std::stable_sort(m_filteredApps.begin(), m_filteredApps.end(), [this](const DockAppEntry &a, const DockAppEntry &b) {
-                if (a.pinned != b.pinned) return a.pinned;
-                if (a.pinned && b.pinned) {
+            // Keep pinned apps first only in All (Layout A top mini-grid); other categories render
+            // a single strictly A-Z / Pinyin list so every letter section matches the wave rail 1:1.
+            const bool pinFirst = (m_activeCategory == QLatin1String("all"));
+            std::stable_sort(m_filteredApps.begin(), m_filteredApps.end(), [this, pinFirst](const DockAppEntry &a, const DockAppEntry &b) {
+                if (pinFirst && a.pinned != b.pinned) return a.pinned;
+                if (pinFirst && a.pinned && b.pinned) {
                     const int ca = launchCountFor(a);
                     const int cb = launchCountFor(b);
                     if (ca != cb) return ca > cb;

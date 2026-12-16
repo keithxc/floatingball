@@ -90,7 +90,7 @@ QChar sectionCharFor(const QString &name)
     return kSectionOther;
 }
 
-QList<LetterBucket> buildBuckets(const QList<DockAppEntry> &apps)
+QList<LetterBucket> buildBuckets(const QList<DockAppEntry> &apps, BucketMode mode)
 {
     QList<LetterBucket> result;
     QList<DockAppEntry> pinned;
@@ -98,7 +98,10 @@ QList<LetterBucket> buildBuckets(const QList<DockAppEntry> &apps)
     QList<DockAppEntry> other;
 
     for (const DockAppEntry &e : apps) {
-        if (e.pinned) pinned.append(e);
+        if (e.pinned && mode != BucketMode::AlphaOnly) {
+            pinned.append(e);
+            if (mode == BucketMode::SeparatePinnedSection) continue;
+        }
         const QChar sec = sectionCharFor(e.name);
         if (sec >= QLatin1Char('A') && sec <= QLatin1Char('Z')) byLetter[sec].append(e);
         else other.append(e);

@@ -32,10 +32,13 @@
 #include <QPixmap>
 #include <QPushButton>
 #include <QScreen>
+#include <QScrollArea>
+#include <QScrollBar>
 #include <QSettings>
 #include <QTemporaryDir>
 #include <QTextStream>
 #include <QToolButton>
+#include <QWheelEvent>
 
 #include <cstdio>
 #include <functional>
@@ -379,6 +382,134 @@ void verifyTailscalePageGeometryContract()
 
 } // namespace
 
+struct LauncherScrubContractTest {
+    static void run()
+    {
+        QScreen *screen = QGuiApplication::primaryScreen();
+        check(screen != nullptr, "primary screen available for scrub scroll test");
+        const QRect b = screen->availableGeometry();
+
+        AppDockModel model;
+        AppLauncherPopover launcher(&model);
+        launcher.setAutoDismissEnabled(false);
+        launcher.reveal(QPoint(b.right() - 6, b.center().y()), false, AppLauncherWave::RailEdge::Right);
+
+        QList<DockAppEntry> catalog;
+        for (int i = 0; i < 26; ++i) {
+            const QChar ch(QLatin1Char('A').unicode() + i);
+            for (int k = 1; k <= 2; ++k) {
+                DockAppEntry e;
+                e.id = QStringLiteral("app-%1-%2").arg(ch).arg(k);
+                e.name = QStringLiteral("%1 App %2").arg(ch).arg(k);
+                e.categories = {QStringLiteral("Utility")};
+                e.pinned = (i == 0 && k == 1) || (i == 1 && k == 1);
+                catalog.append(e);
+            }
+        }
+        launcher.m_allApps = catalog;
+        launcher.rebuildCategoryBar();
+        launcher.applyFilter();
+        pump(30);
+        QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
+
+        auto *rail = launcher.m_waveRail;
+        auto *scrollArea = launcher.m_gridScroll;
+        QScrollBar *sb = scrollArea ? scrollArea->verticalScrollBar() : nullptr;
+        check(rail != nullptr && rail->isVisible() && sb != nullptr && sb->maximum() > 200,
+              "launcher renders tall scrollable full list for wave scrub testing");
+        check(launcher.findChildren<QToolButton *>(QStringLiteral("appTile")).size() == catalog.size(),
+              "full list renders all 52 apps before scrubbing");
+
+        // 1. Fast-slide along alphabet rail to ~55% (around letter M/N) and release.
+        const QPointF start(rail->width() * 0.5, 18.0);
+        const QPointF target(rail->width() * 0.5, rail->height() * 0.55);
+        rail->beginExternalScrub(start);
+        rail->moveExternalScrub(target);
+        rail->endExternalScrub(target);
+        pump(25);
+
+        const auto tilesAfterRelease = launcher.findChildren<QToolButton *>(QStringLiteral("appTile"));
+        int selectedCount = 0;
+        QToolButton *selectedTile = nullptr;
+        for (auto *tile : tilesAfterRelease) {
+            if (tile->property("scrubSelected").toBool()) {
+                ++selectedCount;
+                selectedTile = tile;
+            }
+        }
+        const int landedScroll = sb->value();
+        check(launcher.isVisible(), "launcher remains open after wave rail release");
+        check(launcher.findChild<QWidget *>(QStringLiteral("letterClearBtn")) == nullptr,
+              "wave rail release does not lock launcher into single-letter filter mode");
+        check(tilesAfterRelease.size() == catalog.size(),
+              "all 52 apps remain rendered in full list after wave rail release");
+        check(selectedCount == 1 && selectedTile != nullptr,
+              "landed app remains highlighted for immediate tap-to-open");
+        check(landedScroll > 100 && landedScroll < sb->maximum(),
+              "fast-sliding to mid-alphabet scrolls full list into middle range");
+
+        // 2. Immediately after stopping/releasing, wheel UP and wheel DOWN both work freely.
+        QWidget *vp = scrollArea->viewport();
+        const QPointF vpCenter(vp->width() * 0.5, vp->height() * 0.5);
+        QWheelEvent wheelUp(vpCenter, vp->mapToGlobal(vpCenter), QPoint(), QPoint(0, 240),
+                            Qt::NoButton, Qt::NoModifier, Qt::NoScrollPhase, false);
+        QApplication::sendEvent(vp, &wheelUp);
+        pump(20);
+        const int afterWheelUp = sb->value();
+        check(afterWheelUp < landedScroll,
+              "after wave scrub release, scrolling UP moves freely above landed letter");
+
+        QWheelEvent wheelDown(vpCenter, vp->mapToGlobal(vpCenter), QPoint(), QPoint(0, -480),
+                              Qt::NoButton, Qt::NoModifier, Qt::NoScrollPhase, false);
+        QApplication::sendEvent(vp, &wheelDown);
+        pump(20);
+        const int afterWheelDown = sb->value();
+        check(afterWheelDown > afterWheelUp,
+              "after wave scrub release, scrolling DOWN moves freely below landed letter");
+        check(!selectedTile->property("scrubSelected").toBool(),
+              "manual scrolling clears stale scrub highlight");
+
+        // 3. Touch-drag vertical scrolling also works smoothly after releasing wave rail.
+        const int beforeDrag = sb->value();
+        const QPointF dragStart(vp->width() * 0.5, vp->height() * 0.70);
+        const QPointF dragEnd(vp->width() * 0.5, vp->height() * 0.30);
+        QMouseEvent press(QEvent::MouseButtonPress, dragStart, vp->mapToGlobal(dragStart),
+                          Qt::LeftButton, Qt::LeftButton, Qt::NoModifier);
+        QMouseEvent drag(QEvent::MouseMove, dragEnd, vp->mapToGlobal(dragEnd),
+                         Qt::NoButton, Qt::LeftButton, Qt::NoModifier);
+        QMouseEvent release(QEvent::MouseButtonRelease, dragEnd, vp->mapToGlobal(dragEnd),
+                            Qt::LeftButton, Qt::NoButton, Qt::NoModifier);
+        QApplication::sendEvent(vp, &press);
+        QApplication::sendEvent(vp, &drag);
+        QApplication::sendEvent(vp, &release);
+        pump(20);
+        check(sb->value() > beforeDrag,
+              "touch-drag vertical scrolling continues to move list cleanly after wave scrub");
+
+        // 4. Quick-tap on a letter jumps within full list and keeps all apps scrollable.
+        const QPointF tapPt(rail->width() * 0.5, rail->height() * 0.80);
+        rail->beginExternalScrub(tapPt);
+        rail->endExternalScrub(tapPt);
+        pump(25);
+        const int afterTap = sb->value();
+        check(launcher.findChildren<QToolButton *>(QStringLiteral("appTile")).size() == catalog.size()
+                  && afterTap > 0,
+              "quick-tapping a letter scrolls within the full list without filtering out other letters");
+
+        // 5. Dragging into cancel zone restores pre-scrub scroll position.
+        const int preCancelScroll = sb->value();
+        rail->beginExternalScrub(QPointF(rail->width() * 0.5, rail->height() * 0.20));
+        rail->moveExternalScrub(QPointF(-360.0, rail->height() * 0.20));
+        rail->endExternalScrub(QPointF(-360.0, rail->height() * 0.20));
+        pump(25);
+        check(qAbs(sb->value() - preCancelScroll) <= 2,
+              "cancelling a wave scrub restores the pre-scrub scroll position");
+
+        launcher.hide();
+        pump(20);
+    }
+};
+
 int main(int argc, char **argv)
 {
     QApplication app(argc, argv);
@@ -399,6 +530,7 @@ int main(int argc, char **argv)
         AppDockModel model;
         verifySharedCatalogContract(model, tempDir.path());
         verifyFourEdgeLauncherAndRail(model);
+        LauncherScrubContractTest::run();
         verifyTailscalePageGeometryContract();
         model.clearDesktopSearchDirsForTest();
     } catch (const std::exception &e) {

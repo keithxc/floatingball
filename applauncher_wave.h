@@ -72,10 +72,17 @@ struct LetterBucket {
     QList<DockAppEntry> apps;
 };
 
+enum class BucketMode {
+    IncludePinnedInBoth,
+    SeparatePinnedSection,
+    AlphaOnly
+};
+
 // Pure A-Z / Chinese Pinyin bucketing, 4-edge proximity & KeyDeck 2-gear wave scrub math (unit-tested).
 RailEdge nearestEdge(const QPoint &anchorGlobal, const QRect &bounds);
 QChar sectionCharFor(const QString &name);
-QList<LetterBucket> buildBuckets(const QList<DockAppEntry> &apps);
+QList<LetterBucket> buildBuckets(const QList<DockAppEntry> &apps,
+                                 BucketMode mode = BucketMode::IncludePinnedInBoth);
 qreal railPadding(qreal span);
 qreal railHeight(qreal span);
 int railBucket(qreal pos, qreal span, int bucketCount);

@@ -6,6 +6,7 @@
 #include <QElapsedTimer>
 #include <QHash>
 #include <QList>
+#include <QPair>
 #include <QPoint>
 #include <QPointer>
 #include <QString>
@@ -57,6 +58,7 @@ private:
     friend class UxSecurityTest;
     friend class AdaptiveUiGuardTest;
     friend class PanelKeyboardTest;
+    friend struct LauncherScrubContractTest;
     void positionNear(const QPoint &anchorGlobal, std::optional<AppLauncherWave::RailEdge> preferredEdge);
     void applyDockEdge(AppLauncherWave::RailEdge dockEdge, AppLauncherWave::RailEdge railSide);
     bool isInDockedBezelZone(const QPointF &windowPos) const;
@@ -66,15 +68,20 @@ private:
     void stepCategory(int delta);
     void applyFilter();
     void rebuildContent();
-    void renderScrubBucket(QChar letter, const QList<DockAppEntry> &bucketApps,
-                           int appIndex, bool locked, bool cancelled);
-    void updateScrubSelectionInPlace(QChar letter, int count, int appIndex, bool locked, bool cancelled);
-    void clearLetterFilter();
+    void setScrubSelectedApp(const QString &appId);
+    void clearScrubSelection(bool clearRailHighlight = true);
+    void updateFooterNormal();
+    void handleManualScroll(int value);
+    void syncWaveRailLetterToScroll(int scrollValue);
     void startOpenSpring();
     void stepOpenSpring();
     void applyOpenSpringOffset();
     QPointF currentOpenSlideOffset() const;
-    void scrollWidgetIntoViewSmooth(QWidget *targetWidget, int yMargin = 28);
+    void scrollToSectionAndApp(QChar letter, const QString &appId,
+                               bool preferSectionTop, bool animate = true);
+    void scrollToValueSmooth(int desired, bool animate = true);
+    void setScrollBarValueProgrammatically(int value);
+    int currentTargetScrollValue() const;
     void stepScrollSpring();
     void stopMotionSprings();
     void activateApp(DockAppEntry entry, bool forceNewWindow = false);
@@ -116,20 +123,25 @@ private:
     QList<DockAppEntry> m_filteredApps;
     QHash<QString, int> m_launchCounts;
 
-    // KeyDeck wave scrubber / selected letter bucket state
-    bool m_scrubbing = false;
+    // Full-list section anchors & KeyDeck wave scrubber selection state
+    QHash<QChar, QPointer<QWidget>> m_sectionHeaders;
+    QList<QPair<QChar, QPointer<QWidget>>> m_sectionOrder;
+    QHash<QString, QPointer<QToolButton>> m_appWidgets;
+    QPointer<QToolButton> m_scrubSelectedWidget;
+    QString m_scrubSelectedAppId;
     QChar m_scrubLetter;
-    QChar m_activeLetterFilter;
-    QList<DockAppEntry> m_activeLetterApps;
-    QString m_activeLetterSelectedId;
-    QPointer<QLabel> m_scrubHeaderMeta;
-    QList<QPointer<QToolButton>> m_scrubRowWidgets;
+    bool m_scrubbing = false;
+    bool m_scrubCancelled = false;
+    bool m_programmaticScroll = false;
+    bool m_rebuildingContent = false;
+    int m_preScrubScrollValue = 0;
+    int m_landedScrollValue = 0;
 
     // Silky damped-spring motion state (edge drawer pop-out & smooth list auto-scroll)
     AppLauncherWave::Spring1D m_openSpring{1.0, 0.0, 1.0, 440.0, 24.5};
     QTimer *m_openSpringTimer = nullptr;
     QElapsedTimer m_openClock;
-    AppLauncherWave::Spring1D m_scrollSpring{0.0, 0.0, 0.0, 340.0, 30.0};
+    AppLauncherWave::Spring1D m_scrollSpring{0.0, 0.0, 0.0, 380.0, 36.0};
     QTimer *m_scrollSpringTimer = nullptr;
     QElapsedTimer m_scrollClock;
 };

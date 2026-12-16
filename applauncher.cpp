@@ -129,7 +129,8 @@ AppLauncherPopover::AppLauncherPopover(AppDockModel *dockModel, QWidget *parent)
     searchWrap->watchEdit(m_searchEdit);
     connect(m_searchEdit, &QLineEdit::textChanged, this, [this](const QString &t) {
         m_clearBtn->setVisible(!t.isEmpty());
-        if (!t.isEmpty()) clearLetterFilter();
+        clearScrubSelection(true);
+        setScrollBarValueProgrammatically(0);
         applyFilter();
     });
     swRow->addWidget(m_searchEdit, 1);
@@ -200,52 +201,99 @@ AppLauncherPopover::AppLauncherPopover(AppDockModel *dockModel, QWidget *parent)
     m_gridScroll->setWidget(listContainer);
     if (auto *ts = TouchScrollController::install(m_gridScroll)) {
         ts->onHorizontalSwipe = [this](int delta) { stepCategory(delta); };
+        ts->onInteractionStart = [this]() {
+            if (m_scrollSpringTimer && m_scrollSpringTimer->isActive()) {
+                m_scrollSpringTimer->stop();
+            }
+        };
     }
 
     m_waveRail = new AppLauncherWave::AlphabetWaveRail(m_listHost);
     m_waveRail->setOverlayHost(m_listHost);
     m_waveRail->onScrubUpdate = [this](QChar letter, const QList<DockAppEntry> &bucketApps,
                                        int appIndex, bool locked, bool cancelled) {
-        if (!m_scrubbing || m_scrubLetter != letter || m_scrubRowWidgets.size() != bucketApps.size()) {
-            renderScrubBucket(letter, bucketApps, appIndex, locked, cancelled);
-        } else {
-            updateScrubSelectionInPlace(letter, bucketApps.size(), appIndex, locked, cancelled);
+        if (!m_scrubbing) {
+            m_scrubbing = true;
+            m_scrubCancelled = false;
+            m_preScrubScrollValue = (m_gridScroll && m_gridScroll->verticalScrollBar())
+                ? m_gridScroll->verticalScrollBar()->value()
+                : 0;
+            if (auto *ts = TouchScrollController::install(m_gridScroll)) {
+                ts->stopMomentum();
+            }
+        }
+        if (cancelled) {
+            m_scrubCancelled = true;
+            setScrubSelectedApp(QString());
+            if (m_waveRail) m_waveRail->setHighlightedLetter(QChar());
+            if (m_footerLbl) m_footerLbl->setText(UiLanguage::text("松手返回全部"));
+            return;
+        }
+        const QString appId = (appIndex >= 0 && appIndex < bucketApps.size())
+            ? bucketApps.at(appIndex).id
+            : QString();
+        const bool wasCancelled = m_scrubCancelled;
+        const bool sectionChanged = wasCancelled || (m_scrubLetter != letter);
+        const bool appChanged = sectionChanged || (m_scrubSelectedAppId != appId);
+        m_scrubCancelled = false;
+        m_scrubLetter = letter;
+        if (appChanged) {
+            setScrubSelectedApp(appId);
+            if (m_waveRail) m_waveRail->setHighlightedLetter(letter);
+            scrollToSectionAndApp(letter, appId, sectionChanged || appIndex == 0);
+        }
+        if (m_footerLbl) {
+            const int count = int(bucketApps.size());
+            const int displayIdx = qBound(1, appIndex + 1, qMax(1, count));
+            m_footerLbl->setText(locked
+                ? UiLanguage::text("已锁定 %1 · %2/%3 · 松手定位")
+                      .arg(QString(letter)).arg(displayIdx).arg(count)
+                : UiLanguage::text("%1 · %2/%3 · 松手定位 · 内拉精挑")
+                      .arg(QString(letter)).arg(displayIdx).arg(count));
         }
     };
     m_waveRail->onScrubSelect = [this](QChar letter, const QList<DockAppEntry> &bucketApps, int appIndex) {
+        const bool sectionChanged = m_scrubCancelled || (m_scrubLetter != letter);
         m_scrubbing = false;
+        m_scrubCancelled = false;
         m_scrubLetter = QChar();
-        m_scrubRowWidgets.clear();
-        m_scrubHeaderMeta = nullptr;
-        m_activeLetterFilter = letter;
-        m_activeLetterApps = bucketApps;
-        m_activeLetterSelectedId = (appIndex >= 0 && appIndex < bucketApps.size())
-            ? bucketApps.at(appIndex).id : QString();
+        const QString appId = (appIndex >= 0 && appIndex < bucketApps.size())
+            ? bucketApps.at(appIndex).id
+            : QString();
+        setScrubSelectedApp(appId);
         if (m_waveRail) m_waveRail->setHighlightedLetter(letter);
-        rebuildContent();
+        scrollToSectionAndApp(letter, appId, sectionChanged || appIndex == 0);
+        m_landedScrollValue = currentTargetScrollValue();
+        if (m_footerLbl) {
+            m_footerLbl->setText(UiLanguage::text("已定位 %1（%2 个）· 点按应用打开 · 划动切换")
+                                     .arg(QString(letter))
+                                     .arg(bucketApps.size()));
+        }
     };
     m_waveRail->onScrubQuickTap = [this](QChar letter, const QList<DockAppEntry> &bucketApps) {
         m_scrubbing = false;
+        m_scrubCancelled = false;
         m_scrubLetter = QChar();
-        m_scrubRowWidgets.clear();
-        m_scrubHeaderMeta = nullptr;
-        if (m_activeLetterFilter == letter) {
-            clearLetterFilter();
-        } else {
-            m_activeLetterFilter = letter;
-            m_activeLetterApps = bucketApps;
-            m_activeLetterSelectedId = bucketApps.isEmpty() ? QString() : bucketApps.first().id;
-            if (m_waveRail) m_waveRail->setHighlightedLetter(letter);
+        const QString appId = bucketApps.isEmpty() ? QString() : bucketApps.first().id;
+        setScrubSelectedApp(appId);
+        if (m_waveRail) m_waveRail->setHighlightedLetter(letter);
+        scrollToSectionAndApp(letter, appId, true);
+        m_landedScrollValue = currentTargetScrollValue();
+        if (m_footerLbl) {
+            m_footerLbl->setText(UiLanguage::text("已定位 %1（%2 个）· 点按应用打开 · 划动切换")
+                                     .arg(QString(letter))
+                                     .arg(bucketApps.size()));
         }
-        rebuildContent();
     };
     m_waveRail->onScrubCancel = [this]() {
+        const bool wasScrubbing = m_scrubbing;
         m_scrubbing = false;
+        m_scrubCancelled = false;
         m_scrubLetter = QChar();
-        m_scrubRowWidgets.clear();
-        m_scrubHeaderMeta = nullptr;
-        clearLetterFilter();
-        rebuildContent();
+        clearScrubSelection(true);
+        if (wasScrubbing) {
+            scrollToValueSmooth(m_preScrubScrollValue);
+        }
     };
 
     m_listLayout->addWidget(m_gridScroll, 1);
@@ -291,8 +339,16 @@ AppLauncherPopover::AppLauncherPopover(AppDockModel *dockModel, QWidget *parent)
     m_scrollSpringTimer->setInterval(8); // ~120Hz smooth scrub auto-scroll spring
     connect(m_scrollSpringTimer, &QTimer::timeout, this, &AppLauncherPopover::stepScrollSpring);
     if (m_gridScroll && m_gridScroll->verticalScrollBar()) {
-        connect(m_gridScroll->verticalScrollBar(), &QScrollBar::sliderPressed, this, [this] {
+        QScrollBar *sb = m_gridScroll->verticalScrollBar();
+        connect(sb, &QScrollBar::sliderPressed, this, [this] {
             if (m_scrollSpringTimer) m_scrollSpringTimer->stop();
+        });
+        connect(sb, &QScrollBar::actionTriggered, this, [this] {
+            if (m_scrollSpringTimer) m_scrollSpringTimer->stop();
+        });
+        connect(sb, &QScrollBar::valueChanged, this, [this](int value) {
+            if (m_programmaticScroll || m_rebuildingContent || m_scrubbing) return;
+            handleManualScroll(value);
         });
     }
     connect(MotionPreferences::instance(), &MotionPreferences::changed, this, [this] {
@@ -302,7 +358,6 @@ AppLauncherPopover::AppLauncherPopover(AppDockModel *dockModel, QWidget *parent)
     FloatingWindow::prepare(this, true);
     PanelKeyboard::install(this, [this] {
         if (!m_searchEdit->text().isEmpty()) m_searchEdit->clear();
-        else if (!m_activeLetterFilter.isNull()) { clearLetterFilter(); rebuildContent(); }
         else hide();
     });
 }
@@ -317,14 +372,14 @@ AppLauncherPopover::~AppLauncherPopover()
 
 void AppLauncherPopover::hideEvent(QHideEvent *event)
 {
-    stopMotionSprings();
     if (m_liveRefreshTimer) m_liveRefreshTimer->stop();
     if (m_waveRail) m_waveRail->cancelActiveScrub();
+    stopMotionSprings();
     m_edgeForwarding = false;
     m_scrubbing = false;
+    m_scrubCancelled = false;
     m_scrubLetter = QChar();
-    m_scrubRowWidgets.clear();
-    m_scrubHeaderMeta = nullptr;
+    clearScrubSelection(true);
     if (m_outsideClickMonitor) {
         PanelBackdrop::removeGlobalPointerDownMonitor(m_outsideClickMonitor);
         m_outsideClickMonitor = nullptr;
@@ -353,7 +408,8 @@ void AppLauncherPopover::reveal(const QPoint &anchorGlobal, bool toggle,
     m_openedTimer.restart();
     m_searchEdit->clear();
     m_activeCategory = QStringLiteral("all");
-    clearLetterFilter();
+    clearScrubSelection(true);
+    setScrollBarValueProgrammatically(0);
     reloadCatalog();
     positionNear(anchorGlobal, preferredEdge);
     show();
@@ -389,14 +445,6 @@ void AppLauncherPopover::changeEvent(QEvent *event)
         }
     }
     QWidget::changeEvent(event);
-}
-
-void AppLauncherPopover::clearLetterFilter()
-{
-    m_activeLetterFilter = QChar();
-    m_activeLetterApps.clear();
-    m_activeLetterSelectedId.clear();
-    if (m_waveRail) m_waveRail->setHighlightedLetter(QChar());
 }
 
 void AppLauncherPopover::rebuildCategoryBar()
@@ -438,11 +486,10 @@ void AppLauncherPopover::rebuildCategoryBar()
         pill->setProperty("active", key == m_activeCategory);
         pill->setCursor(Qt::PointingHandCursor);
         connect(pill, &QToolButton::clicked, this, [this, key] {
-            if (m_activeCategory == key && m_activeLetterFilter.isNull()) return;
+            if (m_activeCategory == key) return;
             m_activeCategory = key;
-            clearLetterFilter();
-            if (m_gridScroll && m_gridScroll->verticalScrollBar())
-                m_gridScroll->verticalScrollBar()->setValue(0);
+            clearScrubSelection(true);
+            setScrollBarValueProgrammatically(0);
             rebuildCategoryBar();
             applyFilter();
         });
@@ -463,9 +510,8 @@ void AppLauncherPopover::stepCategory(int delta)
     if (next == idx) return;
 
     m_activeCategory = m_visibleCategories.at(next);
-    clearLetterFilter();
-    if (m_gridScroll && m_gridScroll->verticalScrollBar())
-        m_gridScroll->verticalScrollBar()->setValue(0);
+    clearScrubSelection(true);
+    setScrollBarValueProgrammatically(0);
     rebuildCategoryBar();
     applyFilter();
 
