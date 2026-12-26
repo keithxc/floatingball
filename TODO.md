@@ -1,6 +1,6 @@
 # FloatingBall Roadmap
 
-Updated 2026-12-12. [Version history](CHANGELOG.md)
+Updated 2026-12-26. [Version history](CHANGELOG.md)
 
 ## Published v0.3.0 baseline
 
@@ -28,6 +28,7 @@ Updated 2026-12-12. [Version history](CHANGELOG.md)
 - [x] Verify the staged Linux desktop entry, eight icons and GPLv3 license against the extracted tarball. All 117 ELF objects resolved their dependencies. The extracted app started and acknowledged a second instance on a filesystem with host glibc 2.44 and no Nix store. Its conventional Linux entry point requires glibc 2.43 or newer.
 - [x] Run the full Linux suite with ASan, UBSan and leak detection on wmn, including scroll-area teardown, malformed IPC frames, capture arguments and extreme layout sizes. All 153 C++ compilation entries were instrumented. All 28 CTests passed with zero sanitizer reports.
 - [x] Add a manual candidate workflow that runs native CTest on each platform and records archive checksums and build provenance. [Release workflow](.github/workflows/release.yml)
+- [x] Build standalone zero-ADB Android companion (`android/`, v0.2.0): `38dp` Obsidian Status Orb (`TYPE_ACCESSIBILITY_OVERLAY` + Edge Capsule), 3-ring fooView-dense radial app switcher (6 hubs + up to 20 recent apps + spotless native screenshot), PC-aligned Bento Control Center with vertical liquid-glass Brightness/Volume sliders and status-bar coverage, and high-density dual-rail OLED Launcher. Verified with 106/106 JVM unit tests, APK v3 manifest audit, and live S24 Ultra acceptance. [Android guide](android/README.md)
 - [ ] Check non-activation, shortcut delivery, endpoint changes and custom recording commands on a physical Windows 11 system.
 - [ ] Exercise mixed-DPI drag handoff, edge docking and unplug/reconnect with physical touchscreens on macOS, KDE Wayland and Windows.
 - [ ] Sign, notarize and publish the macOS candidate for distribution.

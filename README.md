@@ -1,12 +1,12 @@
 # FloatingBall
 
-Touch-first desktop floating orb, **2026 Liquid Glass Control Center**, **adaptive App Launcher**, **Touch Clipboard**, and **Window Rescue Deck** for **macOS**, **Linux KDE Plasma Wayland**, and a **Windows backend foundation**.
+Touch-first desktop floating orb, **2026 Liquid Glass Control Center**, **adaptive App Launcher**, **Touch Clipboard**, and **Window Rescue Deck** for **macOS**, **Linux KDE Plasma Wayland**, a **Windows backend foundation**, and a standalone **Android companion (`android/`)**.
 
 Combines **Xiaomi Mi 5 (MIUI Quick Ball)** single-stroke radial ergonomics with a **Duo Status Orb + 2-Ring Branching Hub**, native OS screenshot/screen-recording bridges (**KDE Spectacle** on Linux, **macshot** / **Screenshot.app** on macOS), and floating surfaces designed to leave your active application focused. Settings and other text-entry surfaces can request keyboard interaction.
 
 This branch contains the **v0.4.0 candidate**. The published macOS release is [v0.3.0](https://github.com/keithxc/floatingball/releases/tag/v0.3.0).
 
-See [CHANGELOG.md](CHANGELOG.md) for version scope, [TODO.md](TODO.md) for remaining acceptance work, [the adaptive layout guide](docs/ADAPTIVE_UI_FRAMEWORK.md) for audit details, and [FOOVIEW_STUDY.md](FOOVIEW_STUDY.md) for the reference gesture study.
+See [CHANGELOG.md](CHANGELOG.md) for version scope, [TODO.md](TODO.md) for remaining acceptance work, [android/README.md](android/README.md) for the standalone Android orb & OLED launcher, [the adaptive layout guide](docs/ADAPTIVE_UI_FRAMEWORK.md) for audit details, and [FOOVIEW_STUDY.md](FOOVIEW_STUDY.md) for the reference gesture study.
 
 ---
 
@@ -101,6 +101,7 @@ defaults write com.sw33tlie.macshot.macshot urlSchemeEnabled -bool true
 - **Linux (NixOS / KDE Plasma Wayland)**: `LayerShellQt` (`LayerOverlay`, `KeyboardInteractivityNone` so FloatingBall stays visible above recording/modal UIs without stealing keyboard focus), `/proc` CPU/Memory telemetry, `org.kde.kglobalaccel` DBus shortcuts, KWin 6 virtual desktop & live open-window bridge, `StatusNotifierWatcher` integration, NetworkManager / BlueZ / UPower / MPRIS DBus controls, `wpctl` audio, and `wtype` key injection.
   For local KWin diagnostics, start FloatingBall with `FLOATINGBALL_KWIN_DIAGNOSTICS=1` to expose window titles through its session-bus `liveWindowSummary` method.
 - **Windows (v0.4.0 candidate foundation)**: topmost Qt surfaces gain `WS_EX_NOACTIVATE` plus mouse/pointer non-activation handling, reapplied after HWND recreation. `SendInput` supplies navigation, window, tab, clipboard and input-method chords; held keys and changing foreground targets are rejected, and partial injection attempts release only injected keys still held. Default multimedia render endpoint volume/mute uses Core Audio. The clean LLVM-MinGW Release build passed an import check for all 35 AMD64 PE files in the bundle. Runtime acceptance on a physical Windows 11 system is pending.
+- **Android (`android/`, v0.2.0 standalone)**: pure-SDK Java 11 APK (`com.keithxc.floatingball`, `minSdk 31`, `targetSdk 35`, zero ADB daemon or Root). Ports the Obsidian 24H Status Orb (`38dp` + `18×48dp` Edge Capsule over `TYPE_ACCESSIBILITY_OVERLAY`), a 3-ring fooView-dense Radial Fan (6 core hubs + up to 20 live recent apps with orb-hidden native screenshots), the PC-aligned Liquid Glass Bento Control Center (vertical `CapsuleSliderView` Brightness/Volume bars, 5 jewel-orb hardware rows, media controls, full-screen edge-to-edge scrim over status/navigation bars), and a high-density OLED Launcher with dual-edge `Spring1D` A–Z wave rails, Pinyin/Xiaohe Shuangpin search, and real `UsageStats` frequency heatmap. See [android/README.md](android/README.md).
 
 ---
 
@@ -158,6 +159,16 @@ nix build . --out-link /path/to/dist/floatingball
 ```
 
 `checkPhase` is configured to run CTest offscreen, including the adaptive, capture, security, IPC and mixed-DPI tests enabled for that platform, alongside the touch/telemetry workflows and Darwin parity checks.
+
+### Android (Standalone APK, API 31–35)
+
+Requires JDK 11+ and Android SDK `build-tools` / `platforms` (no Gradle). See [android/README.md](android/README.md) for full details and permission inventory.
+
+```sh
+cd android
+./scripts/test-jvm.sh
+./scripts/build-and-run.sh --deploy --set-home
+```
 
 ### CLI Options
 

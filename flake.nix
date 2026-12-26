@@ -17,7 +17,8 @@
             src = pkgs.lib.cleanSourceWith {
               src = ./.;
               filter = path: type: pkgs.lib.cleanSourceFilter path type
-                && builtins.baseNameOf path != "build";
+                && builtins.baseNameOf path != "build"
+                && builtins.baseNameOf path != "android";
             };
             nativeBuildInputs = [ pkgs.cmake pkgs.pkg-config pkgs.python3 pkgs.qt6.wrapQtAppsHook ];
             buildInputs = [
