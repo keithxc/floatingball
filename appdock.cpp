@@ -290,12 +290,13 @@ void AppDockModel::notifyAppAttention(const QString &appName, const QString &des
         if (s.endsWith(QLatin1String(".desktop"))) s.chop(8);
         return s;
     };
-    const QString k1 = cleanKey(desktopEntry);
+    const QString canonDe = SystemStatusMonitor::canonicalNotificationDesktopEntry(desktopEntry, appName);
+    const QString k1 = cleanKey(canonDe);
     const QString k2 = cleanKey(appName);
 
     NotificationItem probe;
     probe.appName = appName;
-    probe.desktopEntry = desktopEntry;
+    probe.desktopEntry = canonDe;
 
     bool matchedAny = false;
     auto tryMatchList = [&](QList<DockAppEntry> &list) {

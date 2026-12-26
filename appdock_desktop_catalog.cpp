@@ -11,6 +11,7 @@
 #include <QFileInfo>
 #include <QHash>
 #include <QLocale>
+#include <QProcess>
 #include <QSet>
 #include <QStandardPaths>
 #include <QDirIterator>
@@ -26,15 +27,63 @@ using AppDockIcons::clearLinuxIconCache;
 using AppDockIcons::ensureLinuxIconThemeConfigured;
 using AppDockInternal::normalizeTarget;
 
-static QString stripExecFieldCodes(QString exec)
+static QString stripInlineExecFieldCodes(const QString &token, const QString &displayName)
 {
-    static const QStringList codes{
-        QStringLiteral("%f"), QStringLiteral("%F"),
-        QStringLiteral("%u"), QStringLiteral("%U"),
-        QStringLiteral("%i"), QStringLiteral("%c"), QStringLiteral("%k")
-    };
-    for (const QString &code : codes) exec.remove(code);
-    return exec.simplified();
+    QString out;
+    out.reserve(token.size());
+    for (int i = 0; i < token.size(); ++i) {
+        if (token.at(i) == QLatin1Char('%') && i + 1 < token.size()) {
+            const QChar code = token.at(++i);
+            if (code == QLatin1Char('%')) {
+                out.append(QLatin1Char('%'));
+            } else if (code == QLatin1Char('c')) {
+                out.append(displayName);
+            } else if (code == QLatin1Char('f') || code == QLatin1Char('F') ||
+                       code == QLatin1Char('u') || code == QLatin1Char('U') ||
+                       code == QLatin1Char('i') || code == QLatin1Char('k') ||
+                       code == QLatin1Char('d') || code == QLatin1Char('D') ||
+                       code == QLatin1Char('n') || code == QLatin1Char('N') ||
+                       code == QLatin1Char('v') || code == QLatin1Char('m')) {
+                // Omit file/URL/icon/desktop-file field codes when launching without arguments.
+            } else {
+                out.append(QLatin1Char('%'));
+                out.append(code);
+            }
+        } else {
+            out.append(token.at(i));
+        }
+    }
+    return out;
+}
+
+static QStringList expandExecArgs(const QString &exec, const QString &displayName)
+{
+    const QStringList raw = QProcess::splitCommand(exec);
+    QStringList args;
+    args.reserve(raw.size());
+    for (const QString &tok : raw) {
+        if (tok == QLatin1String("%f") || tok == QLatin1String("%F") ||
+            tok == QLatin1String("%u") || tok == QLatin1String("%U") ||
+            tok == QLatin1String("%i") || tok == QLatin1String("%k") ||
+            tok == QLatin1String("%d") || tok == QLatin1String("%D") ||
+            tok == QLatin1String("%n") || tok == QLatin1String("%N") ||
+            tok == QLatin1String("%v") || tok == QLatin1String("%m")) {
+            continue;
+        }
+        if (tok == QLatin1String("%c")) {
+            if (!displayName.isEmpty()) {
+                args.append(displayName);
+            } else if (!args.isEmpty() &&
+                       (args.last() == QLatin1String("-qwindowtitle") ||
+                        args.last() == QLatin1String("-caption"))) {
+                args.removeLast();
+            }
+            continue;
+        }
+        const QString expanded = stripInlineExecFieldCodes(tok, displayName);
+        if (!expanded.isEmpty()) args.append(expanded);
+    }
+    return args;
 }
 
 // Desktop Entry Specification: the message locale is lang_COUNTRY.ENCODING@modifier.
@@ -184,7 +233,9 @@ bool parseDesktopFile(const QString &path, DesktopFileInfo *out, bool *explicitl
     kwParts.removeDuplicates();
     out->keywords = kwParts.join(QLatin1Char(' '));
     out->categories = categoriesRaw.split(QLatin1Char(';'), Qt::SkipEmptyParts);
-    out->execCmd = stripExecFieldCodes(exec);
+    out->execArgs = expandExecArgs(exec, displayName);
+    if (out->execArgs.isEmpty()) return false;
+    out->execCmd = out->execArgs.join(QLatin1Char(' '));
     out->workingDir = workingDir;
     out->iconName = icon;
     out->wmClass = wmClass;
@@ -420,7 +471,9 @@ const DesktopFileInfo *matchDesktopFile(const QString &desktopFileName,
         const QString idTail = idLower.contains(QLatin1Char('.'))
                                    ? idLower.section(QLatin1Char('.'), -1)
                                    : idLower;
-        QString execFirst = info.execCmd.trimmed().section(QLatin1Char(' '), 0, 0);
+        QString execFirst = !info.execArgs.isEmpty()
+                                ? info.execArgs.first()
+                                : info.execCmd.trimmed().section(QLatin1Char(' '), 0, 0);
         execFirst.remove(QLatin1Char('"')).remove(QLatin1Char('\''));
         const QString execBase = QFileInfo(execFirst).fileName().toLower();
 

@@ -12,6 +12,7 @@ struct DesktopFileInfo {
     QString keywords;
     QStringList categories;
     QString execCmd;
+    QStringList execArgs;
     QString workingDir;
     QString iconName;
     QString wmClass;

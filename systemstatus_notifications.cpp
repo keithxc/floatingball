@@ -223,27 +223,126 @@ QIcon lookupDesktopIconByIdOrName(const QString &desktopEntry, const QString &ap
 #endif
     return {};
 }
+QString normalizeDesktopIdentity(QString id)
+{
+    id = id.trimmed().toLower();
+    if (id.endsWith(QLatin1String(".desktop"))) id.chop(8);
+    return id;
+}
+
+QString stripAkonadiInstanceSuffix(QString id)
+{
+    static const QRegularExpression kTrailingInstanceRe(QStringLiteral("_[0-9]+$"));
+    if (id.contains(QLatin1String("akonadi_"))) {
+        id.remove(kTrailingInstanceRe);
+    }
+    return id;
+}
+
+bool isKMailNewMailNotifierId(const QString &rawId)
+{
+    QString id = stripAkonadiInstanceSuffix(normalizeDesktopIdentity(rawId));
+    if (id.startsWith(QLatin1String("org.kde."))) id = id.mid(8);
+    return id == QLatin1String("akonadi_newmailnotifier_agent") ||
+           id == QLatin1String("pim.newmailnotifier");
+}
+
+bool isKMailCompanionId(const QString &rawId)
+{
+    QString id = stripAkonadiInstanceSuffix(normalizeDesktopIdentity(rawId));
+    if (id.isEmpty()) return false;
+    if (id.startsWith(QLatin1String("org.kde."))) id = id.mid(8);
+    static const QSet<QString> kKMailAliases{
+        QStringLiteral("kmail"),
+        QStringLiteral("kmail2"),
+        QStringLiteral("kmail_view"),
+        QStringLiteral("pim.newmailnotifier"),
+        QStringLiteral("akonadi_newmailnotifier_agent"),
+        QStringLiteral("akonadi_archivemail_agent"),
+        QStringLiteral("akonadi_followupreminder_agent"),
+        QStringLiteral("akonadi_sendlater_agent"),
+        QStringLiteral("akonadi_mailmerge_agent"),
+        QStringLiteral("akonadi_maildispatcher_agent"),
+        QStringLiteral("akonadi_mailfilter_agent"),
+        QStringLiteral("akonadi_imap_resource"),
+        QStringLiteral("akonadi_pop3_resource")
+    };
+    return kKMailAliases.contains(id);
+}
+
+bool isKMailNotifierAliasName(const QString &rawName)
+{
+    const QString lower = rawName.trimmed().toLower();
+    if (lower.isEmpty()) return true;
+    if (lower.startsWith(QLatin1String("akonadi_")) ||
+        lower.startsWith(QLatin1String("org.kde.akonadi"))) {
+        return true;
+    }
+    return lower == QLatin1String("new email notify") ||
+           lower == QLatin1String("new email notifier") ||
+           lower == QStringLiteral("新邮件提醒") ||
+           lower == QStringLiteral("新郵件通知") ||
+           lower == QLatin1String("kde mail");
+}
+
+void canonicalizeNotificationItem(NotificationItem *item, const QString &kdeAppName = QString())
+{
+    if (!item) return;
+    const QString origDe = item->desktopEntry.trimmed();
+    const QString canonDe = SystemStatusMonitor::canonicalNotificationDesktopEntry(
+        origDe, item->appName, item->appIconName, kdeAppName);
+    if (canonDe != QLatin1String("org.kde.kmail2")) return;
+
+    const bool fromNewMailNotifier = isKMailNewMailNotifierId(origDe) ||
+                                     isKMailNewMailNotifierId(kdeAppName) ||
+                                     isKMailNotifierAliasName(item->appName);
+    item->desktopEntry = canonDe;
+    if (fromNewMailNotifier) {
+        item->appName = QStringLiteral("KMail");
+    }
+    if (item->appIconName.trimmed().isEmpty() ||
+        item->appIconName.trimmed().compare(QLatin1String("akonadi"), Qt::CaseInsensitive) == 0) {
+        item->appIconName = QStringLiteral("kmail");
+    }
+}
 } // namespace
+
+QString SystemStatusMonitor::canonicalNotificationDesktopEntry(const QString &desktopEntry,
+                                                               const QString &appName,
+                                                               const QString &appIconName,
+                                                               const QString &kdeAppName)
+{
+    const QString cleanDe = desktopEntry.trimmed();
+    if (isKMailCompanionId(cleanDe)) return QStringLiteral("org.kde.kmail2");
+    if (cleanDe.isEmpty()) {
+        if (isKMailCompanionId(kdeAppName) || isKMailCompanionId(appName)) {
+            return QStringLiteral("org.kde.kmail2");
+        }
+        if (appIconName.trimmed().compare(QLatin1String("kmail"), Qt::CaseInsensitive) == 0) {
+            return QStringLiteral("org.kde.kmail2");
+        }
+    }
+    return cleanDe;
+}
 
 bool SystemStatusMonitor::notificationMatchesApp(const NotificationItem &item,
                                                  const QString &appKey,
                                                  const QString &appName,
                                                  const QString &desktopEntry)
 {
-    auto identity = [](QString id) {
-        id = id.trimmed().toLower();
-        if (id.endsWith(QLatin1String(".desktop"))) id.chop(8);
-        return id;
-    };
-    if (!item.desktopEntry.trimmed().isEmpty() && !desktopEntry.trimmed().isEmpty())
-        return identity(item.desktopEntry) == identity(desktopEntry);
-    QStringList itemTokens = extractAppMatchTokens(item.desktopEntry);
+    const QString itemDe = normalizeDesktopIdentity(
+        canonicalNotificationDesktopEntry(item.desktopEntry, item.appName, item.appIconName));
+    const QString targetDe = normalizeDesktopIdentity(
+        canonicalNotificationDesktopEntry(desktopEntry, appName));
+    if (!itemDe.isEmpty() && !targetDe.isEmpty())
+        return itemDe == targetDe;
+    QStringList itemTokens = extractAppMatchTokens(itemDe);
     itemTokens.append(extractAppMatchTokens(item.appName));
     itemTokens.append(extractAppMatchTokens(item.appIconName));
     if (itemTokens.isEmpty()) return false;
 
     QStringList targetTokens = extractAppMatchTokens(appKey);
-    targetTokens.append(extractAppMatchTokens(desktopEntry));
+    targetTokens.append(extractAppMatchTokens(targetDe));
     targetTokens.append(extractAppMatchTokens(appName));
     if (targetTokens.isEmpty()) return false;
 
@@ -310,6 +409,7 @@ bool notificationFromFields(const NotificationParser::Fields &fields, Notificati
     item.body = cleanBody;
     item.timestamp = QDateTime::currentDateTime();
     item.unread = true;
+    canonicalizeNotificationItem(&item, fields.kdeAppName);
     *out = item;
     return true;
 }
@@ -374,6 +474,7 @@ void SystemStatusMonitor::syncNotificationSnapshot()
 
 void SystemStatusMonitor::pushNotification(NotificationItem item)
 {
+    canonicalizeNotificationItem(&item);
     if (!item.timestamp.isValid()) item.timestamp = QDateTime::currentDateTime();
     if (item.icon.isNull()) {
         QIcon resolved;

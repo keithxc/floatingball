@@ -177,6 +177,85 @@ void runNotificationSuite(QApplication &app, FloatingBall &ball, char **argv)
                   ball.attentionAnglesRad().isEmpty(),
               "activating notifying open window clears unread notification and leaves zero ghost red dot");
 
+        // 11b-2. Real KDE Akonadi new-mail agent + org.kde.kmail notifications merge onto open KMail window!
+        NotificationItem akonadiMail1;
+        akonadiMail1.appName = QStringLiteral("New email notify");
+        akonadiMail1.desktopEntry = QStringLiteral("org.kde.akonadi_newmailnotifier_agent");
+        akonadiMail1.appIconName = QStringLiteral("kmail");
+        akonadiMail1.summary = QStringLiteral("One new email in INBOX");
+        akonadiMail1.body = QStringLiteral("会议改期通知");
+        ball.statusMonitor()->pushNotification(akonadiMail1);
+
+        NotificationItem akonadiMail2;
+        akonadiMail2.appName = QStringLiteral("新邮件提醒");
+        akonadiMail2.desktopEntry = QStringLiteral("org.kde.akonadi_newmailnotifier_agent");
+        akonadiMail2.appIconName = QStringLiteral("kmail");
+        akonadiMail2.summary = QStringLiteral("发件人: GitHub");
+        akonadiMail2.body = QStringLiteral("PR 已合并");
+        ball.statusMonitor()->pushNotification(akonadiMail2);
+
+        NotificationItem kmailLegacyDe;
+        kmailLegacyDe.appName = QStringLiteral("KMail");
+        kmailLegacyDe.desktopEntry = QStringLiteral("org.kde.kmail");
+        kmailLegacyDe.appIconName = QStringLiteral("kmail");
+        kmailLegacyDe.summary = QStringLiteral("Akonadi 同步完成");
+        ball.statusMonitor()->pushNotification(kmailLegacyDe);
+        app.processEvents();
+
+        ball.fanOverlay()->openTapFan();
+        ball.fanOverlay()->syncProgress(1.0);
+        app.processEvents();
+
+        int mergedKmailIdx = -1;
+        int separateNotifSlots = 0;
+        for (int i = 0; i < ball.fanOverlay()->slotsData().size(); ++i) {
+            const auto &s = ball.fanOverlay()->slotsData()[i];
+            if (s.kind == RadialSlotItem::AppSlot && s.app.id == QLatin1String("org.kde.kmail2")) {
+                mergedKmailIdx = i;
+            } else if (s.kind == RadialSlotItem::NotificationSlot) {
+                ++separateNotifSlots;
+            }
+        }
+        check(mergedKmailIdx >= 0 && separateNotifSlots == 0 &&
+                  ball.fanOverlay()->slotsData()[mergedKmailIdx].app.demandsAttention &&
+                  ball.fanOverlay()->slotsData()[mergedKmailIdx].unreadCount == 3,
+              "akonadi_newmailnotifier_agent and org.kde.kmail notifications merge onto open KMail orb without duplicate NotificationSlot");
+
+        ball.executeSlotItem(ball.fanOverlay()->slotsData()[mergedKmailIdx]);
+        ball.closeFan(true);
+        app.processEvents();
+        check(ball.statusMonitor()->snapshot().unreadNotifications == 0 &&
+                  ball.attentionAnglesRad().isEmpty(),
+              "clicking merged KMail orb clears all Akonadi/KMail unread notifications");
+
+        // When KMail is closed, Akonadi new-mail & org.kde.kmail group into a single KMail NotificationSlot!
+        ball.dockModel()->setOpenWindowsForTest({});
+        ball.statusMonitor()->pushNotification(akonadiMail1);
+        ball.statusMonitor()->pushNotification(akonadiMail2);
+        ball.statusMonitor()->pushNotification(kmailLegacyDe);
+        app.processEvents();
+
+        ball.fanOverlay()->openTapFan();
+        ball.fanOverlay()->syncProgress(1.0);
+        app.processEvents();
+
+        int groupedKmailNotifSlots = 0;
+        RadialSlotItem groupedKmailSlot;
+        for (const auto &s : ball.fanOverlay()->slotsData()) {
+            if (s.kind == RadialSlotItem::NotificationSlot) {
+                ++groupedKmailNotifSlots;
+                groupedKmailSlot = s;
+            }
+        }
+        check(groupedKmailNotifSlots == 1 &&
+                  groupedKmailSlot.unreadCount == 3 &&
+                  groupedKmailSlot.label == QStringLiteral("KMail") &&
+                  groupedKmailSlot.notificationItem.desktopEntry == QLatin1String("org.kde.kmail2"),
+              "when KMail is closed, Akonadi mail notifications group into one KMail NotificationSlot targeting org.kde.kmail2");
+        ball.closeFan(true);
+        ball.statusMonitor()->clearAllNotifications();
+        ball.clearNotificationDot();
+
         // 11c. Background / tray app notification (no open window) -> surfaces NotificationSlot orb + Notification Center!
         ball.dockModel()->setOpenWindowsForTest({});
         NotificationItem tg1;

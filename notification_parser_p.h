@@ -4,7 +4,7 @@
 namespace NotificationParser {
 constexpr int MaxMessageBytes = 1024 * 1024;
 struct Fields {
-    QString appName, appIcon, summary, body, desktopEntry, imagePath;
+    QString appName, appIcon, summary, body, desktopEntry, imagePath, kdeAppName;
     quint32 replacesId = 0;
     int urgency = 1;
     bool transient = false;

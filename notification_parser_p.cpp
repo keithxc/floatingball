@@ -102,6 +102,7 @@ bool decode(const QByteArray &message, Fields *out)
         const int type = dbus_message_iter_get_arg_type(&value);
         if (type == DBUS_TYPE_STRING) {
             if (key == QLatin1String("desktop-entry")) f.desktopEntry = string(&value);
+            else if (key == QLatin1String("x-kde-appname")) f.kdeAppName = string(&value);
             else if (key == QLatin1String("image-path") || key == QLatin1String("image_path")) f.imagePath = string(&value);
             else if (key == QLatin1String("synchronous") || key == QLatin1String("x-canonical-private-synchronous"))
                 f.transient = !string(&value).isEmpty();
@@ -169,6 +170,7 @@ bool decodeText(const QString &text, Fields *out)
         used = m.capturedEnd();
         const QString key = m.captured(1);
         if (key == QLatin1String("desktop-entry") && m.captured(2).startsWith(QLatin1String("string "))) f.desktopEntry = m.captured(3);
+        if (key == QLatin1String("x-kde-appname") && m.captured(2).startsWith(QLatin1String("string "))) f.kdeAppName = m.captured(3);
         if (key == QLatin1String("transient") && m.captured(4) == QLatin1String("true")) f.transient = true;
         if ((key == QLatin1String("synchronous") || key == QLatin1String("x-canonical-private-synchronous")) && !m.captured(3).isEmpty()) f.transient = true;
         if (key == QLatin1String("urgency") && !m.captured(5).isEmpty()) f.urgency = m.captured(5).toInt();

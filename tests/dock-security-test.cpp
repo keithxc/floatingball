@@ -100,6 +100,61 @@ int main(int argc, char **argv)
     AppDockDesktop::setSearchDirsForTest({fixtures.path()});
     check(AppDockDesktop::cachedLinuxDesktopCatalog(true).size() == 1, "bounded catalog admits ordinary entry");
     AppDockDesktop::clearSearchDirsForTest();
+
+    // Verify %c exec field code expansion and Akonadi/KMail notification target resolution.
+    QTemporaryDir kmailFixtures(root + QStringLiteral("/dock-kmail-XXXXXX"));
+    check(kmailFixtures.isValid(), "kmail fixture directory created");
+    if (kmailFixtures.isValid()) {
+        auto writeEntry = [&](const QString &fileName, const QByteArray &data) {
+            QFile file(kmailFixtures.path() + QLatin1Char('/') + fileName);
+            return file.open(QIODevice::WriteOnly | QIODevice::Truncate) && file.write(data) == data.size();
+        };
+        const QByteArray kmailDesktop(
+            "[Desktop Entry]\nType=Application\nName=KMail\nName[zh_TW]=郵件管理 KMail\n"
+            "Exec=kmail -qwindowtitle %c %u\nIcon=kmail\n");
+        const QByteArray consoleDesktop(
+            "[Desktop Entry]\nType=Application\nName=Akonadi Console\nExec=akonadiconsole\nIcon=akonadiconsole\n");
+        const QByteArray wizardDesktop(
+            "[Desktop Entry]\nType=Application\nName=KMail Import Wizard\nExec=akonadiimportwizard\nIcon=kontact-import-wizard\n");
+        check(writeEntry(QStringLiteral("org.kde.akonadiconsole.desktop"), consoleDesktop) &&
+                  writeEntry(QStringLiteral("org.kde.akonadiimportwizard.desktop"), wizardDesktop) &&
+                  writeEntry(QStringLiteral("org.kde.kmail2.desktop"), kmailDesktop),
+              "kmail and akonadi companion fixtures written");
+
+        const QByteArray savedLcAll = qgetenv("LC_ALL");
+        qputenv("LC_ALL", "en_US.UTF-8");
+        AppDockDesktop::DesktopFileInfo kmailInfo;
+        check(AppDockDesktop::parseDesktopFile(kmailFixtures.path() + QStringLiteral("/org.kde.kmail2.desktop"), &kmailInfo) &&
+                  kmailInfo.execArgs == QStringList({QStringLiteral("kmail"), QStringLiteral("-qwindowtitle"), QStringLiteral("KMail")}),
+              "desktop Exec expands %c instead of leaving a dangling -qwindowtitle flag");
+        qputenv("LC_ALL", "zh_TW.UTF-8");
+        check(AppDockDesktop::parseDesktopFile(kmailFixtures.path() + QStringLiteral("/org.kde.kmail2.desktop"), &kmailInfo) &&
+                  kmailInfo.execArgs == QStringList({QStringLiteral("kmail"), QStringLiteral("-qwindowtitle"), QStringLiteral("郵件管理 KMail")}),
+              "desktop Exec preserves localized %c argument boundaries");
+        if (savedLcAll.isNull()) qunsetenv("LC_ALL");
+        else qputenv("LC_ALL", savedLcAll);
+
+        AppDockDesktop::setSearchDirsForTest({kmailFixtures.path()});
+        AppDockModel dock;
+        check(dock.resolveDesktopIdForHint(QStringLiteral("New email notify"),
+                                           QStringLiteral("org.kde.akonadi_newmailnotifier_agent")) ==
+                  QLatin1String("org.kde.kmail2"),
+              "akonadi_newmailnotifier_agent notification resolves to org.kde.kmail2 instead of Akonadi Console");
+        check(dock.resolveDesktopIdForHint(QStringLiteral("KMail"), QStringLiteral("org.kde.kmail")) ==
+                  QLatin1String("org.kde.kmail2"),
+              "org.kde.kmail notification resolves to org.kde.kmail2");
+        check(dock.resolveDesktopIdForHint(QStringLiteral("Personal Contacts"),
+                                           QStringLiteral("org.kde.akonadi_contacts_resource")).isEmpty(),
+              "non-KMail Akonadi agent does not fall through to Akonadi Console");
+
+        check(QFile::remove(kmailFixtures.path() + QStringLiteral("/org.kde.kmail2.desktop")),
+              "remove org.kde.kmail2 fixture to test missing-app safety");
+        AppDockDesktop::refreshLinuxDesktopCatalog(true);
+        check(dock.resolveDesktopIdForHint(QStringLiteral("New email notify"),
+                                           QStringLiteral("org.kde.akonadi_newmailnotifier_agent")).isEmpty(),
+              "missing org.kde.kmail2 does not falsely launch KMail Import Wizard or Akonadi Console");
+        AppDockDesktop::clearSearchDirsForTest();
+    }
 #endif
 
 #ifdef Q_OS_MACOS

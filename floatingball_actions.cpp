@@ -119,16 +119,18 @@ QString FloatingBall::actionLabel(const QString &id) const
 void FloatingBall::openNotificationTarget(const NotificationItem &item)
 {
     const QPoint anchor = anchorCenterGlobal().toPoint();
+    const QString effectiveDe = SystemStatusMonitor::canonicalNotificationDesktopEntry(
+        item.desktopEntry, item.appName, item.appIconName);
     auto *mon = statusMonitor();
     if (mon) {
         mon->markNotificationRead(item.seqId);
-        mon->markNotificationsReadForApp(item.desktopEntry, item.appName, item.desktopEntry);
+        mon->markNotificationsReadForApp(effectiveDe, item.appName, effectiveDe);
     }
     refreshAttentionBearings();
 
     // 1. Prefer activating an open window or installed app matching the notification
     DesktopActions::Outcome out;
-    if (dockModel()->activateOrLaunchByHint(item.appName, item.desktopEntry, &out)) {
+    if (dockModel()->activateOrLaunchByHint(item.appName, effectiveDe, &out)) {
         if (!out.message.isEmpty()) DesktopActions::showToast(out.message, anchor);
         return;
     }

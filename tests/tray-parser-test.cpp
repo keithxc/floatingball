@@ -20,13 +20,18 @@ void check(bool ok, const char *description)
     if (!ok) { QTextStream(stderr) << "FAIL: " << description << '\n'; ++failures; }
 }
 #ifdef Q_OS_LINUX
-QByteArray notification(bool transient, const char *summary = "synchronous")
+QByteArray notification(bool transient,
+                        const char *summary = "synchronous",
+                        const char *app = "Example",
+                        const char *icon = "example",
+                        const char *desktop = "org.example.Reader",
+                        const char *kdeAppName = nullptr)
 {
     DBusMessage *msg = dbus_message_new_method_call("org.freedesktop.Notifications",
         "/org/freedesktop/Notifications", "org.freedesktop.Notifications", "Notify");
     DBusMessageIter root, actions, hints, entry, value;
     dbus_message_iter_init_append(msg, &root);
-    const char *app = "Example", *icon = "example", *body = "First line\n   indented continuation with a \"quote\"";
+    const char *body = "First line\n   indented continuation with a \"quote\"";
     dbus_uint32_t id = 42;
     dbus_message_iter_append_basic(&root, DBUS_TYPE_STRING, &app);
     dbus_message_iter_append_basic(&root, DBUS_TYPE_UINT32, &id);
@@ -40,13 +45,25 @@ QByteArray notification(bool transient, const char *summary = "synchronous")
     dbus_message_iter_append_basic(&actions, DBUS_TYPE_STRING, &action);
     dbus_message_iter_close_container(&root, &actions);
     dbus_message_iter_open_container(&root, DBUS_TYPE_ARRAY, "{sv}", &hints);
-    dbus_message_iter_open_container(&hints, DBUS_TYPE_DICT_ENTRY, nullptr, &entry);
-    const char *key = "desktop-entry", *desktop = "org.example.Reader";
-    dbus_message_iter_append_basic(&entry, DBUS_TYPE_STRING, &key);
-    dbus_message_iter_open_container(&entry, DBUS_TYPE_VARIANT, "s", &value);
-    dbus_message_iter_append_basic(&value, DBUS_TYPE_STRING, &desktop);
-    dbus_message_iter_close_container(&entry, &value);
-    dbus_message_iter_close_container(&hints, &entry);
+    const char *key = nullptr;
+    if (desktop) {
+        dbus_message_iter_open_container(&hints, DBUS_TYPE_DICT_ENTRY, nullptr, &entry);
+        key = "desktop-entry";
+        dbus_message_iter_append_basic(&entry, DBUS_TYPE_STRING, &key);
+        dbus_message_iter_open_container(&entry, DBUS_TYPE_VARIANT, "s", &value);
+        dbus_message_iter_append_basic(&value, DBUS_TYPE_STRING, &desktop);
+        dbus_message_iter_close_container(&entry, &value);
+        dbus_message_iter_close_container(&hints, &entry);
+    }
+    if (kdeAppName) {
+        dbus_message_iter_open_container(&hints, DBUS_TYPE_DICT_ENTRY, nullptr, &entry);
+        key = "x-kde-appname";
+        dbus_message_iter_append_basic(&entry, DBUS_TYPE_STRING, &key);
+        dbus_message_iter_open_container(&entry, DBUS_TYPE_VARIANT, "s", &value);
+        dbus_message_iter_append_basic(&value, DBUS_TYPE_STRING, &kdeAppName);
+        dbus_message_iter_close_container(&entry, &value);
+        dbus_message_iter_close_container(&hints, &entry);
+    }
     dbus_message_iter_open_container(&hints, DBUS_TYPE_DICT_ENTRY, nullptr, &entry);
     key = "transient";
     dbus_message_iter_append_basic(&entry, DBUS_TYPE_STRING, &key);
@@ -112,6 +129,59 @@ int main(int argc, char **argv)
           fields.summary == QLatin1String("synchronous") && fields.desktopEntry == QLatin1String("org.example.Reader") &&
           fields.body.contains(QStringLiteral("\"quote\"")), "typed arguments preserve text and dictionary boundaries");
     check(NotificationParser::decode(notification(true), &fields) && fields.transient, "typed transient hint honored");
+    {
+        const QByteArray kmailAgentMsg = notification(
+            false, "One new email in INBOX", "New email notify", "kmail",
+            "org.kde.akonadi_newmailnotifier_agent", "akonadi_newmailnotifier_agent");
+        NotificationParser::Fields agentFields;
+        check(NotificationParser::decode(kmailAgentMsg, &agentFields) &&
+                  agentFields.kdeAppName == QLatin1String("akonadi_newmailnotifier_agent"),
+              "typed x-kde-appname hint extracted");
+        NotificationItem agentItem;
+        bool agentTransient = true;
+        check(SystemStatusMonitor::parseDbusNotifyMessage(kmailAgentMsg, &agentItem, &agentTransient) &&
+                  !agentTransient &&
+                  agentItem.desktopEntry == QLatin1String("org.kde.kmail2") &&
+                  agentItem.appName == QLatin1String("KMail") &&
+                  agentItem.appIconName == QLatin1String("kmail"),
+              "akonadi_newmailnotifier_agent D-Bus notification canonicalizes to KMail");
+
+        const QByteArray kmailNoDesktopMsg = notification(
+            false, "New mail arrived", "新邮件提醒", "kmail",
+            nullptr, "akonadi_newmailnotifier_agent");
+        NotificationItem noDeItem;
+        bool noDeTransient = true;
+        check(SystemStatusMonitor::parseDbusNotifyMessage(kmailNoDesktopMsg, &noDeItem, &noDeTransient) &&
+                  !noDeTransient &&
+                  noDeItem.desktopEntry == QLatin1String("org.kde.kmail2") &&
+                  noDeItem.appName == QLatin1String("KMail"),
+              "Akonadi new-mail notification without desktop-entry canonicalizes via x-kde-appname");
+
+        check(SystemStatusMonitor::canonicalNotificationDesktopEntry(QStringLiteral("org.kde.kmail")) ==
+                  QLatin1String("org.kde.kmail2") &&
+              SystemStatusMonitor::canonicalNotificationDesktopEntry(QStringLiteral("org.kde.akonadi_imap_resource_0")) ==
+                  QLatin1String("org.kde.kmail2") &&
+              SystemStatusMonitor::canonicalNotificationDesktopEntry(QStringLiteral("org.kde.akonadiconsole")) ==
+                  QLatin1String("org.kde.akonadiconsole") &&
+              SystemStatusMonitor::canonicalNotificationDesktopEntry(QStringLiteral("org.kde.akonadiimportwizard")) ==
+                  QLatin1String("org.kde.akonadiimportwizard") &&
+              SystemStatusMonitor::canonicalNotificationDesktopEntry(QStringLiteral("org.kde.akonadi_contacts_resource")) ==
+                  QLatin1String("org.kde.akonadi_contacts_resource") &&
+              SystemStatusMonitor::canonicalNotificationDesktopEntry(QStringLiteral("org.kde.merkuro.mail")) ==
+                  QLatin1String("org.kde.merkuro.mail"),
+              "KMail companion agents map to org.kde.kmail2 without hijacking unrelated Akonadi/PIM apps");
+
+        NotificationItem rawAgent;
+        rawAgent.appName = QStringLiteral("New email notify");
+        rawAgent.desktopEntry = QStringLiteral("org.kde.akonadi_newmailnotifier_agent");
+        check(SystemStatusMonitor::notificationMatchesApp(
+                  rawAgent, QStringLiteral("org.kde.kmail2"), QStringLiteral("KMail"), QStringLiteral("org.kde.kmail2")) &&
+              !SystemStatusMonitor::notificationMatchesApp(
+                  rawAgent, QStringLiteral("org.kde.akonadiconsole"), QStringLiteral("Akonadi Console"), QStringLiteral("org.kde.akonadiconsole")) &&
+              !SystemStatusMonitor::notificationMatchesApp(
+                  rawAgent, QStringLiteral("org.kde.akonadiimportwizard"), QStringLiteral("KMail Import Wizard"), QStringLiteral("org.kde.akonadiimportwizard")),
+              "akonadi_newmailnotifier_agent matches KMail and rejects Akonadi Console / Import Wizard");
+    }
     check(!NotificationParser::decode(message.left(message.size() - 1), &fields), "partial body rejected");
     QByteArray oversized = message.left(16);
     qToLittleEndian<quint32>(NotificationParser::MaxMessageBytes, reinterpret_cast<uchar *>(oversized.data() + 4));

@@ -178,6 +178,10 @@ public:
     void dismissNotification(quint64 seqId);
     void pushNotification(NotificationItem item);
 
+    static QString canonicalNotificationDesktopEntry(const QString &desktopEntry,
+                                                     const QString &appName = QString(),
+                                                     const QString &appIconName = QString(),
+                                                     const QString &kdeAppName = QString());
     static bool notificationMatchesApp(const NotificationItem &item,
                                        const QString &appKey,
                                        const QString &appName = QString(),

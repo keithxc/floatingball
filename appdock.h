@@ -92,6 +92,10 @@ public:
     bool activateOrLaunchByHint(const QString &appName,
                                 const QString &desktopEntry,
                                 DesktopActions::Outcome *out = nullptr) const;
+#ifndef Q_OS_MACOS
+    QString resolveDesktopIdForHint(const QString &appName,
+                                    const QString &desktopEntry) const;
+#endif
     DesktopActions::Outcome minimizeAllWindows() const;
     DesktopActions::Outcome launchFresh(const DockAppEntry &entry) const;
     DesktopActions::Outcome quitApp(const DockAppEntry &entry);

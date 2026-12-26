@@ -168,7 +168,7 @@ DesktopActions::Outcome AppDockModel::activateOrLaunch(const DockAppEntry &entry
                 DesktopActions::launchDetachedApp(QStringLiteral("gtk-launch"), {info.id}, info.id, info.workingDir)) {
                 return {true, QStringLiteral("✓ 已启动 ") + entry.name};
             }
-            const QStringList args = QProcess::splitCommand(info.execCmd);
+            const QStringList args = !info.execArgs.isEmpty() ? info.execArgs : QProcess::splitCommand(info.execCmd);
             if (!args.isEmpty() &&
                 DesktopActions::launchDetachedApp(args.first(), args.mid(1), info.id, info.workingDir)) {
                 return {true, QStringLiteral("✓ 已启动 ") + entry.name};
@@ -183,13 +183,60 @@ DesktopActions::Outcome AppDockModel::activateOrLaunch(const DockAppEntry &entry
 #endif
 }
 
+#ifndef Q_OS_MACOS
+namespace {
+const DesktopFileInfo *findDesktopInfoForHint(const QString &appName,
+                                              const QString &desktopEntry)
+{
+    const QString canonDe = SystemStatusMonitor::canonicalNotificationDesktopEntry(desktopEntry, appName);
+    const bool remappedToKMail = (canonDe == QLatin1String("org.kde.kmail2") &&
+        canonDe.compare(desktopEntry.trimmed(), Qt::CaseInsensitive) != 0);
+    const QString effectiveAppName = remappedToKMail ? QStringLiteral("KMail") : appName;
+
+    NotificationItem probe;
+    probe.appName = effectiveAppName;
+    probe.desktopEntry = canonDe;
+
+    bool exactMatch = false;
+    const DesktopFileInfo *matched = matchDesktopFile(canonDe, effectiveAppName, &exactMatch);
+    if (matched && !canonDe.isEmpty() && !exactMatch) {
+        matched = nullptr;
+    }
+    if (!matched) {
+        for (const DesktopFileInfo &info : cachedLinuxDesktopCatalog()) {
+            const QString targetDesktop = !info.id.isEmpty() ? info.id : info.wmClass;
+            if (SystemStatusMonitor::notificationMatchesApp(probe, info.id, info.name, targetDesktop) ||
+                (!info.wmClass.isEmpty() &&
+                 SystemStatusMonitor::notificationMatchesApp(probe, info.id, info.name, info.wmClass))) {
+                matched = &info;
+                break;
+            }
+        }
+    }
+    return matched;
+}
+} // namespace
+
+QString AppDockModel::resolveDesktopIdForHint(const QString &appName,
+                                              const QString &desktopEntry) const
+{
+    const DesktopFileInfo *matched = findDesktopInfoForHint(appName, desktopEntry);
+    return matched ? matched->id : QString();
+}
+#endif
+
 bool AppDockModel::activateOrLaunchByHint(const QString &appName,
                                           const QString &desktopEntry,
                                           DesktopActions::Outcome *out) const
 {
+    const QString canonDe = SystemStatusMonitor::canonicalNotificationDesktopEntry(desktopEntry, appName);
+    const bool remappedToKMail = (canonDe == QLatin1String("org.kde.kmail2") &&
+        canonDe.compare(desktopEntry.trimmed(), Qt::CaseInsensitive) != 0);
+    const QString effectiveAppName = remappedToKMail ? QStringLiteral("KMail") : appName;
+
     NotificationItem probe;
-    probe.appName = appName;
-    probe.desktopEntry = desktopEntry;
+    probe.appName = effectiveAppName;
+    probe.desktopEntry = canonDe;
 
     // 1. Prefer activating an already open window matching this notification's app
     const QList<DockAppEntry> open = openWindows();
@@ -203,16 +250,7 @@ bool AppDockModel::activateOrLaunchByHint(const QString &appName,
 
 #ifndef Q_OS_MACOS
     // 2. Otherwise try matching an installed .desktop entry
-    const DesktopFileInfo *matched = matchDesktopFile(desktopEntry, appName);
-    if (!matched) {
-        for (const DesktopFileInfo &info : cachedLinuxDesktopCatalog()) {
-            if (SystemStatusMonitor::notificationMatchesApp(probe, info.id, info.name, info.wmClass)) {
-                matched = &info;
-                break;
-            }
-        }
-    }
-    if (matched) {
+    if (const DesktopFileInfo *matched = findDesktopInfoForHint(effectiveAppName, canonDe)) {
         DockAppEntry e;
         e.id = matched->id;
         e.name = matched->name;
@@ -222,7 +260,7 @@ bool AppDockModel::activateOrLaunchByHint(const QString &appName,
         return res.ok;
     }
 #else
-    if (!desktopEntry.trimmed().isEmpty() && AppDockMac::launchByBundleId(desktopEntry, out)) {
+    if (!canonDe.isEmpty() && AppDockMac::launchByBundleId(canonDe, out)) {
         return true;
     }
     const QList<DockAppEntry> inst = installedApps(160);
