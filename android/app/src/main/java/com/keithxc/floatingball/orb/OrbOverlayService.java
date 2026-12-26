@@ -20,6 +20,7 @@ import android.provider.Settings;
 import android.view.View;
 import android.view.WindowManager;
 import android.widget.Toast;
+import com.keithxc.floatingball.core.FbSpecGen;
 import com.keithxc.floatingball.core.LauncherConfig;
 import com.keithxc.floatingball.home.LauncherHomeActivity;
 import com.keithxc.floatingball.home.Spring1D;
@@ -56,7 +57,8 @@ public final class OrbOverlayService extends Service
     private boolean tucked = false;
     private float dragOffsetX = 0f;
     private float dragOffsetY = 0f;
-    private final Spring1D snapSpringX = new Spring1D(0f, 360f, 28f);
+    private final Spring1D snapSpringX = new Spring1D(
+        0f, FbSpecGen.SPRING_EDGE_SNAP_STIFFNESS, FbSpecGen.SPRING_EDGE_SNAP_DAMPING);
     private long lastSnapFrameMs = 0L;
     private boolean snapping = false;
 
@@ -221,7 +223,7 @@ public final class OrbOverlayService extends Service
         float dp = Math.max(1f, getResources().getDisplayMetrics().density);
         int w = orbView.desiredWidthPx();
         int h = orbView.desiredHeightPx();
-        int edgePad = tucked ? 0 : Math.round(1.5f * dp);
+        int edgePad = tucked ? 0 : Math.round(FbSpecGen.EDGE_MARGIN_DP * dp);
         orbParams.width = w;
         orbParams.height = h;
         orbParams.x = leftEdge ? edgePad : Math.max(0, bounds.width() - w - edgePad);
@@ -296,7 +298,7 @@ public final class OrbOverlayService extends Service
         float dp = Math.max(1f, getResources().getDisplayMetrics().density);
         float centerX = orbParams.x + orbParams.width * 0.5f;
         leftEdge = centerX < bounds.width() * 0.5f;
-        int edgePad = tucked ? 0 : Math.round(1.5f * dp);
+        int edgePad = tucked ? 0 : Math.round(FbSpecGen.EDGE_MARGIN_DP * dp);
         int targetX = leftEdge ? edgePad : Math.max(0, bounds.width() - orbParams.width - edgePad);
 
         LauncherConfig.setOrbLeftEdge(this, leftEdge);

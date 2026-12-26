@@ -15,111 +15,155 @@ if(APPLE AND NOT IOS)
     enable_language(OBJCXX)
 endif()
 
+set(FLOATINGBALL_INCLUDE_DIRS
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/app
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/generated
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/ui/common
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/ui/orb
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/ui/control_center
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/ui/launcher
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/ui/deck
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/ui/clipboard
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/ui/settings
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/platform/interfaces
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/platform/macos
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/platform/linux
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/platform/windows
+)
+
 set(FLOATINGBALL_CORE_SOURCES
-    ui_language.cpp uilanguage.h
-    adaptive_ui.cpp adaptive_ui.h
-    adaptive_overflow_bar.cpp
-    adaptive_flow_layout.cpp adaptive_flow_layout.h
-    motionpreferences.cpp
-    panelkeyboard.cpp
-    profile.cpp
-    profile_validation.cpp
-    floatingball_profile.cpp
-    floatingball.cpp
-    floatingball.h
-    floatingball.ui
-    floatingball_actions.cpp
-    floatingball_docking.cpp
-    floatingball_fan.cpp
-    floatingball_input.cpp
-    floatingball_paint.cpp
-    floatingball_panels.cpp
-    floatingball_pointer.cpp
-    floatingball_screens.cpp
-    floatingball_settings.cpp
-    floatingball_status.cpp
-    radialfan.cpp
-    radialfan.h
-    radialfan_drill_layout.cpp
-    radialfan_hit.cpp
-    radialfan_input.cpp
-    radialfan_layout.cpp
-    radialfan_paint.cpp
-    radialfan_slots.cpp
-    clipboardbubble.cpp
-    clipboardbubble_keyboard.cpp
-    clipboardreader.cpp
-    clipboardreader_worker.cpp
-    foregroundaction.cpp
-    display_brightness.cpp display_brightness.h
-    relative_slider_horizontal.cpp relative_slider_horizontal.h
-    clipboardbubble.h
-    quickdeck.cpp
-    quickdeck.h
-    quickdeck_displays.cpp
-    quickdeckmacros.cpp
-    systempopover.cpp
-    systempopover_accessibility.cpp
-    systempopover.h
-    systempopover_bluetooth.cpp
-    systempopover_cellular.cpp
-    systempopover_displays.cpp
-    systempopover_home.cpp
-    systempopover_hotspot.cpp
-    systempopover_hotspot_actions.cpp
-    systempopover_layout.cpp
-    systempopover_media.cpp
-    systempopover_netstats.cpp
-    systempopover_notifications.cpp
-    systempopover_power.cpp
-    systempopover_proxy.cpp
-    systempopover_sliders.cpp
-    systempopover_tailscale.cpp
-    systempopover_tailscale_views.cpp
-    systempopover_ui.cpp
-    systempopover_widgets.cpp
-    systempopover_wifi.cpp
-    systempopover_wifi_actions.cpp
-    tailscale_logic.cpp tailscale_logic.h
-    tailscale_service.cpp tailscale_service.h
-    applauncher.cpp
-    applauncher_chrome.cpp
-    applauncher_chrome_p.h
-    applauncher_keyboard.cpp
-    applauncher_motion.cpp
-    applauncher_render.cpp
-    applauncher.h
-    applauncher_catalog.cpp
-    applauncher_wave.cpp
-    applauncher_wave_overlay.cpp
-    applauncher_wave.h
-    appcatalog_backend.h
-    platform_capabilities.h
-    uikit_widgets.cpp
-    uikit_widgets.h
-    floatingwindow.cpp
-    floatingwindow.h
-    floatingwindow_paint.cpp
-    floatingwindow_menu.cpp
-    touchscroll.h
-    uiicons.h
-    uiicons_lucide_data.cpp
-    uiicons_lucide_data.h
+    # Core (OS-agnostic)
+    src/core/ui_language.cpp src/core/uilanguage.h
+    src/core/motionpreferences.cpp src/core/motionpreferences.h
+    src/core/profile.cpp src/core/profile.h
+    src/core/profile_validation.cpp
+    src/core/quickdeckmacros.cpp src/core/quickdeckmacros.h
+    src/core/foregroundaction.cpp src/core/foregroundaction.h
+    src/core/tailscale_logic.cpp src/core/tailscale_logic.h
+    src/core/tailscale_service.cpp src/core/tailscale_service.h
+    src/core/statusorbconfig.cpp
+    src/core/systemtelemetry.cpp src/core/systemtelemetry.h
+    src/core/notification_parser_p.cpp
+    src/core/capturecommands.cpp src/core/capturecommands.h
+    src/core/capturesettings.cpp src/core/capturesettings.h
+    src/core/capturetext.cpp
+    src/core/release_update_checker.cpp src/core/release_update_checker.h
+
+    # UI Common
+    src/ui/common/adaptive_ui.cpp src/ui/common/adaptive_ui.h
+    src/ui/common/adaptive_overflow_bar.cpp
+    src/ui/common/adaptive_flow_layout.cpp src/ui/common/adaptive_flow_layout.h
+    src/ui/common/panelkeyboard.cpp src/ui/common/panelkeyboard.h
+    src/ui/common/relative_slider_horizontal.cpp src/ui/common/relative_slider_horizontal.h
+    src/ui/common/uikit_widgets.cpp src/ui/common/uikit_widgets.h
+    src/ui/common/floatingwindow.cpp src/ui/common/floatingwindow.h
+    src/ui/common/floatingwindow_paint.cpp
+    src/ui/common/floatingwindow_menu.cpp
+    src/ui/common/touchscroll.h
+    src/ui/common/uiicons.h
+    src/ui/common/uiicons_lucide_data.cpp src/ui/common/uiicons_lucide_data.h
+
+    # UI Orb & Radial Fan
+    src/ui/orb/floatingball.cpp src/ui/orb/floatingball.h src/ui/orb/floatingball.ui
+    src/ui/orb/floatingball_actions.cpp
+    src/ui/orb/floatingball_docking.cpp
+    src/ui/orb/floatingball_fan.cpp
+    src/ui/orb/floatingball_input.cpp
+    src/ui/orb/floatingball_paint.cpp
+    src/ui/orb/floatingball_panels.cpp
+    src/ui/orb/floatingball_pointer.cpp
+    src/ui/orb/floatingball_profile.cpp src/ui/orb/floatingball_profile.h
+    src/ui/orb/floatingball_screens.cpp
+    src/ui/orb/floatingball_settings.cpp
+    src/ui/orb/floatingball_status.cpp
+    src/ui/orb/radialfan.cpp src/ui/orb/radialfan.h
+    src/ui/orb/radialfan_drill_layout.cpp
+    src/ui/orb/radialfan_hit.cpp
+    src/ui/orb/radialfan_input.cpp
+    src/ui/orb/radialfan_layout.cpp
+    src/ui/orb/radialfan_paint.cpp
+    src/ui/orb/radialfan_slots.cpp
+    src/ui/orb/statusorbrenderer.cpp src/ui/orb/statusorbrenderer.h
+
+    # UI Control Center
+    src/ui/control_center/systempopover.cpp src/ui/control_center/systempopover.h
+    src/ui/control_center/systempopover_accessibility.cpp
+    src/ui/control_center/systempopover_bluetooth.cpp
+    src/ui/control_center/systempopover_cellular.cpp
+    src/ui/control_center/systempopover_displays.cpp src/ui/control_center/systempopover_displays.h
+    src/ui/control_center/systempopover_home.cpp
+    src/ui/control_center/systempopover_hotspot.cpp
+    src/ui/control_center/systempopover_hotspot_actions.cpp
+    src/ui/control_center/systempopover_layout.cpp
+    src/ui/control_center/systempopover_media.cpp
+    src/ui/control_center/systempopover_netstats.cpp
+    src/ui/control_center/systempopover_notifications.cpp
+    src/ui/control_center/systempopover_power.cpp
+    src/ui/control_center/systempopover_proxy.cpp
+    src/ui/control_center/systempopover_sliders.cpp
+    src/ui/control_center/systempopover_tailscale.cpp src/ui/control_center/systempopover_tailscale.h
+    src/ui/control_center/systempopover_tailscale_views.cpp
+    src/ui/control_center/systempopover_ui.cpp src/ui/control_center/systempopover_ui.h
+    src/ui/control_center/systempopover_widgets.cpp src/ui/control_center/systempopover_widgets.h
+    src/ui/control_center/systempopover_wifi.cpp
+    src/ui/control_center/systempopover_wifi_actions.cpp
+
+    # UI Launcher, Deck, Clipboard, Settings
+    src/ui/launcher/applauncher.cpp src/ui/launcher/applauncher.h
+    src/ui/launcher/applauncher_chrome.cpp src/ui/launcher/applauncher_chrome_p.h
+    src/ui/launcher/applauncher_keyboard.cpp
+    src/ui/launcher/applauncher_motion.cpp
+    src/ui/launcher/applauncher_render.cpp
+    src/ui/launcher/applauncher_catalog.cpp
+    src/ui/launcher/applauncher_wave.cpp src/ui/launcher/applauncher_wave.h
+    src/ui/launcher/applauncher_wave_overlay.cpp
+    src/ui/deck/quickdeck.cpp src/ui/deck/quickdeck.h
+    src/ui/deck/quickdeck_displays.cpp
+    src/ui/clipboard/clipboardbubble.cpp src/ui/clipboard/clipboardbubble.h
+    src/ui/clipboard/clipboardbubble_keyboard.cpp
+    src/ui/clipboard/clipboardreader.cpp src/ui/clipboard/clipboardreader.h
+    src/ui/clipboard/clipboardreader_worker.cpp
+    src/ui/settings/orbfacestudio.cpp src/ui/settings/orbfacestudio.h
+    src/ui/settings/release_update_ui.cpp src/ui/settings/release_update_ui.h
+
+    # Platform Interface Facades
+    src/platform/interfaces/appcatalog_backend.h
+    src/platform/interfaces/platform_capabilities.h
+    src/platform/interfaces/appdock.cpp src/platform/interfaces/appdock.h
+    src/platform/interfaces/appdock_actions.cpp
+    src/platform/interfaces/appdock_catalog.cpp
+    src/platform/interfaces/appdock_desktop_catalog.cpp
+    src/platform/interfaces/appdock_icons.cpp
+    src/platform/interfaces/desktopactions.cpp src/platform/interfaces/desktopactions.h
+    src/platform/interfaces/desktopactions_launchers.cpp
+    src/platform/interfaces/desktopactions_system.cpp
+    src/platform/interfaces/desktopactions_toast.cpp
+    src/platform/interfaces/display_brightness.cpp src/platform/interfaces/display_brightness.h
+    src/platform/interfaces/panelbackdrop.cpp src/platform/interfaces/panelbackdrop.h
+    src/platform/interfaces/systemstatus.cpp src/platform/interfaces/systemstatus.h
+    src/platform/interfaces/systemstatus_controls.cpp
+    src/platform/interfaces/systemstatus_keyboard.cpp
+    src/platform/interfaces/systemstatus_notifications.cpp
+    src/platform/interfaces/systemstatus_tray.cpp
 )
 
 qt_add_executable(FloatingBall MANUAL_FINALIZATION
-    main.cpp
-    singleinstance.cpp
+    src/app/main.cpp
+    src/app/singleinstance.cpp
 )
 
 add_library(floatingball-core STATIC ${FLOATINGBALL_CORE_SOURCES})
 add_library(floatingball-release STATIC
-    release_update.cpp release_update_json.cpp release_update_cache.cpp release_update_metadata.cpp)
+    src/core/release_update.cpp
+    src/core/release_update_json.cpp
+    src/core/release_update_cache.cpp
+    src/core/release_update_metadata.cpp
+)
 set_target_properties(floatingball-release PROPERTIES AUTOMOC OFF AUTOUIC OFF AUTORCC OFF)
-target_include_directories(floatingball-release PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
-target_sources(floatingball-core PRIVATE
-    release_update_checker.cpp release_update_checker.h release_update_ui.cpp release_update_ui.h)
-set_source_files_properties(release_update_checker.cpp PROPERTIES
+target_include_directories(floatingball-release PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src/core)
+
+set_source_files_properties(src/core/release_update_checker.cpp PROPERTIES
     COMPILE_DEFINITIONS "FLOATINGBALL_VERSION=\"${PROJECT_VERSION}\"")
 qt_add_lrelease(TS_FILES
     translations/floatingball_en.ts translations/floatingball_zh_CN.ts
@@ -129,50 +173,25 @@ qt_add_lrelease(TS_FILES
     QM_FILES_OUTPUT_VARIABLE ui_qm_files)
 qt_add_resources(floatingball-core floatingball_ui_catalogs
     PREFIX "/i18n" BASE "${CMAKE_CURRENT_BINARY_DIR}" FILES ${ui_qm_files})
-target_include_directories(floatingball-core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
+target_include_directories(floatingball-core PUBLIC ${FLOATINGBALL_INCLUDE_DIRS})
 target_link_libraries(floatingball-core PUBLIC Qt6::Widgets Qt6::Network floatingball-release)
-target_sources(floatingball-core PRIVATE
-    appdock.cpp appdock.h
-    appdock_actions.cpp
-    appdock_catalog.cpp
-    appdock_desktop_catalog.cpp
-    appdock_icons.cpp
-    systemstatus.cpp systemstatus.h
-    systemstatus_controls.cpp
-    systemstatus_keyboard.cpp
-    systemstatus_notifications.cpp
-    notification_parser_p.cpp
-    systemstatus_tray.cpp
-    systemtelemetry.cpp systemtelemetry.h
-    statusorbrenderer.cpp statusorbrenderer.h
-    statusorbconfig.cpp
-    orbfacestudio.cpp orbfacestudio.h
-    desktopactions.cpp desktopactions.h
-    capturecommands.cpp capturecommands.h
-    capturesettings.cpp capturesettings.h
-    capturetext.cpp
-    desktopactions_launchers.cpp
-    desktopactions_system.cpp
-    desktopactions_toast.cpp
-    panelbackdrop.cpp panelbackdrop.h
-)
 
 if(APPLE AND NOT IOS)
     target_sources(floatingball-core PRIVATE
-        motionpreferences_mac.mm
-        appdock_mac.mm
-        appdock_ax_mac.mm
-        appdock_windows_mac.mm
-        systemstatus_mac.mm
-        systemstatus_bluetooth_mac.mm
-        systemstatus_media_mac.mm
-        systemstatus_netbytes_mac.mm
-        systemstatus_notif_mac.mm
-        systemstatus_sensors_mac.mm
-        panelbackdrop_mac.mm
-        desktopactions_mac.mm
-        foregroundaction_mac.mm
-        display_brightness_mac.mm
+        src/platform/macos/motionpreferences_mac.mm
+        src/platform/macos/appdock_mac.mm
+        src/platform/macos/appdock_ax_mac.mm
+        src/platform/macos/appdock_windows_mac.mm
+        src/platform/macos/systemstatus_mac.mm
+        src/platform/macos/systemstatus_bluetooth_mac.mm
+        src/platform/macos/systemstatus_media_mac.mm
+        src/platform/macos/systemstatus_netbytes_mac.mm
+        src/platform/macos/systemstatus_notif_mac.mm
+        src/platform/macos/systemstatus_sensors_mac.mm
+        src/platform/macos/panelbackdrop_mac.mm
+        src/platform/macos/desktopactions_mac.mm
+        src/platform/macos/foregroundaction_mac.mm
+        src/platform/macos/display_brightness_mac.mm
     )
     target_link_libraries(floatingball-core PUBLIC
         "-framework AppKit"
@@ -193,13 +212,13 @@ endif()
 
 if(UNIX AND NOT APPLE)
     target_sources(floatingball-core PRIVATE
-        appdock_kwin.cpp
-        appdock_linux_windows.cpp
-        nmcliactions_linux.cpp
-        systemstatus_linux_metrics.cpp
-        systemstatus_linux_services.cpp
-        systemstatus_linux_tray.cpp
-        display_brightness_linux.cpp
+        src/platform/linux/appdock_kwin.cpp
+        src/platform/linux/appdock_linux_windows.cpp
+        src/platform/linux/nmcliactions_linux.cpp
+        src/platform/linux/systemstatus_linux_metrics.cpp
+        src/platform/linux/systemstatus_linux_services.cpp
+        src/platform/linux/systemstatus_linux_tray.cpp
+        src/platform/linux/display_brightness_linux.cpp
     )
     find_package(Qt6 REQUIRED COMPONENTS DBus)
     target_link_libraries(floatingball-core PUBLIC Qt6::DBus)
@@ -219,7 +238,7 @@ if(UNIX AND NOT APPLE)
         pkg_check_modules(XCB QUIET IMPORTED_TARGET xcb)
     endif()
     if(TARGET PkgConfig::XCB)
-        target_sources(floatingball-core PRIVATE appdock_x11.cpp)
+        target_sources(floatingball-core PRIVATE src/platform/linux/appdock_x11.cpp)
         target_link_libraries(floatingball-core PUBLIC PkgConfig::XCB)
         target_compile_definitions(floatingball-core PUBLIC FLOATINGBALL_XCB)
     endif()
@@ -236,12 +255,19 @@ endif()
 
 if(WIN32)
     target_sources(floatingball-core PRIVATE
-        windowsaudio.cpp windowsinput.cpp
-        windowssurface.cpp windowssurface_qt.cpp
-        display_brightness_win.cpp display_brightness_win_wmi.cpp
+        src/platform/windows/appdock_win.cpp
+        src/platform/windows/systemstatus_win.cpp
+        src/platform/windows/windowsaudio.cpp
+        src/platform/windows/windowsinput.cpp
+        src/platform/windows/windowssurface.cpp
+        src/platform/windows/windowssurface_qt.cpp
+        src/platform/windows/display_brightness_win.cpp
+        src/platform/windows/display_brightness_win_wmi.cpp
     )
-    target_link_libraries(floatingball-core PUBLIC shell32 ole32 uuid user32 gdi32 comctl32
-        dxva2 wbemuuid oleaut32)
+    target_link_libraries(floatingball-core PUBLIC
+        shell32 ole32 uuid user32 gdi32
+        dxva2 wbemuuid oleaut32 dwmapi iphlpapi powrprof propsys
+    )
 endif()
 target_link_libraries(FloatingBall PRIVATE floatingball-core)
 
@@ -269,15 +295,19 @@ if(FLOATINGBALL_BUILD_TESTS)
 
     add_executable(floatingball-windows-logic-test tests/windows/chord-volume-test.cpp)
     set_target_properties(floatingball-windows-logic-test PROPERTIES AUTOMOC OFF AUTOUIC OFF AUTORCC OFF)
-    target_include_directories(floatingball-windows-logic-test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+    target_include_directories(floatingball-windows-logic-test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src/core)
     add_test(NAME windows-chords-and-volume COMMAND floatingball-windows-logic-test)
+
     add_executable(floatingball-windows-policy-test tests/windows/platform-policy-test.cpp)
     set_target_properties(floatingball-windows-policy-test PROPERTIES AUTOMOC OFF AUTOUIC OFF AUTORCC OFF)
-    target_include_directories(floatingball-windows-policy-test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+    target_include_directories(floatingball-windows-policy-test PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/src/core
+        ${CMAKE_CURRENT_SOURCE_DIR}/src/core/generated
+        ${CMAKE_CURRENT_SOURCE_DIR}/src/platform/windows)
     add_test(NAME windows-platform-policy COMMAND floatingball-windows-policy-test)
 
-    add_executable(floatingball-instance-test tests/instance-test.cpp singleinstance.cpp)
-    target_include_directories(floatingball-instance-test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+    add_executable(floatingball-instance-test tests/instance-test.cpp src/app/singleinstance.cpp)
+    target_include_directories(floatingball-instance-test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src/app ${CMAKE_CURRENT_SOURCE_DIR}/src/core)
     target_link_libraries(floatingball-instance-test PRIVATE Qt6::Network)
     add_test(NAME single-instance-ipc COMMAND floatingball-instance-test)
 
@@ -287,6 +317,12 @@ if(FLOATINGBALL_BUILD_TESTS)
         add_test(NAME ${name} COMMAND floatingball-${name}-test ${ARGN})
         set_tests_properties(${name} PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen" TIMEOUT 45)
     endfunction()
+
+    find_package(Python3 REQUIRED COMPONENTS Interpreter)
+    add_test(NAME spec-codegen-check COMMAND "${Python3_EXECUTABLE}" -B
+        "${CMAKE_CURRENT_SOURCE_DIR}/spec/codegen.py" --check)
+    floatingball_add_check(spec-conformance tests/spec-conformance-test.cpp
+        "${CMAKE_CURRENT_SOURCE_DIR}/spec/conformance")
 
     floatingball_add_check(tailscale tests/tailscale-test.cpp)
     floatingball_add_check(tailscale-ui tests/tailscale-ui-test.cpp "${CMAKE_CURRENT_BINARY_DIR}")
@@ -298,7 +334,6 @@ if(FLOATINGBALL_BUILD_TESTS)
         "${CMAKE_CURRENT_BINARY_DIR}")
     target_sources(floatingball-wave16-visual-test PRIVATE tests/adaptive-ui-audit.cpp)
     set_tests_properties(wave16-visual PROPERTIES TIMEOUT 300)
-    find_package(Python3 REQUIRED COMPONENTS Interpreter)
     add_test(NAME wave16-i18n COMMAND "${Python3_EXECUTABLE}" -B
         "${CMAKE_CURRENT_SOURCE_DIR}/tests/wave16-i18n.py")
 
@@ -319,8 +354,6 @@ if(FLOATINGBALL_BUILD_TESTS)
     floatingball_add_check(adaptive-ui-zero-clip tests/adaptive-ui-guard-test.cpp "${adaptive_test_dir}" --dpi 1)
     target_sources(floatingball-adaptive-ui-zero-clip-test PRIVATE
         tests/adaptive-ui-audit.cpp tests/adaptive-update-audit.cpp)
-    # Each DPR covers all surface states, including forward and reverse keyboard
-    # traversal. Allow the instrumented builds time to exercise the same matrix.
     set_tests_properties(adaptive-ui-zero-clip PROPERTIES TIMEOUT 420
         ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_SCALE_FACTOR=1")
     foreach(scale IN ITEMS 1.5 2)
@@ -343,7 +376,7 @@ if(FLOATINGBALL_BUILD_TESTS)
     floatingball_add_check(clipboard-reader tests/clipboard-reader-test.cpp)
     floatingball_add_check(capture-commands tests/capturecommands-test.cpp)
     floatingball_add_check(capture-settings tests/capturesettings-test.cpp)
-    # Use Qt's private QPA API only in the synthetic display fixture.
+
     find_package(Qt6 REQUIRED COMPONENTS GuiPrivate)
     floatingball_add_check(profile-screens tests/profile-screens-test.cpp)
     target_sources(floatingball-profile-screens-test PRIVATE tests/multiscreen-fixture.cpp)
@@ -406,8 +439,6 @@ if(FLOATINGBALL_BUILD_TESTS)
         )
     endif()
 
-    # Cover every registered CTest, including platform checks and DPR variants,
-    # without replacing their existing offscreen or scratch-path settings.
     get_property(floatingball_all_tests DIRECTORY PROPERTY TESTS)
     set_property(TEST ${floatingball_all_tests} APPEND PROPERTY ENVIRONMENT
         "FLOATINGBALL_TEST_NO_HARDWARE=1")

@@ -1,0 +1,40 @@
+{
+  "schemaVersion": 1,
+  "description": "Golden Spring1D trajectory vectors shared by desktop C++ (Spring1D) and Android Java (Spring1D).",
+  "tolerance": 0.001,
+  "cases": [
+    {
+      "name": "edge_snap_standard_60hz",
+      "initial": 0.0,
+      "target": 100.0,
+      "stiffness": 360.0,
+      "damping": 28.0,
+      "dtSec": 0.016,
+      "steps": 10,
+      "expectedValue": 94.923,
+      "expectedStillRunning": true
+    },
+    {
+      "name": "fan_reveal_convergence",
+      "initial": 0.0,
+      "target": 1.0,
+      "stiffness": 440.0,
+      "damping": 29.0,
+      "dtSec": 0.016,
+      "steps": 60,
+      "expectedValue": 1.0,
+      "expectedStillRunning": false
+    },
+    {
+      "name": "dt_clamped_at_50ms",
+      "initial": 0.0,
+      "target": 10.0,
+      "stiffness": 440.0,
+      "damping": 24.0,
+      "dtSec": 0.25,
+      "steps": 1,
+      "expectedValue": 3.8382,
+      "expectedStillRunning": true
+    }
+  ]
+}

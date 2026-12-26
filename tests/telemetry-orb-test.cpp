@@ -114,11 +114,11 @@ int main(int argc, char **argv)
               "smoothCpuPercent seeds first sample directly and applies EMA smoothing thereafter");
     }
 
-    // 2. Live native host telemetry check (CPU and memory support: macOS and Linux)
+    // 2. Live native host telemetry check (CPU and memory support: macOS, Linux, and Windows)
     {
         SystemTelemetry::Sampler sampler;
         const auto sample1 = sampler.sample();
-#if defined(Q_OS_MACOS) || defined(Q_OS_LINUX)
+#if defined(Q_OS_MACOS) || defined(Q_OS_LINUX) || defined(Q_OS_WIN)
         check(!sample1.cpuAvailable, "first CPU tick reading establishes the sampling baseline");
         SystemTelemetry::Sample sample2;
         QDeadlineTimer deadline(2000);

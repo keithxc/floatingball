@@ -19,6 +19,7 @@ import android.view.ViewGroup;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.TextView;
+import com.keithxc.floatingball.core.FbSpecGen;
 import com.keithxc.floatingball.home.DeviceStatusReader;
 import com.keithxc.floatingball.home.WeatherClient;
 import java.text.SimpleDateFormat;
@@ -49,12 +50,12 @@ public final class ControlPanelOverlay extends FrameLayout {
         void onRequestWriteSettings();
     }
 
-    private static final int SHELL_BG = 0xF2141923;
-    private static final int SHELL_BORDER = 0x2AFFFFFF;
-    private static final int BENTO_BG = 0x14FFFFFF;
-    private static final int BENTO_BORDER = 0x22FFFFFF;
-    private static final int TEXT_PRIMARY = 0xFFF2F6FC;
-    private static final int TEXT_SUB = 0xB0C4CEDC;
+    private static final int SHELL_BG = FbSpecGen.COLOR_SHELL_BG;
+    private static final int SHELL_BORDER = FbSpecGen.COLOR_SHELL_BORDER;
+    private static final int BENTO_BG = FbSpecGen.COLOR_BENTO_BG;
+    private static final int BENTO_BORDER = FbSpecGen.COLOR_BENTO_BORDER;
+    private static final int TEXT_PRIMARY = FbSpecGen.COLOR_TEXT_PRIMARY;
+    private static final int TEXT_SUB = FbSpecGen.COLOR_TEXT_SUB;
 
     private final Listener listener;
     private final float dp;
@@ -134,7 +135,7 @@ public final class ControlPanelOverlay extends FrameLayout {
         this.volumeMuted = st.volumeMuted;
         if (st.volumePct > 0) this.lastNonZeroVolPct = st.volumePct;
 
-        int cardW = Math.min(Math.round(322f * dp), ctx.getResources().getDisplayMetrics().widthPixels - Math.round(24f * dp));
+        int cardW = Math.min(Math.round(FbSpecGen.CC_PHONE_CARD_WIDTH_DP * dp), ctx.getResources().getDisplayMetrics().widthPixels - Math.round(24f * dp));
         LinearLayout card = new LinearLayout(ctx);
         cardContainer = card;
         card.setOrientation(LinearLayout.VERTICAL);
@@ -269,7 +270,7 @@ public final class ControlPanelOverlay extends FrameLayout {
             true, rowH, v -> listener.onOpenQuickSettings()
         ));
 
-        LinearLayout.LayoutParams leftLp = new LinearLayout.LayoutParams(0, bentoH, 56f);
+        LinearLayout.LayoutParams leftLp = new LinearLayout.LayoutParams(0, bentoH, FbSpecGen.CC_LEFT_WEIGHT);
         leftLp.rightMargin = bentoGap;
         split.addView(connCard, leftLp);
 
@@ -351,7 +352,7 @@ public final class ControlPanelOverlay extends FrameLayout {
         slidersRow.addView(volumeSlider, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f));
 
         rightCol.addView(slidersRow, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
-        split.addView(rightCol, new LinearLayout.LayoutParams(0, bentoH, 44f));
+        split.addView(rightCol, new LinearLayout.LayoutParams(0, bentoH, FbSpecGen.CC_RIGHT_WEIGHT));
 
         LinearLayout.LayoutParams splitLp = new LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);

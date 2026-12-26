@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "actions": [
+    { "id": "launcher", "labelZh": "启动器", "platforms": ["macos", "linux", "windows_surface", "android"] },
+    { "id": "control", "labelZh": "控制面板", "platforms": ["macos", "linux", "windows_surface", "android"] },
+    { "id": "screenshot", "labelZh": "截屏", "platforms": ["macos", "linux", "windows_surface", "android"] },
+    { "id": "last_app", "labelZh": "上一应用", "platforms": ["macos", "linux", "windows_surface", "android"] },
+    { "id": "back", "labelZh": "返回", "platforms": ["macos", "linux", "windows_surface", "android"] },
+    { "id": "notifications", "labelZh": "通知栏", "platforms": ["macos", "linux", "windows_surface", "android"] },
+    { "id": "quick_settings", "labelZh": "快捷面板", "platforms": ["windows_surface", "android"] },
+    { "id": "recents", "labelZh": "任务视图", "platforms": ["macos", "linux", "windows_surface", "android"] },
+    { "id": "lock", "labelZh": "锁屏", "platforms": ["macos", "linux", "windows_surface", "android"] },
+    { "id": "touch_keyboard", "labelZh": "触控键盘", "platforms": ["macos", "linux", "windows_surface"] },
+    { "id": "clipboard", "labelZh": "剪贴板", "platforms": ["macos", "linux", "windows_surface"] },
+    { "id": "deck", "labelZh": "触控甲板", "platforms": ["macos", "linux", "windows_surface"] },
+    { "id": "rotate_lock", "labelZh": "自动旋转", "platforms": ["windows_surface", "android"] },
+    { "id": "torch", "labelZh": "手电筒", "platforms": ["android"] }
+  ]
+}

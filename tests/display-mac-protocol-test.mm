@@ -1,5 +1,5 @@
 // Pure fake-IO test: never constructs Apis/Topology or calls hardware APIs.
-#include "../display_brightness_mac_helpers.h"
+#include "display_brightness_mac_helpers.h"
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>

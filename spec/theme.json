@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "liquidObsidian": {
+    "shellBg": "0xF2141923",
+    "shellBorder": "0x2AFFFFFF",
+    "bentoBg": "0x14FFFFFF",
+    "bentoBorder": "0x22FFFFFF",
+    "textPrimary": "0xFFF2F6FC",
+    "textSub": "0xB0C4CEDC",
+    "accentCyan": "0xFF7CC8FF",
+    "accentTeal": "0xFF5EEAD4",
+    "accentAmber": "0xFFFBBF24",
+    "accentRose": "0xFFFDA4AF",
+    "brightnessFillRgb": "0x00E8EEF8",
+    "brightnessIcon": "0xFFFDE68A",
+    "volumeFillRgb": "0x007CC8FF",
+    "volumeIcon": "0xFFBAE6FD",
+    "batteryCharging": "0xFF6EDBA0",
+    "batteryWarn": "0xFFF4C542",
+    "batteryCritical": "0xFFEF5350",
+    "orbTopGrad": "0xEC2A2E38",
+    "orbBottomGrad": "0xF514171E",
+    "orbDragTopGrad": "0xF02E5CA8",
+    "orbDragBottomGrad": "0xF6183060"
+  }
+}

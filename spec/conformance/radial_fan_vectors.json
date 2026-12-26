@@ -1,0 +1,36 @@
+{
+  "schemaVersion": 1,
+  "description": "Golden PhoneThumb 3-ring radial fan geometry & hit-test invariants verified across platforms.",
+  "cases": [
+    {
+      "name": "s24_ultra_right_edge_full_3_rings",
+      "anchorX": 1363.0,
+      "anchorY": 1685.0,
+      "screenW": 1440.0,
+      "screenH": 3120.0,
+      "safeTop": 129.0,
+      "safeBottom": 120.0,
+      "density": 3.75,
+      "leftEdge": false,
+      "outerCount": 25,
+      "expectedTotalSlots": 26,
+      "expectedHasOuter1": true,
+      "expectedHasOuter2": true
+    },
+    {
+      "name": "left_edge_single_outer_ring",
+      "anchorX": 77.0,
+      "anchorY": 1560.0,
+      "screenW": 1440.0,
+      "screenH": 3120.0,
+      "safeTop": 129.0,
+      "safeBottom": 120.0,
+      "density": 3.75,
+      "leftEdge": true,
+      "outerCount": 9,
+      "expectedTotalSlots": 15,
+      "expectedHasOuter1": true,
+      "expectedHasOuter2": false
+    }
+  ]
+}

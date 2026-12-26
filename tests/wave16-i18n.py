@@ -224,7 +224,10 @@ def compiled_inputs(root, errors):
         errors.append(f"compiled TS inputs must be exactly the six catalog paths; found {inputs!r}")
     if not generated or not generated.issubset(embedded):
         errors.append("Qt must embed all lrelease QM outputs under /i18n")
-    loader = (root / "ui_language.cpp").read_text(encoding="utf-8")
+    loader_path = root / "src" / "core" / "ui_language.cpp"
+    if not loader_path.exists():
+        loader_path = root / "ui_language.cpp"
+    loader = loader_path.read_text(encoding="utf-8")
     initializers = set(re.findall(r"\bQ_INIT_RESOURCE\s*\(\s*(\w+)\s*\)", loader))
     if resource_names and not resource_names.intersection(initializers):
         errors.append("loader must initialize the Qt catalog resource")

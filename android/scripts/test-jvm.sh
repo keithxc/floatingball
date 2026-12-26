@@ -3,6 +3,9 @@
 set -euo pipefail
 
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
+if [[ -f "../spec/codegen.py" ]]; then
+  python3 ../spec/codegen.py --check
+fi
 # shellcheck source=/dev/null
 source ./scripts/build-env.sh
 resolve_build_paths "$PWD" jvm-tests

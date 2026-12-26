@@ -301,8 +301,16 @@ void offlinePolicies()
 void invalidEndpointOverrides()
 {
     const auto previous = qgetenv("FLOATINGBALL_UPDATE_API_URL");
-    for (const auto *invalid : {"", "not a URL", "https://example.com/latest", "http://localhost.example/latest",
-                               "http://user@127.0.0.1/latest", "http://127.0.0.1/latest#fragment", "file:///latest"}) {
+    const std::initializer_list<const char *> cases = {
+#ifndef Q_OS_WIN
+        "",
+#else
+        " ",
+#endif
+        "not a URL", "https://example.com/latest", "http://localhost.example/latest",
+        "http://user@127.0.0.1/latest", "http://127.0.0.1/latest#fragment", "file:///latest"
+    };
+    for (const auto *invalid : cases) {
         clearSettings();
         qputenv("FLOATINGBALL_UPDATE_API_URL", invalid);
         ReleaseUpdateChecker checker;
@@ -796,7 +804,7 @@ int main(int argc, char **argv)
     QSettings::setPath(QSettings::IniFormat, QSettings::UserScope, directory.path());
     QSettings::setPath(QSettings::IniFormat, QSettings::SystemScope, directory.path());
     TestMode testMode(true);
-    qputenv("FLOATINGBALL_UPDATE_API_URL", "");
+    qputenv("FLOATINGBALL_UPDATE_API_URL", "invalid-offline-guard");
     qunsetenv("QT_QPA_PLATFORM");
     qunsetenv("FLOATINGBALL_DISABLE_UPDATE_CHECK");
     offlineState();

@@ -1,4 +1,5 @@
 #include "windowsnative.h"
+#include "fb_spec_gen.h"
 #include <cstdlib>
 #include <iostream>
 #include <limits>
@@ -226,6 +227,23 @@ void endpointCases()
     const auto muted = endpointState(true, 0.75f, true, true);
     check(muted.available && muted.percent == 75 && muted.muted, "mute retains saved endpoint level");
 }
+void surfacePostureSpecCases()
+{
+    check(FbSpec::kHoldToDragMs == 380, "hold-to-drag threshold synchronized across platforms");
+    check(FbSpec::TabletTouch::kOrbDiameterDp > FbSpec::DesktopPointer::kOrbDiameterDp,
+          "Surface tablet orb diameter exceeds pointer desktop default");
+    check(FbSpec::TabletTouch::kFanSlotDiameterDp > FbSpec::DesktopPointer::kFanSlotDiameterDp,
+          "Surface tablet fan slot diameter provides wider touch targets");
+    check(FbSpec::TabletTouch::kFanInnerRadiusDp > FbSpec::DesktopPointer::kFanInnerRadiusDp,
+          "Surface tablet fan inner radius avoids finger crowding");
+    check(FbSpec::TabletTouch::kHitHaloMultiplier > FbSpec::DesktopPointer::kHitHaloMultiplier,
+          "Surface tablet hit halo accommodates finger touch slop");
+    check(FbSpec::TabletTouch::kCapsuleWidthDp >= FbSpec::DesktopPointer::kCapsuleWidthDp,
+          "Surface tablet edge capsule remains easy to grab from screen bezel");
+    const TabletPosture def{};
+    check(!def.slateMode && !def.autoRotateEnabled && def.lastPointer == PointerKind::Mouse,
+          "default TabletPosture starts in safe desktop pointer mode");
+}
 }
 int main()
 {
@@ -234,5 +252,6 @@ int main()
     fullscreenStyleCases();
     focusCases();
     endpointCases();
+    surfacePostureSpecCases();
     std::cout << "Windows platform policy: " << checks << " checks passed\n";
 }

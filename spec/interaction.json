@@ -1,0 +1,66 @@
+{
+  "schemaVersion": 1,
+  "gestures": {
+    "holdToDragMs": 380,
+    "flickSlopDp": 11.0,
+    "outwardTuckDp": 12.0,
+    "bezelTuckPushDp": 7.0
+  },
+  "springs": {
+    "edgeSnap": { "stiffness": 360.0, "damping": 28.0 },
+    "fanReveal": { "stiffness": 440.0, "damping": 29.0 },
+    "waveAmp": { "stiffness": 500.0, "damping": 22.0 },
+    "waveAxis": { "stiffness": 620.0, "damping": 34.0 },
+    "pillAxis": { "stiffness": 380.0, "damping": 25.0 },
+    "pillPop": { "stiffness": 520.0, "damping": 20.0 }
+  },
+  "formFactors": {
+    "desktopPointer": {
+      "orbDiameterDp": 46.0,
+      "capsuleWidthDp": 22.0,
+      "capsuleHeightDp": 64.0,
+      "edgeMarginDp": 4.0,
+      "hitHaloMultiplier": 1.15,
+      "fanInnerRadiusDp": 66.0,
+      "fanSlotDiameterDp": 46.0,
+      "fanSweepDeg": 156.0
+    },
+    "tabletTouch": {
+      "orbDiameterDp": 48.0,
+      "capsuleWidthDp": 24.0,
+      "capsuleHeightDp": 68.0,
+      "edgeMarginDp": 3.0,
+      "hitHaloMultiplier": 1.26,
+      "fanInnerRadiusDp": 72.0,
+      "fanSlotDiameterDp": 48.0,
+      "fanSweepDeg": 160.0
+    },
+    "phoneThumb": {
+      "orbDiameterDp": 38.0,
+      "capsuleWidthDp": 18.0,
+      "capsuleHeightDp": 48.0,
+      "edgeMarginDp": 1.5,
+      "hitHaloMultiplier": 1.18,
+      "fanInnerRadiusDp": 60.0,
+      "fanOuter1RadiusDp": 96.0,
+      "fanOuter2RadiusDp": 131.0,
+      "fanInnerSlotRadiusDp": 16.5,
+      "fanOuter1SlotRadiusDp": 16.0,
+      "fanOuter2SlotRadiusDp": 15.0,
+      "fanRing1Capacity": 9,
+      "fanRing2Capacity": 11,
+      "fanDeadzoneDp": 23.0,
+      "fanInnerSweepDeg": 164.0,
+      "fanFlickAngleToleranceDeg": 28.0
+    }
+  },
+  "controlCenter": {
+    "leftWeight": 56,
+    "rightWeight": 44,
+    "shellRadiusDp": 20.0,
+    "bentoRadiusDp": 16.0,
+    "sliderRadiusDp": 15.0,
+    "phoneCardWidthDp": 322.0,
+    "desktopCardWidthDp": 346.0
+  }
+}

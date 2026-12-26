@@ -13,6 +13,7 @@ import android.os.Looper;
 import android.view.HapticFeedbackConstants;
 import android.view.MotionEvent;
 import android.view.View;
+import com.keithxc.floatingball.core.FbSpecGen;
 import com.keithxc.floatingball.core.LauncherConfig;
 import java.text.SimpleDateFormat;
 import java.util.Collections;
@@ -43,7 +44,7 @@ public final class OrbView extends View {
     private static final int MODE_DRAG = 1;
     private static final int MODE_FLICK = 2;
     private static final int MODE_TUCKED_ACTION = 3;
-    private static final long HOLD_TO_DRAG_MS = 380L;
+    private static final long HOLD_TO_DRAG_MS = FbSpecGen.HOLD_TO_DRAG_MS;
 
     private final Listener listener;
     private final float density;
@@ -71,7 +72,7 @@ public final class OrbView extends View {
         super(context);
         this.listener = listener;
         this.density = Math.max(1f, context.getResources().getDisplayMetrics().density);
-        this.slopPx = 11f * density;
+        this.slopPx = FbSpecGen.FLICK_SLOP_DP * density;
         this.status = OrbStatusReader.read(context);
         this.holdDragRunnable = () -> {
             if (touchMode != MODE_IDLE) return;
@@ -86,11 +87,11 @@ public final class OrbView extends View {
     }
 
     public int desiredWidthPx() {
-        return Math.round((tucked ? 18f : 38f) * density);
+        return Math.round((tucked ? FbSpecGen.CAPSULE_WIDTH_DP : FbSpecGen.ORB_DIAMETER_DP) * density);
     }
 
     public int desiredHeightPx() {
-        return Math.round((tucked ? 48f : 38f) * density);
+        return Math.round((tucked ? FbSpecGen.CAPSULE_HEIGHT_DP : FbSpecGen.ORB_DIAMETER_DP) * density);
     }
 
     public void setStatus(OrbStatusReader.Snapshot snapshot) {
@@ -162,7 +163,7 @@ public final class OrbView extends View {
                 if (dist > slopPx) {
                     handler.removeCallbacks(holdDragRunnable);
                     float inwardDx = leftEdge ? dx : -dx;
-                    if (!tucked && !fanOpen && inwardDx < -12f * density && Math.abs(dy) < 26f * density) {
+                    if (!tucked && !fanOpen && inwardDx < -FbSpecGen.OUTWARD_TUCK_DP * density && Math.abs(dy) < 26f * density) {
                         tuckArmed = true;
                         touchMode = MODE_TUCKED_ACTION;
                         hapticTick(false);

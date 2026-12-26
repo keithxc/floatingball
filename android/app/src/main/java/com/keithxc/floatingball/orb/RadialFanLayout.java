@@ -1,5 +1,6 @@
 package com.keithxc.floatingball.orb;
 
+import com.keithxc.floatingball.core.FbSpecGen;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -14,8 +15,8 @@ public final class RadialFanLayout {
     public static final int RING_INNER = 0;
     public static final int RING_OUTER = 1;
     public static final int RING_OUTER_2 = 2;
-    public static final int RING1_CAPACITY = 9;
-    public static final int RING2_CAPACITY = 11;
+    public static final int RING1_CAPACITY = FbSpecGen.FAN_RING1_CAPACITY;
+    public static final int RING2_CAPACITY = FbSpecGen.FAN_RING2_CAPACITY;
     public static final int MAX_OUTER_APPS = RING1_CAPACITY + RING2_CAPACITY;
     public static final int HIT_CENTER_CANCEL = -1;
     public static final int HIT_OUTSIDE = -2;
@@ -106,12 +107,12 @@ public final class RadialFanLayout {
         List<SlotSpec> outerSpecs
     ) {
         float dp = Math.max(1f, density);
-        float innerSlotR = 16.5f * dp;
-        float outer1SlotR = 16.0f * dp;
-        float outer2SlotR = 15.0f * dp;
-        float innerR = 60f * dp;
-        float outer1R = 96f * dp;
-        float outer2R = 131f * dp;
+        float innerSlotR = FbSpecGen.FAN_INNER_SLOT_RADIUS_DP * dp;
+        float outer1SlotR = FbSpecGen.FAN_OUTER1_SLOT_RADIUS_DP * dp;
+        float outer2SlotR = FbSpecGen.FAN_OUTER2_SLOT_RADIUS_DP * dp;
+        float innerR = FbSpecGen.FAN_INNER_RADIUS_DP * dp;
+        float outer1R = FbSpecGen.FAN_OUTER1_RADIUS_DP * dp;
+        float outer2R = FbSpecGen.FAN_OUTER2_RADIUS_DP * dp;
 
         int totalOuter = outerSpecs == null ? 0 : Math.min(MAX_OUTER_APPS, outerSpecs.size());
         boolean hasOuter1 = totalOuter > 0;
@@ -129,7 +130,7 @@ public final class RadialFanLayout {
         }
 
         double centerDeg = leftEdge ? 0.0 : 180.0;
-        double innerSweepDeg = 164.0;
+        double innerSweepDeg = FbSpecGen.FAN_INNER_SWEEP_DEG;
         if (anchorY < safeTop + 110f * dp) {
             centerDeg = leftEdge ? 26.0 : 154.0;
             innerSweepDeg = 132.0;
@@ -182,7 +183,7 @@ public final class RadialFanLayout {
             clamped.add(new PlacedSlot(s.spec, fx, fy, s.radius, ang));
         }
 
-        float deadzoneR = 23f * dp;
+        float deadzoneR = FbSpecGen.FAN_DEADZONE_DP * dp;
         float maxReachR = outermostExtent + 46f * dp;
         return new LayoutResult(
             anchorX, anchorY, innerR, outer1R, outer2R,
@@ -235,7 +236,7 @@ public final class RadialFanLayout {
         for (int i = 0; i < layout.slots.size(); i++) {
             PlacedSlot s = layout.slots.get(i);
             float d = (float) Math.hypot(x - s.cx, y - s.cy);
-            if (d <= s.radius * 1.18f && d < bestDirectDist) {
+            if (d <= s.radius * FbSpecGen.HIT_HALO_MULTIPLIER && d < bestDirectDist) {
                 bestDirectDist = d;
                 bestDirect = i;
             }
@@ -256,7 +257,7 @@ public final class RadialFanLayout {
 
         double fingerAng = Math.atan2(dy, dx);
         int bestIdx = -1;
-        double bestAngDiff = Math.toRadians(28.0);
+        double bestAngDiff = Math.toRadians(FbSpecGen.FAN_FLICK_ANGLE_TOLERANCE_DEG);
         for (int i = 0; i < layout.slots.size(); i++) {
             PlacedSlot s = layout.slots.get(i);
             if (s.spec.ring != targetRing) continue;
