@@ -158,4 +158,16 @@ public class HomeLogicTest {
         assertEquals('Z', HomeLogic.sectionForScroll(3600, letters, tops, 48, false));
         assertEquals(0, HomeLogic.sectionForScroll(500, new char[0], new int[0], 48, true));
     }
+
+    @Test public void canFlankTopCutoutAcceptsNarrowCenteredPunchHoleOnly() {
+        // S24 Ultra centered punch hole (1440px wide, 68px hole at center).
+        assertTrue(HomeLogic.canFlankTopCutout(686, 754, 128, 1440));
+        // Wide notch (> 25% of width) should keep header below cutout.
+        assertFalse(HomeLogic.canFlankTopCutout(450, 990, 128, 1440));
+        // Left-corner punch hole should not flank under left clock.
+        assertFalse(HomeLogic.canFlankTopCutout(40, 110, 128, 1440));
+        // Empty or invalid bounds.
+        assertFalse(HomeLogic.canFlankTopCutout(0, 0, 0, 1440));
+        assertFalse(HomeLogic.canFlankTopCutout(686, 754, 128, 0));
+    }
 }

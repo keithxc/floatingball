@@ -3,16 +3,21 @@ package com.keithxc.floatingball.home;
 import android.app.Activity;
 import android.content.Context;
 import android.content.Intent;
+import android.graphics.Rect;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.view.DisplayCutout;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowInsets;
+import android.view.WindowInsetsController;
+import android.view.WindowManager;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.Toast;
+import com.keithxc.floatingball.core.LauncherConfig;
 import com.keithxc.floatingball.home.AppIndex.AppItem;
 import com.keithxc.floatingball.orb.OrbOverlayService;
 import com.keithxc.floatingball.orb.RecentAppsTracker;
@@ -76,10 +81,15 @@ public final class LauncherHomeActivity extends Activity
 
     @Override protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        getWindow().setDecorFitsSystemWindows(false);
+        WindowManager.LayoutParams lp = getWindow().getAttributes();
+        lp.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS;
+        getWindow().setAttributes(lp);
         getWindow().setStatusBarColor(HomeViews.BG_OLED);
         getWindow().setNavigationBarColor(HomeViews.BG_OLED);
         weatherSnapshot = WeatherClient.cached(this);
         setContentView(buildLayout());
+        applySystemBarsVisibility();
         catalogWatcher = new CatalogWatcher(this, handler, () -> reloadAppsAsync(true));
         catalogWatcher.register();
         reloadAppsAsync(false);
@@ -88,6 +98,8 @@ public final class LauncherHomeActivity extends Activity
 
     @Override protected void onResume() {
         super.onResume();
+        applySystemBarsVisibility();
+        if (rootContainer != null) rootContainer.requestApplyInsets();
         OrbOverlayService.startSafe(this);
         RecentAppsTracker.get().onWindowPackageChanged(this, getPackageName());
         HomeViews.updateHeaderStatus(this, headerViews, weatherSnapshot);
@@ -95,6 +107,23 @@ public final class LauncherHomeActivity extends Activity
         handler.post(clockTicker);
         checkCatalogAndUsageAsync();
         refreshWeatherAsync(false);
+    }
+
+    @Override public void onWindowFocusChanged(boolean hasFocus) {
+        super.onWindowFocusChanged(hasFocus);
+        if (hasFocus) applySystemBarsVisibility();
+    }
+
+    private void applySystemBarsVisibility() {
+        WindowInsetsController controller = getWindow().getInsetsController();
+        if (controller == null) return;
+        controller.setSystemBarsBehavior(
+            WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+        if (LauncherConfig.isHideLauncherStatusBar(this)) {
+            controller.hide(WindowInsets.Type.statusBars());
+        } else {
+            controller.show(WindowInsets.Type.statusBars());
+        }
     }
 
     @Override protected void onPause() {
@@ -139,13 +168,36 @@ public final class LauncherHomeActivity extends Activity
         rootContainer.setOrientation(LinearLayout.VERTICAL);
         rootContainer.setBackgroundColor(HomeViews.BG_OLED);
         rootContainer.setFocusableInTouchMode(true);
-        rootContainer.setPadding(padH, Math.round(32f * density), padH, Math.round(12f * density));
+        rootContainer.setPadding(padH, Math.round(12f * density), padH, Math.round(12f * density));
         rootContainer.setOnApplyWindowInsetsListener((v, insets) -> {
-            int top = insets.getInsetsIgnoringVisibility(WindowInsets.Type.statusBars()).top;
+            boolean hideStatusBar = LauncherConfig.isHideLauncherStatusBar(this);
+            int statusTop = insets.getInsetsIgnoringVisibility(WindowInsets.Type.statusBars()).top;
+            int cutoutTop = insets.getInsets(WindowInsets.Type.displayCutout()).top;
+            DisplayCutout cutout = insets.getDisplayCutout();
+            int screenW = v.getWidth() > 0 ? v.getWidth() : getResources().getDisplayMetrics().widthPixels;
+            boolean flankCenterCutout = false;
+            if (hideStatusBar && cutout != null && cutoutTop > 0) {
+                Rect topRect = cutout.getBoundingRectTop();
+                if (topRect != null && !topRect.isEmpty()) {
+                    flankCenterCutout = HomeLogic.canFlankTopCutout(
+                        topRect.left, topRect.right, topRect.bottom, screenW);
+                }
+            }
+            int top;
+            if (hideStatusBar && flankCenterCutout) {
+                top = Math.round(3f * density);
+                HomeViews.applyTopCutoutFlank(this, headerViews, Math.max(0, cutoutTop - top), true);
+            } else if (hideStatusBar) {
+                top = Math.max(cutoutTop + Math.round(2f * density), Math.round(10f * density));
+                HomeViews.applyTopCutoutFlank(this, headerViews, 0, false);
+            } else {
+                top = Math.max(statusTop + Math.round(4f * density), Math.round(28f * density));
+                HomeViews.applyTopCutoutFlank(this, headerViews, 0, false);
+            }
             int navBottom = insets.getInsetsIgnoringVisibility(WindowInsets.Type.navigationBars()).bottom;
             int imeBottom = insets.getInsets(WindowInsets.Type.ime()).bottom;
             int bottom = Math.max(navBottom, imeBottom) + Math.round(4f * density);
-            v.setPadding(padH, Math.max(top + Math.round(4f * density), Math.round(28f * density)), padH, bottom);
+            v.setPadding(padH, top, padH, bottom);
             return insets;
         });
 

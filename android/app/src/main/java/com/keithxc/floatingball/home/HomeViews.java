@@ -39,16 +39,18 @@ final class HomeViews {
 
     static final class HeaderViews {
         final LinearLayout root;
+        final LinearLayout topRow;
         final TextView clockView;
         final TextView dateView;
         final TextView weatherChip;
         final TextView telemetryView;
 
         HeaderViews(
-            LinearLayout root, TextView clockView, TextView dateView,
+            LinearLayout root, LinearLayout topRow, TextView clockView, TextView dateView,
             TextView weatherChip, TextView telemetryView
         ) {
             this.root = root;
+            this.topRow = topRow;
             this.clockView = clockView;
             this.dateView = dateView;
             this.weatherChip = weatherChip;
@@ -104,6 +106,8 @@ final class HomeViews {
         dateView.setTextColor(TEXT_SUB);
         dateView.setTextSize(10.5f);
         dateView.setTypeface(Typeface.MONOSPACE, Typeface.NORMAL);
+        dateView.setSingleLine(true);
+        dateView.setEllipsize(TextUtils.TruncateAt.END);
         dateView.setPadding(dp(ctx, 7), dp(ctx, 4), dp(ctx, 4), 0);
         topRow.addView(dateView, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
@@ -114,6 +118,8 @@ final class HomeViews {
         weatherChip.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
         weatherChip.setGravity(Gravity.CENTER);
         weatherChip.setSingleLine(true);
+        weatherChip.setEllipsize(TextUtils.TruncateAt.END);
+        weatherChip.setMaxWidth(dp(ctx, 108));
         weatherChip.setPadding(dp(ctx, 8), 0, dp(ctx, 8), 0);
         weatherChip.setBackground(makeRoundedBg(ctx, SURFACE, BORDER, 14f));
         weatherChip.setOnClickListener(onWeather);
@@ -139,7 +145,15 @@ final class HomeViews {
         telemetryView.setPadding(dp(ctx, 1), dp(ctx, 3), dp(ctx, 1), 0);
         header.addView(telemetryView);
 
-        return new HeaderViews(header, clockView, dateView, weatherChip, telemetryView);
+        return new HeaderViews(header, topRow, clockView, dateView, weatherChip, telemetryView);
+    }
+
+    static void applyTopCutoutFlank(Context ctx, HeaderViews views, int topRowMinHeightPx, boolean flank) {
+        if (views == null) return;
+        int padH = dp(ctx, flank ? 4 : 2);
+        int padTop = flank ? 0 : dp(ctx, 1);
+        views.root.setPadding(padH, padTop, padH, dp(ctx, 5));
+        views.topRow.setMinimumHeight(flank ? Math.max(dp(ctx, 28), topRowMinHeightPx) : 0);
     }
 
     static void updateHeaderStatus(Context ctx, HeaderViews views, WeatherClient.Snapshot weather) {

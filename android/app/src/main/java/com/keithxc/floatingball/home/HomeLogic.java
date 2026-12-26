@@ -128,5 +128,17 @@ final class HomeLogic {
         return current != 0 ? current : sectionLetters[0];
     }
 
+    /**
+     * Returns true when a top display cutout is a narrow, horizontally centered punch-hole
+     * so the launcher header's left clock and right chips can cleanly flank it.
+     */
+    static boolean canFlankTopCutout(int holeLeft, int holeRight, int holeBottom, int screenW) {
+        if (screenW <= 0 || holeBottom <= 0) return false;
+        int holeW = holeRight - holeLeft;
+        if (holeW <= 0 || holeW > screenW / 4) return false;
+        int holeCenter = (holeLeft + holeRight) / 2;
+        return Math.abs(holeCenter - screenW / 2) <= screenW / 10;
+    }
+
     private static int clamp(int n, int low, int high) { return Math.max(low, Math.min(high, n)); }
 }

@@ -39,6 +39,7 @@ public final class SettingsActivity extends Activity {
     private TextView orbDetail;
     private TextView launcherDetail;
     private Switch orbSwitch;
+    private Switch hideStatusBarSwitch;
     private Switch hapticSwitch;
     private boolean updatingSwitches = false;
 
@@ -133,6 +134,18 @@ public final class SettingsActivity extends Activity {
         addButton(orbRow2, "打开控制面板", TEAL, dp, v -> triggerOrbAction(OrbOverlayService.ACTION_OPEN_PANEL));
 
         LinearLayout launcherCard = makeCard(root, "LAUNCHER & USAGE · 桌面与使用记录", dp);
+        hideStatusBarSwitch = new Switch(this);
+        hideStatusBarSwitch.setText("隐藏桌面顶部状态栏（顶部下滑可临时呼出）");
+        hideStatusBarSwitch.setTextColor(TEXT_PRIMARY);
+        hideStatusBarSwitch.setTextSize(14f);
+        hideStatusBarSwitch.setPadding(0, Math.round(2f * dp), 0, Math.round(8f * dp));
+        hideStatusBarSwitch.setOnCheckedChangeListener((b, checked) -> {
+            if (updatingSwitches) return;
+            applyTint(hideStatusBarSwitch, checked);
+            LauncherConfig.setHideLauncherStatusBar(this, checked);
+        });
+        launcherCard.addView(hideStatusBarSwitch);
+
         launcherDetail = new TextView(this);
         launcherDetail.setTextColor(TEXT_MUTED);
         launcherDetail.setTextSize(12.2f);
@@ -202,11 +215,14 @@ public final class SettingsActivity extends Activity {
         boolean hasWrite = Settings.System.canWrite(this);
         boolean hasUsage = UsageStatsReader.hasPermission(this);
         boolean orbOn = LauncherConfig.isOrbEnabled(this);
+        boolean hideStatusBar = LauncherConfig.isHideLauncherStatusBar(this);
         boolean haptics = LauncherConfig.isHapticsEnabled(this);
 
         updatingSwitches = true;
         orbSwitch.setChecked(orbOn);
         applyTint(orbSwitch, orbOn);
+        hideStatusBarSwitch.setChecked(hideStatusBar);
+        applyTint(hideStatusBarSwitch, hideStatusBar);
         hapticSwitch.setChecked(haptics);
         applyTint(hapticSwitch, haptics);
         updatingSwitches = false;

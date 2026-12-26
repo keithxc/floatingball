@@ -12,6 +12,7 @@ public final class LauncherConfig {
     public static final String KEY_ORB_LEFT_EDGE = "orb_left_edge";
     public static final String KEY_ORB_Y_FRACTION = "orb_y_fraction";
     public static final String KEY_ORB_TUCKED = "orb_tucked";
+    public static final String KEY_HIDE_LAUNCHER_STATUS_BAR = "hide_launcher_status_bar";
 
     private LauncherConfig() {}
 
@@ -59,5 +60,13 @@ public final class LauncherConfig {
 
     public static void setOrbTucked(Context context, boolean tucked) {
         prefs(context).edit().putBoolean(KEY_ORB_TUCKED, tucked).apply();
+    }
+
+    public static boolean isHideLauncherStatusBar(Context context) {
+        return prefs(context).getBoolean(KEY_HIDE_LAUNCHER_STATUS_BAR, true);
+    }
+
+    public static void setHideLauncherStatusBar(Context context, boolean hide) {
+        prefs(context).edit().putBoolean(KEY_HIDE_LAUNCHER_STATUS_BAR, hide).apply();
     }
 }
