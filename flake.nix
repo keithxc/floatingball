@@ -86,7 +86,19 @@ EOF
               mkdir -p "$out/bin"
               ln -sf ../Applications/FloatingBall.app/Contents/MacOS/FloatingBall "$out/bin/FloatingBall"
             '';
-            meta.mainProgram = "FloatingBall";
+            meta = {
+              description = "Touch-first desktop floating ball (Xiaomi Mi 5 Quick Ball + fooView Crosshair)";
+              homepage = "https://github.com/keithxc/floatingball";
+              license = {
+                fullName = "GNU General Public License v3.0 + NO CLAUDE Exclusion";
+                shortName = "GPL-3.0-No-Claude";
+                spdxId = "LicenseRef-GPL-3.0-No-Claude";
+                url = "https://github.com/keithxc/floatingball/blob/main/LICENSE";
+                redistributable = true;
+              };
+              mainProgram = "FloatingBall";
+              platforms = systems;
+            };
           };
         });
 

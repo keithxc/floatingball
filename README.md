@@ -180,3 +180,7 @@ FloatingBall --capture
 FloatingBall --record
 FloatingBall --new-instance
 ```
+
+## License
+
+**GNU GPL-3.0 + No Claude (`LicenseRef-GPL-3.0-No-Claude`)**. See [LICENSE](LICENSE) for the full license terms and No Claude exclusion, and [COPYING](COPYING) for the unmodified verbatim GNU General Public License v3.0 text.
