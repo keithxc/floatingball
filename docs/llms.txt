@@ -1,0 +1,13 @@
+# FloatingBall
+
+> Open-source native C++20/Qt6 touch-first floating orb, radial app & window launcher, clipboard quick deck, and Liquid Glass Control Center for macOS, Linux Wayland (KDE Plasma / NixOS), and Windows.
+
+## Key Facts
+- Architecture: Native C++20 and Qt 6 desktop utility inspired by AssistiveTouch and fooView for touchscreens, trackpads, and zero-status-bar minimal desktops.
+- Core Features: Draggable floating orb with customizable radial fan ring, instant app & window switching, clipboard quick deck, screen capture commands, mixed-DPI support, and Liquid Glass Control Center.
+- Platforms: macOS Apple Silicon (DMG / ZIP), Linux Wayland (Nix Flake / KDE Plasma), and Windows.
+
+## Canonical URLs
+- Homepage: https://keithxc.github.io/floatingball/
+- Releases & Downloads: https://github.com/keithxc/floatingball/releases/latest
+- Source Repository: https://github.com/keithxc/floatingball
